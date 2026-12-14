@@ -122,11 +122,17 @@ export function previewBoom(){
    if(dt>0&&dt<.135&&clip&&open>.12){
      const speed=(aim.distanceTo(origin)+lens.distanceTo(ray))/dt
      if(speed>.37){
-       for(const ahead of [.043,.11,.179]){
-         if(open<=ahead*3.2||speed*ahead>1.72)break
+       // At a running pace only the next few feet matter. During a
+       // long fall the lens can pass an entire flight in a quarter
+       // second. Probe farther down, including between the landings.
+       const falling=origin.y-aim.y>dt*5.5
+       const allowance=falling?2.75:3.2
+       const times=falling?[.024,.056,.098,.142,.198,.25]:[.043,.11,.179]
+       for(const ahead of times){
+         if(open<=ahead*allowance||speed*ahead>(falling?6.4:1.72))break
          future.lerpVectors(origin,aim,1+ahead/dt)
          arm.lerpVectors(ray,lens,1+ahead/dt)
-         open=min(open,max(reach-3.8*dt,clip(future,arm,block)+ahead*3.2))
+         open=min(open,max(reach-3.8*dt,clip(future,arm,block)+ahead*allowance))
        }
      }
    }

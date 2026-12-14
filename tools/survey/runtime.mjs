@@ -326,6 +326,8 @@ for(const dir of [/Down/,/Up/]){
  assert.match(els.action.textContent,dir)
  window.onkeydown({code:'ShiftLeft'});window.onkeydown({code:'KeyW'})
  for(let j=0;j<2000&&/Step off/.test(els.action.textContent);j++)tick()
+ // An extra second on the key should not lose the return prompt.
+ advance(32,32)
  window.onkeyup({code:'KeyW'});window.onkeyup({code:'ShiftLeft'})
  assert.match(els.action.textContent,/Take the stairs/)
 }

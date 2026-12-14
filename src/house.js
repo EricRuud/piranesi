@@ -2,7 +2,7 @@ import {archGap,sidePaving,stairGap,upperFloor} from './upper.js'
 import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
 import {corbels,springing} from './springing.js'
-import {well,buildWell} from './wells.js'
+import {well,wellGap,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
 import {perchedFlock} from './seabirds.js'
@@ -655,8 +655,10 @@ export function world(scene){
  }
  // Sweep the boom through the same bounds as the feet. A camera behind
  // the walker must stop before an intervening statue or wall.
- function clip(eye,delta,gripped){
+ function clip(eye,delta,gripped,descent=0){
    const r=loaded.get(current.x+','+current.z+'true')
+   const shaft=well(current)
+   const radial=shaft?Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z):0
    let limit=1
    for(let i=1;i<=18&&(i-1)/18<limit;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
@@ -669,8 +671,11 @@ export function world(scene){
      const arch=archGap(current,x,y,z)-.047
      if(arch<=0)return (i-1)/18
      if(arch<.38)limit=Math.min(limit,(i-1)/18+arch/.38)
-     const shaft=well(current)
-     if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
+     if(shaft){
+        const gap=wellGap(shaft,x,y,z,descent,radial)
+        if(gap<=0)return (i-1)/18
+        if(gap<.31)limit=Math.min(limit,(i-1)/18+gap/.31)
+     }
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
      for(const b of r.blocks){
        if(b.arch){

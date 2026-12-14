@@ -10,23 +10,89 @@ export function well(h){
  return named[h.kind]
 }
 const flight=48,step=8/flight,width=1.63
+function firstTurn(x,z){
+ const t=((atan2(x,z)/tau+1)%1)*flight
+ // A boot straddling two adjacent steps rests on the higher edge.
+ // Keep polar round-off at a riser from changing the support.
+ return -step*max(0,floor(t-.0001))
+}
+// Keep the centre open. At the inner edge there may be a step under
+// the feet, a step level with the face, or a clear passage underneath.
+// Resolve in polar coordinates so a blocked stroke can still follow
+// the curve of the lip.
+export function wellPassage(w,from,p,y,swim,jump,dt){
+ const radius=hypot(p.x,p.z)
+ if(y>.15||radius<w.r-width-.4||radius>w.r+.1)return
+ const old=hypot(from.x,from.z)
+ const top=firstTurn(p.x,p.z)
+ const above=top-8*max(0,Math.round((top-y-1.55)/8))
+ const obstructed=above>y+(jump?.028:.21)&&above<y+(swim?3.4:2.28)&&above> -w.depth
+ let limit=y<-.29?w.r-.145:w.r+.1
+ // The head leads the hips during a stroke. Leave space under the
+ // projecting band, including when the tide floats a walker off a step.
+ if(swim&&y<-.29)limit=min(limit,max(w.r-.75,old-2.8*dt))
+ if(obstructed){
+    const edge=w.r-width-.36
+    if(old>edge+.001&&firstTurn(from.x,from.z)!==top){
+       // Sliding along the end face may still lead to the rim.
+       p.x=from.x*radius/old;p.z=from.z*radius/old
+    }else limit=min(limit,max(edge,old))
+ }
+ if(radius>limit){
+    p.x*=limit/radius;p.z*=limit/radius
+ }
+}
+
+// Distance to the inner lip, underside or top of the closest tread.
+// Use a continuous slope around each turn, covering the full riser.
+export function wellGap(w,x,y,z,descent=0,origin=0){
+ if(y>2)return Infinity
+ const r=hypot(x,z)
+ if(r<w.r-width-.8)return Infinity
+ // A swimmer facing out can have their nose at the wall while the
+ // entire arm points back across the pool. Suppress the soft margin
+ // on that receding face without relaxing its hard stop.
+ const inward=r<w.r-.13?max(0,(origin-r)*3.3):0
+ const wall=max(w.r-.13-r,y-.09,inward)
+ const ramp=-8*atan2(x,z)/tau
+ const top=ramp-8*Math.round((ramp-y)/8)
+ const clearance=(y-top-.216)/(1+.154*descent)
+ const slab=max(w.r-width-.115-r,clearance,top-y-.42,top-.08,-w.depth-top)
+ return min(wall,slab)
+}
+export function wellReach(w,p,y,ray,limit,minimum){
+ const origin=hypot(p.x,p.z)
+ if(y>2.8||origin>w.r+3.8)return limit
+ for(let i=1;i<=18&&(i-1)/18<limit;i++){
+    const t=i/18,x=p.x+t*ray.x,z=p.z+t*ray.z
+    const height=y+t*ray.y,high=minimum(x,z)
+    if(height>=high)continue
+    const gap=wellGap(w,x,high,z,0,origin)
+    if(gap<.27)limit=min(limit,(i-1)/18+max(0,gap)/.27)
+ }
+ return limit
+}
 export function wellFloor(w,x,z,feet){
  const r=hypot(x,z)
- if(r>=w.r)return 0
- if(r<w.r-width)return -w.depth
- const t=(atan2(x,z)/tau+1)%1
+ if(r>=w.r||r>=w.r-.155&&feet>=-.29)return 0
+ if(r<w.r-width-.205)return -w.depth
  // Select the highest turn accessible from the feet, including on
  // descent. The rounded boundary gives both directions the same risers.
- const k=floor(t*flight)
- const y=-step*k
+ const y=firstTurn(x,z)
  const storeys=max(0,Math.ceil((y-feet-.32)/8))
  return max(-w.depth,y-storeys*8)
 }
 export function wellExit(w,x,z,y){
  if(!w||y>-.36||y< -3.65)return null
  const r=hypot(x,z)
+ const top=firstTurn(x,z),lip=w.r-width-r
+ if(lip>0&&lip<.72&&top>y+.17){
+    const height=top>-.36?0:top
+    const land=height?w.r-.73:w.r+.53
+    return {x:x*land/r,z:z*land/r,height,heading:atan2(x,z),lip,shore:true,tuck:.09,tread:true}
+ }
  if(r<w.r-.97||r>w.r)return null
- return {x:x*(w.r+.53)/r,z:z*(w.r+.53)/r,height:0,heading:atan2(x,z),lip:w.r-r}
+ return {x:x*(w.r+.53)/r,z:z*(w.r+.53)/r,height:0,heading:atan2(x,z),lip:w.r-r,shore:true,tuck:.08}
 }
 const dies=new Map()
 function solid(id,make){
@@ -113,10 +179,15 @@ export function buildWell({w,near,M,put,box,round,column,arc,models}){
        put(line,M.stone,0,top,0,1,.064,1,level?tint:i%3?0xb8a889:light,angle)
        if(i%3===1)put(consoleStone(),M.statue,(R-.83)*sin(angle),top-.32,(R-.83)*cos(angle),.62,.84,1.57,tint,angle+PI)
     }
-    for(const j of [5,10,14,19]){
-       const r=R-width-.46,a=tau*j/24
-       for(let i=0;i<32;i++)put(link,M.stone,r*sin(a),y-1.24-i*.25,r*cos(a),.71,1.31,1,iron,a+i*PI/2)
-       if(!level)box((R-.96)*sin(a),-1.11,(R-.96)*cos(a),.232,.256,2.88,iron,a)
+ }
+ // Hang each chain below its own tread. A beam at a uniform height
+ // would run through the first flight at knee and eye level.
+ for(const j of [5,10,14,19]){
+    const r=R-width-.46,a=tau*j/24
+    const beam=-j*8/24-.432
+    box((R-.96)*sin(a),beam,(R-.96)*cos(a),.232,.256,2.88,iron,a)
+    for(let i=0;beam-.153-i*.25> -w.depth;i++){
+       put(link,M.stone,r*sin(a),beam-.153-i*.25,r*cos(a),.71,1.31,1,iron,a+i*PI/2)
     }
  }
  round(0,-w.depth-.25,0,R+1.57,.5,0x37312d)
@@ -138,5 +209,6 @@ export function winding(w,x,z,y){
 export function tread({radius,length,d}){
  const arc=min(length,max(0,d)),a=arc/radius
  const x=radius*sin(a),z=radius*cos(a)-(d-arc)
- return {x,z,y:-a*8/tau}
+ const rise=.112*min(1,arc/.68,max(0,1-(d-length)/.38))
+ return {x,z,y:-a*8/tau+rise}
 }

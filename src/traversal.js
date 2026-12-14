@@ -103,7 +103,8 @@ export function traversal(walker){
    }
    if(walker.stairs&&!look&&abs(walker.stairs.rate)>.05){
      const direction=walker.stairs.direction
-     const target=walker.heading-Math.PI+.446*direction
+     // Follow the bend from inside the shaft, clear of the outer wall.
+     const target=walker.heading-Math.PI-.13*direction
      const k=1-Math.exp(-5*dt)
      yaw+=max(-2.18*dt,min(2.18*dt,k*turn(target-yaw)))
      pitch+=max(-1.54*dt,min(1.54*dt,k*((direction>0?-.45:.015)-pitch)))

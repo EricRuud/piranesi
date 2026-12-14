@@ -277,6 +277,60 @@ test('on arrival in a flooded well the first press cannot start a submerged stai
  assert.ok(!walker.stairs&&walker.swim&&walker.foot.y>15)
 })
 
+test('a swimmer meets the spiral at the inner lip and can climb all the way out',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const a=.45,h=atlas[25]
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const fps of [15,60,120])for(const hold of [false,true]){
+    const dt=1/fps
+    const run=walkFrom(space,walker,h,1.53*Math.sin(a),1.53*Math.cos(a),a+Math.PI,41,dt)
+    const edge=run(1.24,{forward:1})
+    assert.ok(walker.swim&&Math.hypot(edge.x,edge.z)<2.5)
+    assert.equal(edge.near,'rim')
+    let taps=0,wasPulling=false,climbs=0,top
+    for(let i=0;i<3.6*fps;i++){
+       const grab=hold?i===0:walker.near(a+Math.PI)==='rim'
+       if(grab)taps++
+       top=run(dt,{action:grab?(hold?'grab':'press'):null,grapple:hold})
+       if(walker.mantle&&!wasPulling)climbs++
+       wasPulling=!!walker.mantle
+       walker.pose(i*dt,cam,top.yaw,top.pitch,space.clip,41)
+       // The stair at this angle spans y = -.85 to -.5.
+       if(Math.hypot(top.x,top.z)>2.55)assert.ok(top.y>=-.501)
+       const p=cam.position
+       if(Math.hypot(p.x-h.x*span,p.z-h.z*span)>2.55)assert.ok(p.y>-.5)
+       if(!walker.mantle&&top.y===-.5){
+          assert.equal(top.near,'rim')
+          assert.equal(walker.near(a+Math.PI/2),'stairs')
+       }
+    }
+    assert.equal(climbs,2)
+    assert.equal(taps,hold?1:2)
+    assert.ok(top.y===0&&Math.hypot(top.x,top.z)>4.18&&!walker.swim)
+ }
+})
+
+test('the spiral waits at both landings until a held direction is released',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,60]){
+    const run=walkFrom(space,walker,atlas[40],0,7.22,0,14,1/fps)
+    const go={forward:1,sprint:true}
+    for(const y of [-32,0]){
+       const landing=run(33,{...go,action:'press'})
+       assert.equal(landing.near,'stairs')
+       assert.equal(landing.y,y)
+       assert.ok(Math.abs(landing.x)<.01)
+       assert.equal(run(.5,go).z,landing.z)
+       run(.1)
+    }
+    run(3,{...go,action:'press'})
+    const back=run(5,{...go,forward:-1})
+    assert.equal(back.near,'stairs')
+    assert.equal(back.y,0)
+    assert.ok(run(1,go).z!==back.z)
+ }
+})
+
 test('the shoulder turns between the transverse arch and the gallery, in both directions',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const cam=new T.PerspectiveCamera(52,16/9,.065,245)

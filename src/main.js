@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
 const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick=key.stick
 const bearings=directions()
-let path,mark
+let path,mark,lookout
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=2500000,winter=false
@@ -86,6 +86,7 @@ function hideSpeech(){
  key.clear()
 }
 function follow(on){
+ lookout=null
  path.reset()
  key.cancel('Space');key.cancel('KeyE');key.cancel('Grab')
  if(walker.active!==on)shadowDirty=true
@@ -114,11 +115,23 @@ function switchMode(){
  endTour()
  walking=!walker.active
  if(walking){
+   // Looking around in place leaves the walker on the same tread,
+   // in mid-vault or hanging on the same pair of handholds.
+   if(lookout?.hall===h&&lookout.eye.distanceToSquared(p)<.000001){
+      walker.resume()
+      pitch=clamp(pitch,-1.12,1.07)
+      follow(true)
+      return true
+   }
    const x=p.x-h.x*span,z=p.z-h.z*span
-   onFoot(clamp(x,-20.75,20.75),clamp(z,-20.75,20.75),p.y>=23?24:0)
+   // After flying, test the actual height of the boots. The decks,
+   // stepped arches and stair landings lie at different elevations.
+   const level=p.y>=23?Math.max(24,p.y-1.67):p.y-1.67
+   onFoot(clamp(x,-20.75,20.75),clamp(z,-20.75,20.75),level)
  }else{
    p.copy(walker.foot);p.y+=1.67
    deck=p.y;afloat=false;follow(false)
+   lookout={hall:h,eye:p.clone()}
  }
 }
 function home(){
@@ -499,7 +512,8 @@ function controls(){
    if(book.open&&e.target?.tagName==='SELECT')return
    if(!book.open&&e.code==='Space'){
      e.preventDefault?.()
-     if(!walker.active&&!e.repeat)switchMode()
+     // The press that restores a suspended climb must not release it.
+     if(!walker.active&&!e.repeat&&switchMode())return
    }
    if(!e.repeat){
      if(!book.open&&e.code==='KeyC'){switchMode();return}

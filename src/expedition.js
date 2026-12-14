@@ -162,6 +162,13 @@ export function expedition(scene,heads,space){
     fall=pendingJump=absorb=0
  }
  function stop(){e.active=false;e.topic='';display(false);uniforms.walker.value.w=-1}
+ function resume(){
+    // The free eye may have turned halfway round the pillar. Probe
+    // the new sightline without carrying over the last camera motion.
+    cameraArm.reset();preview.reset()
+    e.active=true;e.impact=null
+    if(!e.jump)resetMotion()
+ }
  function near(yaw){
     const l=local(foot,room)
     if(e.slide)return 'sliding'
@@ -1164,5 +1171,5 @@ export function expedition(scene,heads,space){
     const l=local(foot,room)
     return !!(rim(l)||reach(l,yaw))
  }
- return Object.assign(e,{enter,start,stop,display,near,canReach,action,tick,pose})
+ return Object.assign(e,{enter,start,stop,resume,display,near,canReach,action,tick,pose})
 }

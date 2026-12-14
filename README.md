@@ -33,7 +33,7 @@ You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn
 - [Read the chalk](http://127.0.0.1:3000/#Chalk) and [look for white stones](http://127.0.0.1:3000/#Stones). Press F near the writing, then return to the plinth. The conversation remembers what you found until you reload the page. Changing the hash within the same tab keeps these observations.
 - **G** or **? → Follow the trail** brings out a needle. Turn until it points up. It leads toward an open door, bends around obstacles on the middle pavement, and folds away when you can talk or read. At a flooded passage, wait for the ebb. In a collapse, climb over the stones. If you leave the middle level, find a way back to the pavement to resume the route.
 - **M → Walk here** marks a hall for you to find on foot. Choose the needle to see its atlas entry, or press **G** to put it away. Press **G** again to follow the clues. **Travel** still takes you there immediately.
-- Close studies and pictures use the free camera. **C** switches back to walking. **Space** also brings you back on foot and tries to catch a nearby hold.
+- Close studies and pictures use the free camera. **C** switches back to walking. **Space** also brings you back on foot and tries to catch a nearby hold. While climbing, use **C** to look around. Turn in place and press **C** or **Space** to return to the same grip. If you fly away, you land on a surface under the new viewpoint.
 
 The costumes and the setting of the meeting draw on the journal entry just after the gift of the shoes. The dialogue is original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
 

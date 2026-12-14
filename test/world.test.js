@@ -442,6 +442,21 @@ test('the small piers of the aisles lead onto the side galleries and back to the
  assert.ok(walk.z>12&&walk.y>8)
 })
 
+test('the narrow coping under a barrel vault steadies a forward run but allows a deliberate sidestep',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='east')
+ for(const s of [-1,1]){
+   const run=walkFrom(space,walker,hall,s*3.6,4.14,-s*Math.PI/2)
+   const top=run(6.8,{grapple:true,sprint:true})
+   assert.equal(top.y,9.571)
+   const walk=walkFrom(space,walker,hall,top.x+.25*s,top.z,top.yaw+.24*s,14,1/15,top.y)
+   const far=walk(1.9,{forward:1,sprint:true})
+   assert.ok(far.z>15&&far.y===top.y)
+   assert.ok(Math.abs(far.x-6.26*s)<.024)
+   assert.ok(walk(.84,{right:s}).y<8.4)
+ }
+})
+
 test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='s2')

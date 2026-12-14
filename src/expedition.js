@@ -16,7 +16,7 @@ import {batch} from './house.js'
 import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
-import {deckFloor,arcadeFace,deckPassage,deckExit} from './arcades.js'
+import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit} from './arcades.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
@@ -592,7 +592,11 @@ export function expedition(scene,heads,space){
        }
        if(e.steady)forward=0
        const mag=hypot(right,forward),scale=(e.swim?(sprint?2.56:1.74)*(1+.089*sin(e.stride*2)):(sprint?6.35:2.84))/max(1,mag)
-       const dx=(cos(yaw)*right-sin(yaw)*forward)*scale,dz=(-sin(yaw)*right-cos(yaw)*forward)*scale
+       let dx=(cos(yaw)*right-sin(yaw)*forward)*scale,dz=(-sin(yaw)*right-cos(yaw)*forward)*scale
+       if(mag&&decks.length&&!e.jump&&!e.swim){
+          const along=deckBalance(decks,l,foot.y,dx,dz)
+          if(along){dx=along.dx;dz=along.dz}
+       }
        // Short push-off, harder braking, only slight steering while airborne.
        const k=1-Math.exp(-dt*(fall>.066?2.04:e.swim?3.56:mag?8.7:13.2))
        vx+=(dx-vx)*k;vz+=(dz-vz)*k

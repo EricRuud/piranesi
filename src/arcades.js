@@ -23,6 +23,19 @@ export function deckFloor(decks,x,y,z){
  return level
 }
 
+// Follow the coping when walking roughly parallel to it. A sidestep,
+// jump or turn away from the path still takes the player off the edge.
+export function deckBalance(decks,p,y,dx,dz){
+ for(const d of decks){
+   if(d.w>.8||abs(y-d.top)>.006||deckGap(d,p.x,y,p.z)>.087)continue
+   const speed=hypot(dx,dz)
+   if(speed<.01)return
+   const assist=ease((.5-abs(dx)/speed)/.245)
+   const correction=(d.x-p.x)*min(2.1,speed*.72)
+   return {dx:dx+(correction-dx)*assist,dz:dz+(sign(dz)*speed-dz)*assist}
+ }
+}
+
 // The edge itself is a handhold as soon as the water lifts the
 // swimmer within reach. Take it before reaching through to a column.
 export function deckExit(decks,blocks,p,y,facing){
@@ -34,8 +47,8 @@ export function deckExit(decks,blocks,p,y,facing){
     if(gap<-.08||gap>1.42)continue
     const dx=u>v?-sign(x):0,dz=u>v?0:-sign(z)
     if(gap>.83&&dx*sin(facing)+dz*cos(facing)<.3)continue
-    const tx=d.x+sign(x)*min(abs(x),d.w-.62)
-    const tz=d.z+sign(z)*min(abs(z),d.d-.62)
+    const tx=d.x+sign(x)*min(abs(x),max(0,d.w-.62))
+    const tz=d.z+sign(z)*min(abs(z),max(0,d.d-.62))
     if(blocks.some(b=>b.min<=d.top&&b.max>d.top&&hypot(tx-b.x,tz-b.z)<b.r+.19))continue
     return {x:tx,z:tz,height:d.top,heading:atan2(tx-p.x,tz-p.z),lip:gap,shore:true,tuck:.066}
  }

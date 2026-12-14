@@ -158,11 +158,19 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
     for(let s of [-1,1]){
        box(11.171*s,16.391,0,1.36,.595,36.8,limestone)
        box(11.17*s,15.982,0,1.28,.22,36.8,vein)
-       for(let j=-4;j<=4;j++)if(j!==0){
-          pillar(6.26*s,4.14*j,0,6.96,.397,verde)
-          if(j!==-1&&j!==4)arcade(6.26*s,6.96,4.14*(j+.5),1.613,PI/2,verde)
+       for(let t of [-1,1]){
+          const x=s*6.26
+          const deck={x,z:10.635*t,w:.555,d:6.635,bottom:9.027,top:9.571}
+          decks.push(deck)
+          for(let j=1;j<=4;j++){
+             const z=4.14*j*t
+             const post=pillar(x,z,0,6.96,.397,verde)
+             landing(post,deck,x-s*.6,z+(j===1?t*.58:0),s,0,.6)
+             box(x,7.99,z,1.02,2.086,.94,verde)
+             if(j<4)arcade(x,6.96,z+2.07*t,1.613,PI/2,verde)
+          }
+          box(x,9.299,deck.z,2*deck.w,.544,2*deck.d)
        }
-       for(let t of [-1,1])box(s*6.26,9.299,t*10.39,1.11,.544,13.76)
        arcade(s*6.26,6.96,0,3.76,PI/2,verde)
     }
  }else if(style==='bridges'){

@@ -4,6 +4,7 @@ import * as T from '../vendor/three.module.min.js'
 import {archFace,archPassage,brokenPier,columnFace,columnRoute,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace,wedgeGap} from '../src/grips.js'
 import {rubbleField} from '../src/rubble.js'
 import {atlas} from '../src/atlas.js'
+import {clearOpening} from '../src/upper.js'
 import {bedside} from '../src/arrival.js'
 import {projection,springing} from '../src/springing.js'
 import {traveller} from '../src/travellers.js'
@@ -403,4 +404,19 @@ test('a long frame keeps the first landing and crosses the tide boundary in smal
  samples.length=0
  path.move(.08,{...input,time:.16,phase:121})
  assert.ok(samples.every(s=>s.phase===121))
+})
+
+test('a falling shoulder clears the capital before returning under the arch',()=>{
+ for(const side of [-1,1])for(const z of [-19.45,-7.45,7.45,19.45]){
+    const dt=1/60
+    let old={x:side*10.23,z}
+    for(let y=19;y>12;y-=dt*9){
+       const p={x:old.x+side*6.35*dt,z}
+       clearOpening(home,old,p,y,dt)
+       assert.ok(Math.abs(p.x-old.x)<=6.36*dt)
+       if(y<16.83&&y>14.21)assert.ok(Math.abs(p.x)<9.96)
+       old=p
+    }
+    assert.ok(Math.abs(old.x)>10.44)
+ }
 })

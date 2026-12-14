@@ -68,14 +68,20 @@ export function upperGap(h,x,y,z){
 // After missing the edge the body has to clear the soffit before
 // moving back under the floor. Preserve the component along the edge.
 export function clearOpening(h,old,p,y,dt){
- if(y>=23.935||y<=14.5||h.kind==='ruin'||h.kind==='lake')return
+ if(y>=23.935||y<=12.86||h.kind==='ruin'||h.kind==='lake')return
  const x=abs(old.x),z=abs(old.z)
  // The side of the nave is deeper than the floor. Do not drift
  // under the spring of the next arch until the head fits below it.
  const side=x<11.4&&x>9&&z<18.12
  if(y<=20.28){
-    if(!side||y+1.94<16.65+Math.sqrt(max(0,4.39**2-(z-(z>6?12:0))**2)))return
-    p.x=sign(old.x)*min(abs(p.x),max(10.23,x-dt*2.82))
+    // When the boots pass the square capital the head is still
+    // level with it. Clear the projecting leaves before drifting
+    // back towards the narrower shaft in the last part of the fall.
+    const pier=abs(z-(z>12?18:6))<2.08&&x>9&&x<11.4
+    const arch=side&&y+1.94>=16.65+Math.sqrt(max(0,4.39**2-(z-(z>6?12:0))**2))
+    if(!arch&&!pier)return
+    const edge=pier?9.72+.51*ease((y-17.42)/1.7)+1.11*ease((14.12-y)/1.26):10.23
+    p.x=sign(old.x)*min(abs(p.x),max(edge,x-dt*2.82))
     return
  }
  const sq=galleryOpening(old.x,old.z)

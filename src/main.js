@@ -1,4 +1,5 @@
 import {traversal} from './traversal.js'
+import {controlsState} from './input.js'
 import {well} from './wells.js'
 import {faces} from './travellers.js'
 import {expedition,visitor} from './expedition.js'
@@ -18,8 +19,8 @@ import {loadStone,replacements} from './load.js'
 import {sea} from './sea.js'
 
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
-const key=new Set(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
-const p=cam.position,previous=new T.Vector3(),stick={x:0,y:0}
+const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
+const p=cam.position,previous=new T.Vector3(),stick=key.stick
 let path
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
@@ -83,7 +84,7 @@ function hideSpeech(){
 }
 function follow(on){
  path.reset()
- key.delete('Space');key.delete('KeyE');key.delete('Grab')
+ key.cancel('Space');key.cancel('KeyE');key.cancel('Grab')
  if(walker.active!==on)shadowDirty=true
  if(on){
    walker.display(true)
@@ -118,6 +119,7 @@ function switchMode(){
  }
 }
 function home(){
+ key.clear()
  const [x,y,z,tilt,bearing]=bedside
  endTour()
  walking=true
@@ -276,7 +278,7 @@ function perform(interact){
  if(interact&&['talk','chalk','pebbles','home'].includes(a)){interaction(a==='talk'?'ask':a);return}
  if(interact)return
  if(walker.grip||walker.stairs||walker.approach){
-   key.delete('Space');key.delete('KeyE');key.delete('Grab')
+   key.cancel('Space');key.cancel('KeyE');key.cancel('Grab')
  }
  path.act(yaw,pitch)
 }
@@ -443,48 +445,28 @@ function select(room){
  Array.from($('list').children).forEach((btn,i)=>btn.classList.toggle('selected',room===atlas[i]))
 }
 function controls(){
- let drag=null
- canvas.onpointerdown=e=>{
-   if(walker.topic)return
-   if(still){releaseView();return}
-   endTour();drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)
- }
- canvas.onpointermove=e=>{
-   if(!drag)return
-   path.cancelLook()
-   yaw-=(e.clientX-drag[0])*.0043
-   pitch=clamp(pitch-(e.clientY-drag[1])*.0043,-1.48,1.48)
-   drag=[e.clientX,e.clientY]
- }
- canvas.onlostpointercapture=()=>drag=null
- const pad=$('stick')
- pad.onpointerdown=e=>{endTour();pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
- pad.onpointermove=e=>{
-   if(!pad.hasPointerCapture(e.pointerId))return
-   const r=pad.getBoundingClientRect()
-   stick.x=clamp((e.clientX-r.left-47)/36,-1,1);stick.y=clamp((e.clientY-r.top-47)/36,-1,1)
-   pad.firstChild.style.transform='translate('+stick.x*29+'px,'+stick.y*29+'px)'
- }
- pad.onlostpointercapture=()=>{stick.x=stick.y=0;pad.firstChild.style.transform=''}
- const hold=e=>{
-   key.add(e)
-   path.act(yaw,pitch,'grab')
- }
+ key.look(canvas,()=>{
+    if(walker.topic||book.open)return false
+    if(still){releaseView();return false}
+    endTour()
+    return true
+ },(x,y)=>{
+    path.cancelLook()
+    yaw-=x*.0043
+    pitch=clamp(pitch-y*.0043,walker.active?-1.12:-1.48,walker.active?1.07:1.48)
+ })
+ key.pad($('stick'),endTour)
+ const grab=()=>path.act(yaw,pitch,'grab')
  for(const id of ['hand','grapple']){
-   const control=$(id)
-   control.onpointerdown=e=>{
-     control.setPointerCapture(e.pointerId)
-     hold('Grab')
-   }
-   control.onlostpointercapture=()=>key.delete('Grab')
-   control.onclick=e=>{if(e.detail===0)path.act(yaw,pitch,'grab')}
+    key.button($(id),'Grab',grab)
+    $(id).onclick=e=>{if(e.detail===0)grab()}
  }
  for(const [id,code] of [['up','KeyE'],['down','KeyQ'],['sprint','ShiftLeft']]){
-   $(id).onpointerdown=e=>{endTour();$(id).setPointerCapture(e.pointerId);key.add(code)}
-   $(id).onlostpointercapture=()=>key.delete(code)
+    key.button($(id),code,endTour)
  }
  window.onkeydown=e=>{
-   if(!book.open&&e.code==='KeyI'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   if(e.ctrlKey||e.metaKey||e.altKey)return
+   if(!book.open&&e.code==='KeyI'){
      if(!e.repeat)setImpression((U.engraved.value+2)%3)
      return
    }
@@ -514,11 +496,11 @@ function controls(){
          if(!walker.grip&&!walker.stairs)key.add('Space')
          perform(false);return
        }
-       if(e.code==='KeyE'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){hold('KeyE');return}
+       if(e.code==='KeyE'){key.add('KeyE');grab();return}
        if(e.code==='KeyQ')return
      }
-     if(!book.open&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyP'){holdView();return}
-     if(!book.open&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&(e.code==='BracketLeft'||e.code==='BracketRight')){
+     if(!book.open&&e.code==='KeyP'){holdView();return}
+     if(!book.open&&(e.code==='BracketLeft'||e.code==='BracketRight')){
        const step=e.code==='BracketLeft'?-1:1
        const name=plateNames[bookmark]
        const series=collections[+Object.hasOwn(folio,name)]
@@ -537,8 +519,8 @@ function controls(){
    }
    if(!book.open&&!e.repeat)key.add(e.code)
  }
- window.onkeyup=e=>key.delete(e.code)
- window.onblur=()=>{key.clear();drag=null;path.reset()}
+ window.onkeyup=e=>key.lift(e.code)
+ window.onblur=()=>{key.clear();path.reset()}
  $('mode').onclick=switchMode
  $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near(yaw)))
  $('objective').onclick=()=>{show('map');const dest=atlas.find(a=>a.name===$('destination').textContent);if(dest)select(dest)}

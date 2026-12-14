@@ -38,7 +38,7 @@ class Element{
  set innerHTML(v){this.children=[]}
  constructor(){this.width=1;this.height=1;this.style={};this.classList={toggle(){}};this.children=[];this.dataset={};this.value='';this.hidden=true}
  addEventListener(k,handler){if(k==='load')setTimeout(()=>handler.call(this),1)}
- removeEventListener(){} getContext(n){return n==='2d'?{createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}:gl}
+ setPointerCapture(){} removeEventListener(){} getContext(n){return n==='2d'?{createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}:gl}
  setAttribute(){} querySelector(){return this} querySelectorAll(){return []} remove(){} append(a){this.children.push(a)} scrollIntoView(){}showModal(){this.open=true}close(){this.open=false}
 }
 const els=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]))
@@ -258,15 +258,51 @@ press('KeyE',84)
 assert.ok(height()>1)
 // The touch button supports grabbing without having to locate a timed prompt.
 land('')
-els.grapple.setPointerCapture=()=>{}
 els.grapple.onpointerdown({pointerId:1})
 advance(50,47)
-els.grapple.onlostpointercapture()
+els.grapple.onlostpointercapture({pointerId:1})
 assert.ok(height()>2)
 press('Space')
 advance(65)
 assert.equal(height(),0)
 assert.doesNotMatch(els.action.textContent,/Drop/)
+// Overlapping thumbs, a camera drag, a browser shortcut and losing
+// focus should never steal another input or leave the stick engaged.
+land('')
+window.onkeydown({code:'KeyE',metaKey:true})
+advance(25,41)
+assert.equal(height(),0)
+const pad=els.stick
+pad.firstElementChild=new Element()
+pad.getBoundingClientRect=()=>({left:10,top:20,width:88,height:88})
+pad.onpointerdown({pointerId:7,clientX:54,clientY:62})
+els.grapple.onpointerdown({pointerId:8})
+els.world.onpointerdown({pointerId:9,clientX:201,clientY:161})
+els.world.onpointermove({pointerId:9,clientX:231,clientY:153})
+advance(26,36)
+els.grapple.onpointerdown({pointerId:10})
+els.grapple.onpointerup({pointerId:8})
+els.grapple.onlostpointercapture({pointerId:8})
+els.world.onpointercancel({pointerId:9})
+const startGrip=height()
+advance(33,43)
+assert.ok(height()>startGrip+1.39)
+els.grapple.onpointercancel({pointerId:10})
+pad.onpointermove({pointerId:7,clientX:54,clientY:21})
+const moving=height()
+advance(26,37)
+assert.ok(height()>moving+.95)
+window.onblur()
+pad.onpointermove({pointerId:7,clientX:54,clientY:21})
+// Let the climbing velocity decay over the last fraction of a step.
+const released=height()
+advance(15,42)
+const suspended=height()
+assert.ok(Math.abs(suspended-released)<.16)
+advance(35,42)
+assert.ok(Math.abs(height()-suspended)<.001)
+assert.equal(pad.firstElementChild.style.transform,'')
+console.log('simultaneous grip, stick, camera and focus loss checked')
 // From a picture, Space must return to a body before attempting to jump.
 land('Hall06')
 assert.ok(els.action.hidden)
@@ -293,7 +329,7 @@ assert.match(els.action.textContent,/Descend/)
 land('Ruins')
 els.grapple.onpointerdown({pointerId:2})
 advance(302,40)
-els.grapple.onlostpointercapture()
+els.grapple.onlostpointercapture({pointerId:2})
 assert.ok(Math.abs(height()-13.53)<.01)
 assert.match(els.action.textContent,/Descend/)
 land('Ascent')

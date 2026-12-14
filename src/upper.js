@@ -197,15 +197,39 @@ export function stairPassage(h,p,y,crest=y,from=p,dt=0){
  p.x=sign(p.x)*(16+(sign(x)||1)*offset)
 }
 
-// Crossing out from a tread is a vault, not a straight leap through
-// the balustrade. Measure the height where the path meets the rail.
-export function stairCoping(h,start,end,y){
+// Horizontal travel starts after push-off and ends as the hands
+// take the weight. Invert the smooth step to time each rail edge.
+const railFlight=.62
+function railTime(fraction){
+ const x=min(1,max(0,fraction))
+ return .5-railFlight*Math.sin(Math.asin(1-2*x)/3)
+}
+export function stairCoping(h,start,end,y,landing){
  const a=abs(start.x)-16,b=abs(end.x)-16
  if(abs(a)>1.8||abs(b)<2.2||abs(start.z)>20||!sideStair(h,start.x))return null
  const t=(sign(b)*2.06-a)/(b-a)
  const z=start.z+t*(end.z-start.z),height=.6*(20-z)
  if(abs(z)>20||y<.6*(20-start.z)-.44||y>height+1.33)return null
- return height+1.38
+ // A diagonal crosses the sloping rail at two different heights.
+ // The arc must clear both, even when starting beside the newel.
+ const span=.28/abs(b-a)
+ const takeoff=railTime(t-span),catchAt=railTime(t+span)
+ const crest=(takeoff+catchAt)/2
+ const top=height+1.31+.6*abs(end.z-start.z)*span
+ const high=max(y+.24,landing+.21,y+(top-y)/rise(takeoff/crest),
+    landing+(top-landing)/rise((1-catchAt)/(1-crest)))
+ return {crest,high}
+}
+
+function rise(t){
+ return 1-(1-t)**2*(1+.42*t)
+}
+
+export function overRail(p,start,end,{crest,high},t){
+ p.lerpVectors(start,end,ease(.5+(t-.5)/railFlight))
+ const base=t<crest?start.y:end.y
+ const u=t<crest?t/crest:(1-t)/(1-crest)
+ p.y=base+(high-base)*rise(u)
 }
 
 // Even when the walker or swimmer is clear, the shoulder may overhang

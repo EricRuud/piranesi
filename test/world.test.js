@@ -1432,6 +1432,62 @@ test('leaping from the stair clears the outer rail before catching the west wall
  }
 })
 
+test('a diagonal leap from the first treads clears both edges of the sloping handrail',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),eye=new T.Vector3(),last=new T.Vector3()
+ for(const s of [-1,1])for(const dt of [1/15,1/60]){
+    for(const [x,z] of [[14.36,19.71],[14.53,18.74],[16.58,17.36]]){
+       const run=walkFrom(space,walker,atlas[0],s*x,z,s*Math.PI/2,14,dt,.6*(20-z))
+       let crossed=false,hover=0
+       for(let i=0;i<1.62/dt;i++){
+          const p=run(dt,{grapple:true})
+          walker.pose(i*dt,cam,p.yaw,p.pitch,space.clip,14)
+          if(Math.abs(Math.abs(p.x)-13.94)<.28){
+             assert.ok(p.y>.6*(20-p.z)+1.28)
+             crossed=true
+          }
+          if(i){
+             const d=Math.hypot(walker.foot.x-last.x,walker.foot.z-last.z)
+             if(d>dt&&Math.abs(walker.foot.y-last.y)<.02*dt)hover+=dt
+             assert.ok(d<6.7*dt)
+             assert.ok(eye.distanceTo(cam.position)<19*dt)
+          }
+          assert.ok(Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)>.8)
+          last.copy(walker.foot);eye.copy(cam.position)
+       }
+       assert.ok(crossed&&walker.grip?.block?.column&&hover<.1)
+    }
+ }
+})
+
+test('a short leap from a stair takes the arcade pier above the handrail',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const z=13.6,base=.6*(20-z)
+ for(const side of [-1,1]){
+    const run=walkFrom(space,walker,atlas[36],14.38*side,z,side*(Math.PI/2-.62),14,1/60,base)
+    for(let i=0;i<66;i++){
+       const p=run(1/60,{action:i===0?'grab':null})
+       walker.pose(i/60,cam,p.yaw,p.pitch,space.clip,14)
+       assert.ok(Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)>.86)
+    }
+    assert.ok(walker.grip?.block?.landing&&walker.foot.y>base+.73)
+    assert.ok(run(4,{grapple:true,sprint:true}).y>8)
+ }
+})
+
+test('an uphill vault takes a higher flute so the stair stays below the shoulder',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const run=walkFrom(space,walker,atlas[37],15.79,8.645,Math.PI/2-.554,14,1/60,6.813)
+ for(let i=0;i<120;i++){
+    const p=run(1/60,{action:i===0?'grab':null})
+    walker.pose(i/60,cam,p.yaw,p.pitch,space.clip,14)
+    assert.ok(Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)>1.2)
+ }
+ assert.ok(walker.grip?.block?.column&&walker.foot.y>8.1)
+})
+
 test('a swimmer can take the lip of a sea stair, or stroke along it to another exit',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const [id,centre] of [[0,-8],[0,0],[0,8],[1,0],[38,0]]){

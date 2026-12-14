@@ -1,6 +1,6 @@
 import {doorway,endBay,previewBoom,railReach,shoulder} from './shoulder.js'
 import {
-  stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
+  stairCoping,overRail,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
@@ -358,7 +358,11 @@ export function expedition(scene,heads,space){
        return yaw
      }
      if((grabOnly||e.swim)&&foot.y>=r.height-.1)return yaw
-     const leap=gap(l,r)>=1.65
+     // Even a close shaft across the stair rail needs a high catch.
+     // A low grip here would wedge the shoulders against the newel.
+     const acrossRail=(r.block?.column||r.block?.landing)&&abs(abs(l.x)-16)<=1.8&&
+        stairHeight(room,l.x,l.z,foot.y)!==null
+     const leap=acrossRail||gap(l,r)>=1.65
      const transfer=r.transfer??crest(r)-1.51
      resetMotion()
      const v=r.block||r.wall?0:clamp(side(l,r),-r.width,r.width)
@@ -378,7 +382,11 @@ export function expedition(scene,heads,space){
        // Begin at the swimmer's reach, even several metres below zero.
        if(foot.y<0&&(r.block?.min<0||r.rock))r.base=foot.y-.16
        const brake=r.rail?.open
-       const height=brake?transfer:min(transfer,max((r.base??0)+.108,foot.y+(leap?.845:e.swim?.52:0)))
+       // A diagonal vault can finish several treads uphill. Measure
+       // that rise at the intended foothold, within arm's reach.
+       const lift=acrossRail&&r.block.column?clamp(.6*(l.z-r.z+.424*r.dz)+.54,.845,1.54):
+          leap?.845:e.swim?.52:0
+       const height=brake?transfer:min(transfer,max((r.base??0)+.108,foot.y+lift))
        if(r.dome)domeFace(r,height)
        if(r.wall){
          r.wall.from=max(r.wall.from,min(18.5,height))
@@ -399,10 +407,13 @@ export function expedition(scene,heads,space){
           // another slab. Keep the approach on this side of that slab.
           terrain.move(q,l,foot.y,.04)
        }
-       const coping=stairCoping(room,l,q,foot.y)
+       const coping=stairCoping(room,l,q,foot.y,height)
        const consoleStep=r.block?.deckTop&&abs(foot.y-r.block.deckTop)<.08&&abs(l.z-r.block.z)<1.31&&abs(l.x)<11.62
-       const duration=consoleStep?max(.53,abs(l.x-q.x)/2.08,abs(l.z-q.z)/2.17):
-          max(brake?.714:coping?.93:r.dome?.525:leap?.485:.343,hypot(l.x-q.x,l.z-q.z)/(r.dome?3.81:5.4))
+       const reach=hypot(l.x-q.x,l.z-q.z)
+       let duration
+       if(coping)duration=max(.93,reach/2.73)
+       else if(consoleStep)duration=max(.53,abs(l.x-q.x)/2.08,abs(l.z-q.z)/2.17)
+       else duration=max(brake?.714:r.dome?.525:leap?.485:.343,reach/(r.dome?3.81:5.4))
        catchFrom={foot:foot.clone(),target:new T.Vector3(room.x*span+q.x,height,room.z*span+q.z),heading:e.heading,leap,coping,consoleStep,duration,wet:e.swim,brake:brake?e.velocity:0}
        entering=0;e.grip=r;e.velocity=e.speed=e.swim=e.jump=fall=0
        lastHand=floorCourse(catchFrom.target.y)
@@ -611,9 +622,7 @@ export function expedition(scene,heads,space){
          entering=min(1,entering+dt/catchFrom.duration)
          const {foot:from,target:to,coping}=catchFrom
          if(coping){
-            foot.lerpVectors(from,to,ease((entering-.31)/.64))
-            const top=max(coping,to.y)
-            foot.y=from.y+(top-from.y)*ease(entering/.42)+(to.y-top)*ease((entering-.74)/.26)
+            overRail(foot,from,to,coping,entering)
          }else if(catchFrom.consoleStep){
             // Step past the projecting statue before reaching for
             // the flutes. A straight leap clips the supporting shelf.
@@ -1020,7 +1029,7 @@ export function expedition(scene,heads,space){
     const wet=!stepped?+afloat:wetPose
     const progress=m?(m.down?1-m.t:m.t):0
     const step=m?.stride
-    const spring=step?.air??(catchFrom?.leap?sin(PI*entering):0)
+    const spring=step?.air??(catchFrom?.leap||catchFrom?.coping?sin(PI*entering):0)
     const wall=e.grip||e.slide||m?.r||roofHold
     const course=wall?.brace??wall?.course
     const stand=wall?.dome?ease((progress-.186)/.667):ease((progress-.46)/.42)

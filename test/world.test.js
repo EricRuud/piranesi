@@ -281,3 +281,31 @@ test('a step into the stairwell finds a tread and the balustrade keeps a returni
    assert.equal(turn(1.7,{action:'press'}).near,'climbing')
  }
 })
+
+test('hang from either gallery, traverse to a column, return to the rail or let go',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const s of [-1,1])for(const z of [-12,0,12])for(const dt of [1/60,.08]){
+   const run=walkFrom(space,walker,atlas[5],s*12.64,z,s*Math.PI/2,14,dt,24)
+   assert.equal(run(0).near,'rail')
+   const hang=run(1.65,{action:'press'})
+   assert.equal(hang.near,'traverse')
+   const side=run(1.5,{right:1})
+   assert.equal(side.y,hang.y)
+   assert.ok((side.z-hang.z)*s>1.35)
+   const wait=run(.9)
+   assert.equal(wait.near,'traverse')
+   if(z===-12){
+     const above=run(2.4,{forward:1})
+     assert.equal(above.y,24)
+     assert.ok(Math.abs(above.z-wait.z)<.04)
+   }else if(z===12){
+     const drop=run(2.7,{action:'press'})
+     assert.ok(!walker.grip&&drop.y<1)
+   }else{
+     const descent=run(2.4,{forward:-1,sprint:true})
+     assert.ok(walker.grip?.block?.column)
+     assert.ok(descent.y>20&&descent.y<22)
+     assert.ok(Math.abs(descent.z-3.74*s)<.24)
+   }
+ }
+})

@@ -18,6 +18,7 @@ You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn
 
 **First climb** — From the starting spot, hold **E** or press and hold **Climb**. You will catch the column by the bed and climb to the upper walk. Release to hang. Hold **Shift** to climb faster. Once you pull yourself up, release movement before walking on. Space at the edge followed by S takes you down. Space while hanging lets go.
 
+- Walk along an upper gallery and press **Space** beside the rail between columns. **A / D** take you hand over hand along the rail. **W** pulls you back up. Hold **S** to reach the nearer column and climb down. Space while hanging drops you into the hall.
 - At the [north arch](http://127.0.0.1:3000/#Ascent), hold W and tap Space when you see **Leap and catch**. You can also stop next to the wall and press Space to climb from rest. Use W and S vertically, A and D sideways, Shift to climb faster and Space to let go. The landing is 24 metres above the middle pavement. To go back down, step near the top edge, press Space and hold S.
 - The [west wall](http://127.0.0.1:3000/#Niche) leads to the woman with the hive. Climb the same way. Pause on the ledge to look up at the hive. Drag to look elsewhere at any point. Use T to watch what happens when the tides join.
 - [Visit the empty plinth](http://127.0.0.1:3000/#Visitor). Walk towards the visitor until the Talk prompt appears. Press F. Use the number keys or click to answer. Esc leaves the conversation.

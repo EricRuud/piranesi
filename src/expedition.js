@@ -1,6 +1,6 @@
 import {doorway,previewBoom,shoulder} from './shoulder.js'
 import {stairHeight,stairVault,upperBounds,upperFloor} from './upper.js'
-import {wallFace,archFace,crest,masonry,columnFace,stoneFloor} from './grips.js'
+import {wallFace,archFace,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
@@ -115,7 +115,7 @@ export function expedition(scene,heads,space){
  function near(yaw){
     const l=local(foot,room)
     if(e.stairs)return e.stairs.direction>0?'downFlight':'upFlight'
-    if(e.grip)return 'climbing'
+    if(e.grip)return e.grip.rail?'traverse':'climbing'
     if(e.mantle)return 'vault'
     if(room.kind==='bed'&&hypot(l.x+9,l.z-16)<2.34&&foot.y<1)return 'home'
     if(room.kind==='meeting'&&hypot(l.x-visitor.x,l.z)<2.65&&foot.y<1)return 'talk'
@@ -126,6 +126,7 @@ export function expedition(scene,heads,space){
     if(wellExit(well(room),l.x,l.z,foot.y))return 'rim'
     const r=reach(l,yaw)
     if(!r)return ''
+    if(r.rail)return 'rail'
     if(r.step)return r.plinth?'step':'rubble'
     return foot.y>=r.height-.1?'descend':gap(l,r)>=1.65?'leap':r.block||r.wall||r.rock?'grapple':'wall'
  }
@@ -219,7 +220,7 @@ export function expedition(scene,heads,space){
    }else if(!grabOnly&&foot.y<=floor+.05&&!e.swim)e.velocity=5.35
    return yaw
  }
- function floorCourse(y){return Math.floor((y+.072)*4)}
+ function floorCourse(y){return Math.floor((y+.112)*4)}
  function constrain(l){
     upperBounds(room,local(last,room),l,foot.y)
     for(const r of ledges(room)){
@@ -291,6 +292,16 @@ export function expedition(scene,heads,space){
          if(m.down){e.grip=m.r;lastHand=floorCourse(foot.y)}
          else if(m.r===niche||m.end.y===24)e.visited.add(m.r===niche?'hive':'summit')
       }
+    }else if(a?.rail){
+       const old=a.rail.lateral
+       const post=traverseRail(a,dt,right,forward<-.15,sprint)
+       foot.z=room.z*span+a.z
+       const distance=a.rail.lateral-old
+       e.stride+=distance*3.1
+       const hand=Math.floor(a.rail.lateral/.27)
+       if(hand!==Math.floor(old/.27))contact(time,false,hand%2?1:-1,.23)
+       if(post){e.grip=post;lastHand=floorCourse(foot.y)}
+       else if(forward>.15)pull(a,a.end,a.height)
     }else if(a){
        if(catchFrom){
          entering=min(1,entering+dt/catchFrom.duration)
@@ -315,7 +326,13 @@ export function expedition(scene,heads,space){
        const sideStep=shimmy*dt
        const cornerBay=a.block?.column&&a.height===24&&abs(a.block.z)===18&&Math.sign(a.block.z)===a.exit
        const width=cornerBay?a.width-.42*ease((foot.y-17)/2.22):a.width
-       const v=clamp(side(l,a)+sideStep,-width,width)
+       let v=clamp(side(l,a)+sideStep,-width,width)
+       if(a.block?.column&&foot.y<12.85){
+          // Travel round the shaft instead of sliding off its tangent.
+          const extent=.77*ease((12.85-foot.y)/1.22)
+          a.around=clamp((a.around??0)+sideStep,-extent,extent)
+          v=0
+       }else a.around=0
        if(a.block?.column||a.block?.arch){
          if(a.block.column)columnFace(a,foot.y)
          else archFace(a,foot.y)
@@ -469,7 +486,7 @@ export function expedition(scene,heads,space){
     // the woman's profile and the bees. Shift back when looking away.
     const study=room.kind==='tides'?ease(1-abs(foot.y-15))*ease(1-hypot(l.x+20.6,l.z-8.87)/1.84)*
        ease((cos(yaw-niche.outlook.yaw)-.38)/.56)*ease((pitch+.19)/.64)*(1-grip):0
-    player.pose({time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,reach:m?sin(PI*m.t):0,wallY:foot.y,top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,lateral:wall?.height?side(local(foot,room),wall):0,mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?1.214:clamp(surface-foot.y,.98,1.36)})
+    player.pose({time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,reach:m?sin(PI*m.t):0,wallY:foot.y,curve:wall?.curve,rail:wall?.rail,top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?1.214:clamp(surface-foot.y,.98,1.36)})
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
     const compact=cam.aspect<1
     const wide=surface===null?grip:framing*(1-wet)

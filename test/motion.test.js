@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
 import {boreHeight,purchase,stepTarget,swimStroke} from '../src/motion.js'
 import {contactSample} from '../src/contacts.js'
+import {traveller} from '../src/travellers.js'
+import {columnFace} from '../src/grips.js'
 
 test('heel contacts are quiet, low in treble, varied and fade cleanly',()=>{
  const signatures=new Set()
@@ -40,6 +42,27 @@ test('at least one hand holds a course and reversing retraces each purchase',()=
         const course=(a.height-(hand?.136:.227))*2
         assert.ok(Math.abs(course-Math.round(course))<1e-8)
       }
+   }
+ }
+})
+
+test('planted fingertips and toes stay on the taper of the climbing column',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const wall={block:{x:12,z:-6},angle:0,exit:-1,height:24}
+ const point=new T.Vector3()
+ for(let i=0;i<500;i++){
+   const y=2+i*.02,gap=.424+.021*Math.cos(4*Math.PI*y)
+   columnFace(wall,y)
+   const centre=wall.block.z-wall.z+gap
+   body.pose({time:i*.013,wallY:y,climb:1,gap,curve:wall.curve})
+   for(const {s,fore,foot} of body.sides)for(const hand of [true,false]){
+     if(purchase(y,s,hand).lift)continue
+     if(hand)fore.localToWorld(point.set(-s*.016,-.401,0))
+     else foot.localToWorld(point.set(0,-.062,.207))
+     // The mean surface of the grooves in the shaft mesh, at this digit.
+     const radius=1.17*.98*(1-.16*(y+point.y-.89)/15.3)
+     const air=Math.hypot(centre-point.z,point.x)-radius
+     assert.ok(Math.abs(air)<.012,`${hand?'hand':'foot'} at ${y}m missed by ${air}m`)
    }
  }
 })

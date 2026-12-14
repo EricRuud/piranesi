@@ -1,19 +1,19 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
-import {ease} from './motion.js'
+import {ease,fluting} from './motion.js'
 const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
 
 // The parapet is a second handhold above the pavement. A climb finishes
 // over its coping, then settles onto the gallery on the other side.
 export function crest(r){
- return r.block?.column&&r.height===24?25.62:r.height
+ return r.rail||r.block?.column&&r.height===24?25.62:r.height
 }
 
 // The shaft narrows above its base. The feet, camera and automatic
 // scramble must all leave room for the same piece of stone.
 export function radiusAt(b,y){
  if(b.plinth&&y>=b.climb-.1)return b.r*.4
- if(b.column&&y>1.68&&y<14.9)return 1.21
+ if(b.column&&y>1.68&&y<14.9)return fluting(y-1)+.046
  if(b.column&&y>25.1)return 1.13
  return b.r
 }
@@ -52,10 +52,7 @@ export function masonry(h,blocks,p,y,heading,terrain){
      return r
    }
    if(b.column&&b.climb===24&&abs(y-24)<.08&&abs(x)<1.24&&abs(abs(z)-2.26)<.95){
-     const r={block:b,height:24,width:.55,exit:-sign(z),angle:sign(b.x)*Math.PI/2}
-     r.end=columnLanding(r)
-     columnFace(r,crest(r)-1.51)
-     return r
+     return upperColumn(b,-sign(z))
    }
    if(y>b.climb-.34)continue
    const d=hypot(x,z)
@@ -82,6 +79,10 @@ export function masonry(h,blocks,p,y,heading,terrain){
    }
    if(b.plinth)r.end={x:b.x-dx*b.r*.72,z:b.z-dz*b.r*.72}
    offer(r,d-radius)
+ }
+ if(abs(y-24)<.08&&abs(abs(p.x)-12.39)<.87&&h.kind!=='moon'){
+    const rail=handrail(blocks,p)
+    if(rail)return rail
  }
  // The sides of the doorways lead to the gallery. The north/south
  // climbs turn inwards over its exposed edge. East and west emerge
@@ -129,6 +130,43 @@ export function outerGallery(tile,s){
  slab(inner,outer,-24,-last)
 }
 
+function upperColumn(block,exit){
+ const r={block,height:24,width:.55,exit,angle:sign(block.x)*Math.PI/2}
+ r.end=columnLanding(r)
+ columnFace(r,crest(r)-1.51)
+ return r
+}
+
+// A surviving rail joins each pair of upper columns. The ends use the
+// same stone faces as a full ascent, so a hand can pass from one to
+// the other without changing position or bearing at the join.
+function handrail(blocks,p){
+ const dx=sign(p.x)
+ const centre=12*Math.round(p.z/12)
+ if(abs(centre)>12||abs(p.z-centre)>3.74)return null
+ const column=z=>blocks.find(b=>b.column&&b.climb===24&&b.x===dx*12&&b.z===z)
+ const a=column(centre-6),b=column(centre+6)
+ if(!a||!b)return null
+ const low=upperColumn(a,1),high=upperColumn(b,-1)
+ return {dx,dz:0,x:low.x,z:p.z,height:24,width:0,end:{x:low.end.x,z:p.z},
+   rail:{low,high,centre,start:p.z,rate:0,lateral:0}}
+}
+
+export function traverseRail(grip,dt,right,down,sprint){
+ const rail=grip.rail
+ const {low,high,centre,start}=rail
+ const target=grip.z<=centre?low:high
+ // S follows the rail towards a column. Lateral input always takes
+ // priority, including when the player changes their mind halfway.
+ const follow=down&&abs(right)<.15
+ const direction=follow?sign(target.z-grip.z):right*grip.dx
+ rail.rate+=(direction*(sprint?2.02:1.13)-rail.rate)*(1-Math.exp(-12*dt))
+ const last=grip.z
+ grip.z=grip.end.z=min(high.z,max(low.z,last+dt*rail.rate))
+ rail.lateral=(grip.z-start)*grip.dx
+ return follow&&abs(grip.z-target.z)<.001?target:null
+}
+
 // Clear the top rail by a full step on landing. The first shaft of
 // the upper order is directly behind us if we stop at its centre line.
 function columnLanding({block,exit}){
@@ -140,8 +178,11 @@ function columnLanding({block,exit}){
 export function columnFace(r,y){
  const b=r.block
  const end=atan2(0,-r.exit),arc=atan2(sin(end-r.angle),cos(end-r.angle))
- const angle=r.angle+arc*ease((y-(r.turnFrom??.1))/2.77)
- const radius=1.17+.29*(1-ease((y-.65)/.97))+.54*ease((y-13.9)/1.32)
+ const turn=r.angle+arc*ease((y-(r.turnFrom??.1))/2.77)
+ const foot=ease((y-.65)/.97),cap=ease((y-12.12)/1.6)
+ r.curve=foot*(1-cap)
+ const radius=1.17+.29*(1-foot)+.54*ease((y-13.9)/1.32)+r.curve*(fluting(y)-1.17)
+ const angle=turn+(r.around||0)/(radius+.424)
  r.dx=sin(angle);r.dz=cos(angle)
  r.x=b.x-radius*r.dx;r.z=b.z-radius*r.dz
  if(r.height===24&&y>12.85){

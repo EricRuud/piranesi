@@ -59,31 +59,46 @@ export function swimStroke(limb,phase,drive,weight){
 // travel retraces the same trajectory without a special descent animation.
 export function purchase(y,s,hand){
  const split=((s>0)===hand) ? .073 : .524
- const r=2*y-split+(hand?.648:.348)
+ const r=2*y-split+(hand?.235:.348)
  const course=floor(r),t=ease((r-course)/.438)
  return {height:.5*(course+t)+(hand?1.636:.227),lift:4*t*(1-t)}
 }
 // Traverse in staggered spans along a ledge. Local X points left,
 // so a planted hand moves right relative to the body as lateral travel falls.
-function traverse(v,s){
+function traverse(v,s,rate){
  const span=.27,x=v/span+(s>0?.25:-.25)
- const t=x-floor(x)
- return span*(t-ease((t-.285)/.43))
+ const t=x-floor(x),u=ease((t-.285)/.43)
+ return {shift:span*(t-u),lift:4*u*(1-u)*ease(Math.abs(rate))}
 }
-export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0){
+// Radius halfway up a handhold on the fluted shaft. The mesh tapers
+// from 1 to .84 over 15.3 metres, with shallow grooves between the ribs.
+export function fluting(y){
+ return 1.17*.98*(1-.16*min(1,max(0,(y+.1)/15.3)))
+}
+export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0,curve=0,rail=false){
  const {arm,fore,s,thigh,shin,foot}=limb
  const hand=purchase(y,s,true),boot=purchase(y,s,false)
- const high=min(hand.height,top-.025)
+ const fingers=traverse(v,s,rail?.rate||0),toe=traverse(v,-s,rail?.rate||0)
+ if(rail){hand.lift=fingers.lift;boot.lift=toe.lift}
+ const high=rail?top-.006+.04*hand.lift:min(hand.height,top-.025)
+ const radius=fluting(y)
+ const bendAt=(x,h)=>{
+    const level=fluting(h-1)
+    return curve*(radius-sqrt(max(.001,level*level-x*x)))
+ }
  // Transform a planted point through the inverse pose of the trunk.
  inverse.copy(hip.quaternion).multiply(chest.quaternion).invert()
- dest.set(s*(.264+.042*hand.lift)+traverse(v,s),high-y,distance-.057-.12*hand.lift)
+ const x=s*(.264+.042*hand.lift)+fingers.shift
+ dest.set(x,high-y,distance-.012+bendAt(x,high)-.118*hand.lift)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(s*.64,-1.36,-.21)
- solve(arm,fore,dest,axis,.354,weight)
+ solve(arm,fore,dest,axis,.398,weight)
  inverse.copy(hip.quaternion).invert()
  const plant=s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
- const ankle=boot.height+(top+.109-boot.height)*plant
- dest.set(s*(.164+.072*boot.lift)+traverse(v,-s)*.68,ankle-y,distance-.232-.079*boot.lift+.37*plant)
+ const base=rail?top-1.35+.064*boot.lift:boot.height
+ const ankle=base+(top+.109-base)*plant
+ const shoe=s*(.164+.072*boot.lift)+toe.shift*.68
+ dest.set(shoe,ankle-y,distance-.214+bendAt(shoe,ankle)-.079*boot.lift+.37*plant)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(s*.93,.05,.98)
  solve(thigh,shin,dest,axis,.427,weight)

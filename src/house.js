@@ -15,6 +15,7 @@ import {ruins} from './ruins.js'
 import {rosebush} from './botany.js'
 import {arcade} from './arcade.js'
 import {foliage,corona} from './orders.js'
+import {coffers,consoleStone,emblem,festoon} from './carvings.js'
 import * as T from '../vendor/three.module.min.js'
 import {models} from './load.js'
 import {materials} from './light.js'
@@ -98,6 +99,18 @@ function room(h,near,adjacent){
  const stairCount=kind==='tides'?3:h.name.includes('Vestibule')?1:0
  const stairs=stairCount===3?[-8,0,8]:stairCount?[0]:[]
  const style=order(h)
+ const motif=(h.x*31+h.z*17+(h.x^h.z*5)*7+Math.floor(Math.abs(h.x*3+h.z)*.481))&3
+ function tablet(x,y,z,w,d,height,a=0,pattern=motif){
+    if(!near||height<.278)return
+    for(let k=0;k<4;k++){
+       const theta=a+k*pi/2
+       const depth=k%2?w:d,span=(k%2?d:w)*.918
+       const size=Math.min(height*.88,span*.73)
+       const u=x+depth*sin(theta),v=z+depth*cos(theta)
+       put(festoon(pattern%3),M.statue,u,y,v,span,height,.69,0xe3cdaa,theta)
+       put(emblem((pattern+(k&1))%4),M.statue,u+.021*sin(theta),y,v+.021*cos(theta),size,size,.47,white,theta)
+    }
+ }
  const start=stairCount===3?-11:stairCount?-3:0
 
  tile(0,-8.4,0,48,.8,48,0x857f68)
@@ -238,6 +251,8 @@ function room(h,near,adjacent){
    if(!ruin)add(inset,M.stone,0,14,23.45,1,1,.98,grey)
    add(arc(7,1.7),M.stone,0,14,23.22,1,1,1.64,white)
    if(near){
+     if(!closed)add(coffers(7,1.64,19,motif),M.statue,0,14,23.22,1,1,1,white)
+     add(emblem((motif+i)%4),M.statue,0,21.94,21.60,1.06,1.37,1.16,white)
      for(let r of [7.08,7.44,8.43])add(arc(r,.17),M.stone,0,14,23,1,1,2.27,grey)
      wall(0,21.94,22.9,1.19,1.88,2.55,gold)
      if(!ruin)for(let s of [-1,1]){
@@ -268,6 +283,7 @@ function room(h,near,adjacent){
    if(near){
      box(x,y+b-.46,z,r*1.84,.18,r*1.84,gold)
      round(x,y+b+.07,z,r*.84,.14,grey)
+     tablet(x,y+.5*b-.135,z,r*.845,r*.845,b-.91,0,(motif+Math.round(x*5+z*3))&3)
    }
    blocks.push({x,z,r:r*1.07,min:y,max:y+b+4})
  }
@@ -278,6 +294,7 @@ function room(h,near,adjacent){
       if(footprint){
         const w=footprint[0]*size,d=footprint[1]*size
         box(x,y+base*.5,z,w*.89,base,d*.89,grey,angle)
+        tablet(x,y+base*.5-.112,z,w*.445,d*.445,base-.653,angle)
         for(let [h,gap,b,c] of [[.086,.17,.18,grey],[base-.32,.063,.096,gold],[base-.152,.19,.228,white],[base+.043,.07,.163,grey]])
           box(x,y+h,z,w+gap,b,d+gap,c,angle)
         blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size})
@@ -344,6 +361,7 @@ function room(h,near,adjacent){
      box(x,-3.49,z,2.92,9.02,2.92,grey)
      put(near?column:disk,M.stone,x,8.54,z,1.17,15.3,1.17)
      if(near){
+       tablet(x,.49,z,1.46,1.46,.79)
        for(let [y,r,b,c] of [[1.09,1.45,.24],[1.34,1.32,.24,grey],[1.55,1.27,.16],[15.022,1.142,.084],[15.169,1.077,.266,grey],[15.31,1.146,.078],[15.54,1.024,.48],[15.86,1.115,.39],[16.23,1.56,.185]])
           round(x,y,z,r,b,c)
        put(foliage,M.statue,x,15.137,z,1.,1.,1.)
@@ -354,6 +372,7 @@ function room(h,near,adjacent){
        if(near&&!['bulls','moon','giants','lake'].includes(kind))for(let j=0;j<4;j++){
          const y=3+j*3.08
          box(x-s*1.04,y,z,1.51,.24,1.93)
+         put(consoleStone(),M.statue,x-s*1.06,y-.09,z,1,.89,1,white,-s*pi/2)
          round(x-s*1.22,y+.19,z,.68,.12)
          statue(['sage','king','dish','gardener'][j],x-s*1.36,y+.193,z,2.4,-s*pi/2,0)
        }
@@ -367,11 +386,13 @@ function room(h,near,adjacent){
    if(!ruin)for(let z of [-12,0,12]){
      put(sideStone,M.stone,12*s,16.65,z,1,1,1.6,grey,pi/2)
      put(arc(4.7,1.38),M.stone,12*s,16.65,z,1,1,2.13,white,pi/2)
+     if(near)put(coffers(4.7,2.13,13,motif),M.statue,12*s,16.65,z,1,1,1,white,pi/2)
      if(near)put(arc(4.8,.22),M.stone,12*s,16.65,z,1,1,2.58,grey,pi/2)
    }
    if(!ruin)for(const z of [18*s,6*s]){
      put(arc(10.68,1.16),M.stone,0,16.68,z,1,1,1.61)
      if(near){
+       put(coffers(10.68,1.61,27,motif),M.statue,0,16.68,z,1,1,1,white)
        put(arc(10.71,.18),M.stone,0,16.68,z,1,1,2.02,grey)
        put(arc(11.69,.23),M.stone,0,16.68,z,1,1,1.98)
        box(0,27.74,z,1.15,1.72,2.02,gold)
@@ -441,7 +462,7 @@ function room(h,near,adjacent){
  if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
- if(ruin)ruins({put,box,round,arc,column,M,models,rnd:random(731+103*h.x+237*h.z),near,lake})
+ if(ruin)ruins({h,put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,lake})
  if(near){
    if(kind==='bulls')shelter({put,box,round,arc,M,blocks})
    // Plinths continue beneath the pavement and into the open upper galleries.

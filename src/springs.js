@@ -12,11 +12,13 @@ function falls(){
        const a=2*PI*u,drop=v*v
        const r=width*sqrt(.094/(.094+v))*(.96+.19*cos(31*v+phase)+.11*sin(17*v+phase*11))
        const p=blend(start,end,v)
-       p[1]=start[1]-height*drop+.132*v*(1-v)
+       p[1]=start[1]-height*drop+.063*v*(1-v)
        p[0]+=cos(a)*r*(sheet?2.67:1)+.023*sin(v*23+phase)*drop
-       p[2]+=sin(a)*r+arc*v*(1-v)
-       return [p,blend(deep,air,.34+.26*cos(a)+.08*sin(v*44+phase)),[-11+u*.38,v+phase]]
-    },true,true)
+       p[2]+=sin(a)*r+arc*.13*v*(1-v)
+       // Preserve a separate time of flight along each thread. Duplicate
+       // the seam to avoid interpolating across an entire turn of the jet.
+       return [p,blend(deep,air,.34+.26*cos(a)+.08*sin(v*44+phase)),[-11+u*.38,2*phase+v]]
+    },false,true)
  }
  for(let i=0;i<13;i++){
     const a=i*2.4,r=.176*sqrt(i/13)
@@ -39,13 +41,13 @@ function falls(){
    for(let j=0;j<193;j++){
       const a=j*2.4
       const r=(.08+.328*Math.abs(sin(j*478)))*(high?.68:1)
-      const pos=[p[0]+sin(a)*r,p[1]+.015+.093*cos(j*3.117),p[2]+cos(a)*r*.78]
-      const radius=.015+.036*(.5+.5*cos(43*j))
+      const pos=[p[0]+sin(a)*r,p[1]+.005+.031*cos(j*3.117),p[2]+cos(a)*r*.78]
+      const radius=.007+.022*(.5+.5*cos(43*j))
       const isSpray=j%2===0
       const size=isSpray?radius*.203:radius
       g.grid(3,5,(u,v)=>{
          const b=PI*(v-.5)*.99
-         return [[pos[0]+size*sin(u*2*PI)*cos(b),pos[1]+sin(b)*size,pos[2]+size*cos(u*2*PI)*cos(b)],chalk,[isSpray?-13:-14,j/193]]
+         return [[pos[0]+size*sin(u*2*PI)*cos(b),pos[1]+sin(b)*size*(isSpray?2.1:.78),pos[2]+size*cos(u*2*PI)*cos(b)],chalk,[isSpray?-13:-14,j/193+p[0]]]
       },true)
    }
  }

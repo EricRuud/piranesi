@@ -195,7 +195,9 @@ export function life(scene){
        b.position.set(4.16*cos(swing),2.516+.867*sin(swing*2),3*sin(swing))
        b.rotation.y=Math.atan2(-4.16*sin(swing),3*cos(swing))
      }
-     const ledge=kind==='flock'||feeding
+     const home=kind==='bed'&&i>=8
+     if(home)b.visible=true
+     const ledge=kind==='flock'||feeding||home
      if(ledge){
        const side=i%2?-1:1,j=Math.floor(i/2)
        if(feeding){
@@ -203,6 +205,10 @@ export function life(scene){
          const x=(k%2?-1:1)*(1.13+.71*sin(k*917)),z=.498+(k-3.5)*.633
          b.position.set(x,.301*b.scale.x,z)
          b.rotation.set(0,Math.atan2(-x,-z)+.21*sin(t*2+i),0)
+       }else if(home&&i>=17){
+         const x=-9+(i%2?1:-1)*.799,z=12+(i<19?.852:-.852)
+         b.position.set(x,1.70+b.scale.x*.301,z)
+         b.rotation.set(0,i*2.41,0)
        }else{
          const base=3+3.08*(j%4),z=Math.floor(j/4)*12-18
          b.position.set(side*10.471,base+.119+b.scale.x*.301,z+.713)

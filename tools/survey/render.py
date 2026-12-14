@@ -78,6 +78,7 @@ for i,name in enumerate(['marble','niches','sky']):
 im=Image.open('assets/luna.jpg').transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGBA')
 tex(12,*im.size,im.tobytes())
 import gzip
+tex(15,1024,1024,gzip.decompress(Path('assets/wear.gz').read_bytes()))
 def volume(i,path,w,h,d,channels=4):
  a=gzip.decompress(Path(path).read_bytes())
  assert len(a)==w*h*d*channels
@@ -94,6 +95,8 @@ volume(11,'assets/cloud.gz',128,128,64)
 for j in [10242,10243]:call('TexParameteri',32879,j,10497)
 volume(13,'assets/shimmer.gz',128,128,96,2)
 for j in [10242,10243,32882]:call('TexParameteri',32879,j,10497)
+volume(14,'assets/drift.gz',128,128,96)
+for j in [10242,10243,32882]:call('TexParameteri',32879,j,10497)
 shared=json.load(open(root/'shot.json'))
 buf=open(root/'mesh.dat','rb').read()
 call('BindBuffer',34962,gen('Buffer'));call('BufferData',34962,len(buf),buf,35044)
@@ -108,10 +111,12 @@ def ptr(i,n,stride,o,div=0):
  call('VertexAttribPointer',i,n,5126,0,stride,P(o))
  call('VertexAttribDivisor',i,div)
 def common():
+ u('engraved',float(os.getenv('SURVEY_ENGRAVED','2')))
  u('walker',data.get('walker',[0,0,0,-1]))
+ for i,ring in enumerate(data.get('ripples',[])):u(f'ripples[{i}]',ring)
  for i,k in enumerate(['marble','relief','sky','shade','reflected','viewTex','depthTex']):u(k,i)
  u('irradiance',9);u('swell',10);u('cloud',11);u('luna',12)
- u('shimmer',13)
+ u('shimmer',13);u('drift',14);u('wear',15)
  for k in ['field','night','lake','overcast','low','cold']:u(k,float(data[k]))
  for a in ('time','phase','surge','mist'):u(a,float(data[a]))
  u('level',float(data['height']))

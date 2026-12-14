@@ -1,9 +1,12 @@
+import {burin} from './etching.js'
+import {atlas,span} from './atlas.js'
 import {order,orders} from './galleries.js'
 import {moonlight} from './moon.js'
 import {vapour} from './vapour.js'
 import * as T from '../vendor/three.module.min.js'
-import {image,volume} from './load.js'
+import {image,volume,surfaceMap} from './load.js'
 export const uniforms={
+  engraved:{value:2},
   ripples:{value:Array.from({length:5},()=>new T.Vector4(0,0,-10,0))},
   walker:{value:new T.Vector4(0,0,0,-1)},cold:{value:0},
   sun:{value:new T.Vector3(.51,1.,-.38).normalize()}, shade:{value:null},lightMatrix:{value:new T.Matrix4()},
@@ -16,6 +19,7 @@ export function lightField(h){
   return ({tides:0,ruin:3,lake:4,moon:5})[h.kind]??(h.name.includes('Vestibule')?2:1)
 }
 const vertex=`
+varying vec3 platePoint;
 varying vec3 P,N,tint;
 varying vec2 st;
 #ifdef BIRD
@@ -106,11 +110,16 @@ void main(){
  }else if(uv.x<-15.){
    p.y+=.008*cos(12.*position.x+time*3.27)+.006*sin(position.z*14.-time*4.);
  }else if(uv.x<-12.){
-   float f=fract(2.19*time+uv.y*113.06);
-   p.y+=(uv.x>-13.5?.277:.049)*(4.*f*(1.-f));
+   float seed=uv.y*113.06;
+   float life=(uv.x>-13.5?.49:.19)*(.71+.37*sin(seed*5.13));
+   float f=fract(time/life+seed);
+   p.y+=4.905*life*life*f*(1.-f);
+   p.xz+=vec2(cos(3.1*seed),sin(3.1*seed))*(life*f*.48);
  }else if(uv.x<-10.){
-   float k=uv.y*8.-time*3.8;
-   p.xz+=.014*vec2(cos(12.*k),sin(6.8*k+uv.x*18.));
+   float jet=floor(uv.y*.5);
+   float travel=uv.y-2.*jet;
+   float k=(travel*(jet<13.?1.742:.998)-time)*8.7+jet*2.4;
+   p.xz+=travel*(.014*vec2(cos(2.3*k),sin(1.3*k))+.009*vec2(sin(k),cos(3.*k)));
  }
  if(lake>.5){
     float f=dot(instanceMatrix[3].xz,vec2(.44,-.617));
@@ -175,6 +184,7 @@ void main(){
  // Inverse transpose for independently scaled column, plant and animal axes.
  mat3 basis=mat3(m);
  vec3 norm2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+ platePoint=position*sqrt(norm2);
  N=normalize(basis*(sourceNormal/max(norm2,vec3(.0000001))));
  st=uv;
  #ifdef BIRD
@@ -196,13 +206,37 @@ uniform vec3 sun;
 vec3 haze(vec3 ray){
  return mix(mix(mix(vec3(.72,.81,.823),vec3(.228,.331,.352),.87*lake),vec3(1.,.905,.731),pow(max(0.,dot(ray,sun)),4.)),vec3(.138,.196,.263),night);
 }`
+// Broken reflections from high windows. Anchor each pool to its actual
+// slab so it doesn't travel with the player or repeat in the next hall.
+const pools=[
+ ['bed',-9.09,15.98,2.36,1.81,.418],
+ ['rooks',.13,-.4,3.34,2.39,.447],
+ ['alcove',-16.41,-20.74,3.83,1.37,.81],
+ ['child',-15,-20,1.39,1.41,.77],
+ ['meeting',9,0,2.56,1.99,.361],
+ ['catalogue',-9,0,1.82,1.77,.38],
+ ['water',-.49,1.34,2.31,2.5,.44]
+].map(([kind,x,z,w,d,power])=>{
+  const h=atlas.find(h=>h.kind===kind)
+  const pos=[h.x*span+x,h.z*span+z].map(v=>v.toFixed(3))
+  return `{
+    vec2 spot=P.xz-vec2(${pos});
+    if(max(abs(spot.x),abs(spot.y))<8.){
+       vec2 delta=(spot+vec2(.29,-.19)*(P.y-1.))/vec2(${w},${d});
+       float mask=1.-smoothstep(.096,1.55,dot(delta,delta)+.35*(stone.g-.61));
+       float incidence=.29+.71*max(0.,dot(n,normalize(vec3(-.38,.81,.34))));
+       color+=albedo*vec3(1.,.917,.754)*mask*${power}*incidence*(1.-smoothstep(4.,8.,P.y));
+    }
+  }`
+}).join('\n')
 const fragment=atmos+`
+${burin}
 varying vec3 P,N,tint;
 varying vec2 st;
 #ifdef BIRD
 varying vec3 featherPosition;
 #endif
-uniform sampler2D marble, relief,shade;
+uniform sampler2D marble, relief,shade,wear;
 uniform highp sampler3D swell,shimmer;
 uniform float phase;
 uniform highp sampler3D irradiance;
@@ -307,7 +341,7 @@ void main(){
     if(dot(flakes,flakes)>.246)discard;
     float sparkle=.5+.5*cos(dot(P,vec3(4.,7.,5.))+time*3.);
     float intensity=mix(.763,1.,sparkle);
-    gl_FragColor=vec4(vec3(.873,.941,1.)*intensity,1.);
+    gl_FragColor=vec4(vec3(.873,.941,1.)*intensity,.5);
     return;
  }
  #endif
@@ -437,6 +471,41 @@ void main(){
  albedo*=.64+.36*smoothstep(.001,.014,seam);
  albedo*=.91+.09*cos(dot(floor(P.xz/vec2(2.,1.5)),vec2(71.,23.)));
  #endif
+ #endif
+ #if defined(STONE) || defined(PAVEMENT) || defined(RELIEF) || defined(STATUE)
+ // Split stone and traces of salt below an old high-water line. Texture
+ // coordinates are metric so a fallen block and a standing one have
+ // fractures of the same size. G stores light on the lips of the cuts.
+ vec3 block=platePoint;
+ vec2 surface=wt.x>wt.z?P.zy:P.xy;
+ if(wt.y>.54)surface=P.xz;
+ vec4 decay=texture2D(wear,surface*.125);
+ float fracture=decay.r;
+ float scour=decay.g-.5;
+ float mineral=decay.b;
+ float broken=decay.a-.5;
+ float gutter=smoothstep(.386,.961,mineral+broken*.42);
+ float salt=1.-smoothstep(.4,3.98,P.y+broken+.38*stone.g);
+ float erosion=(.26+.56*salt+.33*gutter)*(1.-smoothstep(9.,38.,dist));
+ #ifdef STATUE
+ erosion*=.24;
+ #endif
+ #ifdef STONE
+ // Mortar beds with staggered headers. Only broad dressed faces get
+ // courses. The profiles of the small mouldings are left intact.
+ float wall=1.-smoothstep(.018,.11,abs(n.y));
+ float dressed=smoothstep(.94,.999,max(abs(n.x),abs(n.z)));
+ float broad=smoothstep(.72,1.2,max(abs(block.x),abs(block.z)));
+ vec2 bricks=(surface+vec2(.048,.025)*broken)/vec2(1.943,.812);
+ bricks.x+=floor(bricks.y)*.432;
+ vec2 edge=abs(fract(bricks+.5)-.5)*vec2(1.943,.812);
+ float joint=min(edge.x,edge.y);
+ float cut=(1.-smoothstep(.004,.021+.022*mineral,joint));
+ float bevel=(1.-smoothstep(.011,.039+.017*gutter,joint))*(1.-cut);
+ albedo*=1.+(.157*bevel-.433*cut)*wall*dressed*broad;
+ #endif
+ albedo*=max(.16,1.+erosion*(.65*scour-.69*fracture+.24*broken-.235*gutter));
+ albedo*=mix(vec3(1.),vec3(.554,.613,.474),salt*gutter*.52);
  #endif
  float d=max(dot(n,sun),0.);
  float lit=shadow(n);
@@ -592,9 +661,20 @@ void main(){
  }else if(st.x<-15.){
     vec2 local=mod(P.xz+24.,48.)-24.;
     vec3 detail=texture(swell,vec3(local*.471,time*.148)).rgb-.5;
-    vec2 d=local-vec2(.047,2.596);
-    float waves=length(d);
-    vec2 gradient=.047*cos(waves*26.-time*4.7)*exp(-waves)*normalize(d+.0001);
+    vec2 gradient=vec2(0.);
+    float bubbles=0.;
+    for(int j=0;j<3;j++){
+      vec2 hit=j==0?vec2(.044,2.599):j==1?vec2(-2.077,2.004):vec2(2.122,1.793);
+      if(P.y>3.){
+        if(j>0)break;
+        hit=vec2(-.491,1.35);
+      }
+      vec2 d=local-hit;
+      float waves=length(d);
+      float front=waves*27.-time*15.9+1.4*float(j)+1.24*detail.r;
+      gradient+=.112*cos(front)*exp(-1.79*waves)*normalize(d+.0001);
+      bubbles+=1.-smoothstep(.064,.46,waves+.24*detail.g+.114*sin(front));
+    }
     vec3 normal=normalize(vec3(detail.g*.27+gradient.x,1.,detail.b*.27+gradient.y));
     vec3 refl=reflect(ray,normal);
     float f=pow(1.-abs(dot(normal,ray)),4.);
@@ -602,14 +682,26 @@ void main(){
     float ripple=.19+.79*abs(sin(6.*atan(refl.x,refl.z)+refl.y*1.44));
     color=vec3(.037,.174,.16)*(.74+.8*lit+.27*detail.r)
           +vec3(.76,.931,.938)*((.101+.94*f)*ripple+glint*1.42);
+    color=mix(color,vec3(.892,.946,.949),clamp(bubbles*(.92+.27*detail.b),0.,1.));
  }else if(st.x<-12.){
     color=mix(color,vec3(.801,.921,.923),.49+.22*lit);
  }else if(st.x<-10.){
-    float a=st.x*62.+sin(P.y*2.89+time*13.4);
-    float froth=sin(st.y*91.-time*68.+cos(a))+sin(st.y*146.-time*95.+cos(a*2.));
+    float jet=floor(st.y*.5);
+    float flight=(st.y-2.*jet)*(jet<13.?1.742:.998)-time;
+    float a=(st.x+11.)*16.5347;
+    float twist=jet*2.4+.41*sin(9.3*flight+jet)+.23*sin(17.7*flight);
+    float froth=sin(16.7*flight+cos(3.*a)+twist)+sin(31.*flight+cos(2.*a)+jet);
     float light=.34+.4*pow(1.-abs(dot(n,ray)),2.)+.099*froth;
     color=mix(vec3(.058,.206,.208),vec3(.927,.994,1.),light)*(.73+.6*lit);
     color+=vec3(.69,.81,.815)*pow(max(0.,dot(n,normalize(sun-ray))),34.);
+    if(engraved>1.5){
+       // Pale streaming reserves separated by long, tapering dark slits.
+       float gap=sin(3.*a+twist)+.47*sin(7.*a-.37*twist+jet);
+       float gapInk=smoothstep(.54,1.04,gap-.19*froth);
+       float flash=smoothstep(.22,1.27,.46*froth+sin(a+twist));
+       float value=.535+.118*froth+.32*flash-.447*gapInk+.139*lit;
+       color=vec3(clamp(value,.031,1.14));
+    }
  }else if(st.x<-7.){
     // Scuffed calfskin and the broken reflections on gilt edges.
     vec2 p=P.xy+P.z*vec2(-.73,.62);
@@ -755,8 +847,17 @@ void main(){
    vec3 dir=normalize(vec3(-sign(local.x)*.41,.88,-sign(local.y)*.37));
    float soft=.21+.79*max(dot(dir,n),0.);
    color+=vec3(1.,.886,.68)*pool*soft*albedo*.692*(1.-smoothstep(5.,14.,P.y));
+   #ifdef STATUE
+   // Some of the taller figures stand behind the shaft of sun. A much
+   // wider second bounce from the paving catches their faces and wings.
+   float veilLight=exp(-dot(corner-vec2(18.),corner-vec2(18.))*.059);
+   color+=albedo*veilLight*(.047+.263*soft)*smoothstep(1.3,4.7,P.y)*(1.-smoothstep(8.,13.,P.y));
+   #endif
  }
  color*=1.-.124*smoothstep(19.,32.,P.y);
+ if(P.y>-.2&&P.y<8.){
+    ${pools}
+ }
  #if defined(STONE) || defined(PAVEMENT)
  // Sky filtering through the white stone beneath the great stair.
  if(abs(P.x+16.)<3.5&&abs(P.z-11.)<4.4&&P.y<4.2&&P.y>-.02){
@@ -794,6 +895,15 @@ void main(){
  // Smooth the shoulder before the colour buffer clips to white.
  vec3 shoulder=max(color-.71,vec3(0.));
  color=min(color,vec3(.71))+.316*shoulder/(shoulder+.316);
+ float mark=cutPlate(color,n,stone,fog);
+ #ifdef BOTANY
+ if(st.x< -10.&&st.x>= -19.){
+    if(engraved<1.5)mark=0.;
+    else if(st.x<-15.)mark=.5+.36*ruling(platePoint.z+.029*sin(18.*platePoint.x+time*3.1),.31,4.3,.13*sin(time*6.+P.x*5.));
+    else if(st.x<-12.)mark=.38;
+    else mark=.405+.19*ruling(st.x*11.+.029*sin(st.y*19.-time*13.),.18,3.89,0.);
+ }
+ #endif
  if(night>.5){
    float moonCos=max(dot(ray,moonDir),0.);
    float portal=1.-smoothstep(11.,23.96,cameraPosition.x+192.*48.);
@@ -805,15 +915,19 @@ void main(){
      float sill=P.y-ray.y*depth;
      float aperture=smoothstep(-.87,1.84,sill);
      color=mix(color,midnight(ray),portal*aperture);
+     if(portal*aperture>.5)mark=0.;
    }
  }
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(color,mark);
 }`
 export async function setupLight(scene){
-  const [marble,relief,sky,luna,irradiance,swell,cloud,shimmer]=await Promise.all([...['marble','niches','sky','luna'].map(image),volume('irradiance',128,256,192),volume('swell',128,128,96),volume('cloud',128,128,64),volume('shimmer',128,128,96,2)])
+  const [marble,relief,sky,luna,irradiance,swell,cloud,shimmer,drift,wear]=await Promise.all([...['marble','niches','sky','luna'].map(image),volume('irradiance',128,256,192),volume('swell',128,128,96),volume('cloud',128,128,64),volume('shimmer',128,128,96,2),volume('drift',128,128,96),surfaceMap('wear',1024,1024)])
+  uniforms.wear={value:wear}
   cloud.wrapS=cloud.wrapT=T.RepeatWrapping
   swell.wrapR=swell.wrapS=swell.wrapT=T.RepeatWrapping
   shimmer.wrapR=shimmer.wrapS=shimmer.wrapT=T.RepeatWrapping
+  drift.wrapR=drift.wrapS=drift.wrapT=T.RepeatWrapping
+  uniforms.drift={value:drift}
   uniforms.shimmer={value:shimmer}
   Object.assign(uniforms,{luna:{value:luna},cloud:{value:cloud},swell:{value:swell},irradiance:{value:irradiance},marble:{value:marble},relief:{value:relief},sky:{value:sky}})
   for(const name of ['stone','pavement','statue','relief','kelp','plain','fish','bird','traveller','botany']){
@@ -839,7 +953,7 @@ export async function setupLight(scene){
       c+=vec3(1.,.84,.5)*.6*pow(max(dot(r,sun),0.),24.);
       if(night>.5)c=midnight(r);
       if(mirror>.5)c=vapourAlong(c,cameraPosition,r,121.,.5);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c,0.);
     }`
   }))
   // Shade the distant clouds only through the gaps between opaque masonry.

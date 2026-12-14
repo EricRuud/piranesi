@@ -3,7 +3,7 @@ from form import *
 def portrait(style='muse',q=1):
     m=Form(q)
     bearded=style in ('giant','king','sage','gardener')
-    male=bearded or style=='faun'
+    male=bearded or style in ('faun','scholar')
     # Cross sections of the jaw, temples and cranial vault, measured from the ear plane.
     outline=[
         [-10,.8,65,64],[-8,14,81,49],[-2,25,90,30],[9,38.7,93.6,0],[20,51,92,-25],
@@ -124,7 +124,7 @@ def portrait(style='muse',q=1):
             x=13+t*40
             y=110+5.83*sin(pi*t)+1.28*sin(3*pi*t)
             m.tube(columns(s*x,y,base(x,y)),[.72,1.97,1.35,.12],n=9,k=27)
-    hair(m,style)
+    if style!='scholar':hair(m,style)
     if bearded:beard(m,style)
     return m
 

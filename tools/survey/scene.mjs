@@ -52,13 +52,13 @@ if(cast){
  visitor=traveller(scene,heads[1],true)
  }
 }
-let lastRoom=null
+let lastRoom=null,lastHatch
 for(const capture of shots){
  const [n=0,x=-1.25,y=2.25,z=16,pitch=.105,yaw=0,phase=73,t=7.8]=capture.args
  const h=atlas[n],w=tide(phase,h.kind)
- if(lastRoom!==h){
-   if(lastRoom!==null)throw Error('Each set of exposures must stay in the same room')
-   space.enter(h);l.enter(h,!!capture.args[8]);lastRoom=h
+ const entered=lastRoom!==h||lastHatch!==!!capture.args[8]
+ if(entered){
+   space.enter(h);lastHatch=!!capture.args[8];l.enter(h,lastHatch);lastRoom=h
  }
  cam.position.set(x+h.x*48,y,z+h.z*48)
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
@@ -66,11 +66,29 @@ for(const capture of shots){
  space.season(air.cold)
  space.adjust(cam.position,focus[process.env.SURVEY_STOP])
  if(expeditionMode){
-    const [opts]=JSON.parse(cast)
-    expeditionMode.start(h,x,z,yaw,y)
-    Object.assign(expeditionMode,opts)
-    expeditionMode.foot.y=y
-    expeditionMode.pose(t,cam,yaw,pitch,space.clip)
+    const [opts]=capture.cast||JSON.parse(cast)
+    if(!capture.resume){
+       expeditionMode.start(h,x,z,yaw,y)
+       Object.assign(expeditionMode,opts)
+       expeditionMode.foot.y=y
+    }
+    if(capture.input){
+       const {action,seconds,forward=0,right=0,sprint=false}=capture.input
+       if(action)expeditionMode.action(yaw)
+       const n=Math.max(1,Math.ceil(60*seconds))
+       for(let i=1;i<=n;i++){
+          const time=t-seconds*(1-i/n)
+          expeditionMode.tick(seconds/n,{yaw,forward,right,sprint,phase,time,collision:space.collide,
+             change(){throw Error('Begin a separate take for the next room')}})
+          if(expeditionMode.impact)console.log('contact',JSON.stringify({time,...expeditionMode.impact}))
+       }
+    }
+    expeditionMode.pose(t,cam,yaw,pitch,space.clip,phase)
+    if(capture.camera){
+       const [cx,cy,cz,pt,rot]=capture.camera
+       cam.position.set(cx+h.x*48,cy,cz+h.z*48)
+       cam.rotation.set(pt,rot,0,'YXZ')
+    }
     cam.updateMatrixWorld()
  }else if(cast){
    const [a,b]=JSON.parse(cast)
@@ -83,10 +101,13 @@ for(const capture of shots){
      }
    }
  }
- const refreshShadow=l.update(t,w,air.cold,phase)
+ const refreshShadow=l.update(t,w,air.cold,phase)||entered
  scene.updateMatrixWorld()
  let data={reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
- if(expeditionMode)data.walker=U.walker.value.toArray()
+ if(expeditionMode){
+   data.walker=U.walker.value.toArray()
+   data.ripples=U.ripples.value.map(v=>v.toArray())
+ }
  let mirror=cam.clone();mirror.position.y=2*w.height-cam.position.y;mirror.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ');mirror.updateMatrixWorld()
  data.mirror=mirror.matrixWorldInverse.elements;data.mirrorEye=mirror.position.toArray()
  const light=new T.OrthographicCamera(-40,40,40,-40,.1,170),c=new T.Vector3(48*h.x,8,48*h.z)

@@ -1,15 +1,16 @@
 import {plates} from '../../src/plates.js'
 import {atlas} from '../../src/atlas.js'
-import {arrival} from '../../src/arrival.js'
+import {arrival,bedside} from '../../src/arrival.js'
 // Atlas index, local camera position, pitch, yaw, tide phase, elapsed animation time.
 export const views={
+  Home:[atlas.findIndex(h=>h.kind==='bed'),...bedside,73,.21],
   PebbleWalk:[10,5.02,0,-12.58,-.397,-.801,14],
   ShoreText:[10,7.56,4.94,-14.44,-1.391,0,10],
   ChalkText:[9,5.88,1.063,-19.47,-1.198,0,14],
   Walking:[0,-.35,0,14.5,-.055,0,73],
   Talk:[13,4.52,0,.511,-.085,-1.17,73],
-  HighWall:[0,5.54,7.43,-19.23,.236,0,35],
-  Wall:[0,5.54,0,-16.2,-.055,0,14],
+  HighWall:[0,3.52,7.43,-19.23,.236,0,35],
+  Wall:[0,3.52,0,-16.2,-.055,0,14],
   Landing:[0,-20.48,15,8.87,.188,3.141,14],
   Stride:[0,4.,0,12.7,-.116,0,52],
   Swim:[0,-.35,1.77,14.5,-.063,0,102],
@@ -238,4 +239,9 @@ if(process.env.SURVEY_DETAILS){
 if(process.env.SURVEY_PLATES){
  for(const name of Object.keys(views))delete views[name]
  for(const [key,[,coords]] of Object.entries(plates))views[key]=coords
+}
+import {folio} from '../../src/folio.js'
+if(process.env.SURVEY_FOLIO){
+ for(const name of Object.keys(views))delete views[name]
+ for(const [key,[,coords]] of Object.entries(folio))views[key]=coords
 }

@@ -7,11 +7,24 @@ export async function image(name){
   tex.anisotropy=4
   return tex
 }
-export async function volume(name,width,height,depth,channels=4){
+async function unpack(name,size){
   const response=await fetch(url(name+'.gz'))
   if(!response.ok)throw Error('Could not load '+name)
   const bytes=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-  if(bytes.length!==width*height*depth*channels)throw Error('Invalid volume '+name)
+  if(bytes.length!==size)throw Error('Invalid texture size '+name)
+  return bytes
+}
+export async function surfaceMap(name,width,height){
+  const tex=new T.DataTexture(await unpack(name,width*height*4),width,height)
+  tex.magFilter=T.LinearFilter
+  tex.minFilter=T.LinearMipmapLinearFilter
+  tex.generateMipmaps=true
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.needsUpdate=true
+  return tex
+}
+export async function volume(name,width,height,depth,channels=4){
+  const bytes=await unpack(name,width*height*depth*channels)
   const tex=new T.Data3DTexture(bytes,width,height,depth)
   if(channels===2)tex.format=T.RGFormat
   tex.magFilter=tex.minFilter=T.LinearFilter

@@ -1,3 +1,4 @@
+import {contactSample} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
 import {perchedAt} from './sparrows.js'
 import {span,sheltered} from './atlas.js'
@@ -94,6 +95,21 @@ export function ambience(){
     env.gain.exponentialRampToValueAtTime(.00001,t+length)
     tone.connect(env).connect(pan);tone.start(t);tone.stop(t+length+.003)
  }
+ let rustleTime=0
+ function rustle(){
+   if(ctx.state!=='running')return
+   const t=ctx.currentTime,side=Math.random()-.5
+   for(let i=0;i<3;i++){
+     const at=t+.12*i+.03*Math.random()
+     const src=ctx.createBufferSource(),env=ctx.createGain(),filter=ctx.createBiquadFilter(),pan=ctx.createStereoPanner()
+     src.buffer=feather
+     pan.pan.value=side
+     filter.type='bandpass';filter.frequency.value=1040+Math.random()*1190;filter.Q.value=.57
+     env.gain.setValueAtTime(0,at);env.gain.linearRampToValueAtTime(.009/(1+i),at+.031);env.gain.exponentialRampToValueAtTime(.00001,at+.159)
+     src.connect(filter).connect(env).connect(pan).connect(master);pan.connect(echo);src.start(at);src.stop(at+.17)
+   }
+   rustleTime=t+4+15*Math.random()
+ }
  let previous=null
  function update(w,eye,h,clock,yaw,phase){
    const kind=h.kind,y=eye.y
@@ -127,6 +143,7 @@ export function ambience(){
          nextBird=t+1.77+Math.random()*4.66
       }
    }
+   if(kind==='bed'&&!below&&t>=rustleTime)rustle()
    const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:1
    const hush=below?.18:1
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
@@ -140,27 +157,32 @@ export function ambience(){
    }
  }
  // Use the same contacts as the heel strike, handhold and wake.
- const sample=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.36),ctx.sampleRate)
- const noise=sample.getChannelData(0)
- for(let j=0;j<noise.length;j++)noise[j]=Math.random()*2-1
- function step({water,s,force}){
+ const feather=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.18),ctx.sampleRate)
+ const noise=feather.getChannelData(0)
+ for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
+ const bank=new Map(),previousTake={}
+ function step({water,s,force,grip,swimming}){
    if(ctx.state!=='running')return
-   const t=ctx.currentTime,pan=ctx.createStereoPanner()
-   pan.pan.value=.16*s
-   pan.connect(master);pan.connect(echo)
-   for(let i=0;i<2;i++){
-     const src=ctx.createBufferSource(),env=ctx.createGain(),f=ctx.createBiquadFilter()
-     src.buffer=sample;src.playbackRate.value=.92+.16*Math.random()
-     f.type='bandpass';f.Q.value=i?.86:1.87
-     const start=t+i*(water?.018:.035)
-     const peak=water?(i?2850:566):(i?1307:133)
-     f.frequency.setValueAtTime(peak*(1+.092*s),start)
-     f.frequency.exponentialRampToValueAtTime(peak*(water?.39:.62),start+.084)
-     env.gain.setValueAtTime(.0001,start)
-     env.gain.exponentialRampToValueAtTime((i?.047:.34)*force,start+.007)
-     env.gain.exponentialRampToValueAtTime(.0001,start+(water?.273:.151))
-     src.connect(f).connect(env).connect(pan);src.start(start);src.stop(start+.291)
+   const kind=grip?'grip':swimming?'swim':water?'wade':'walk'
+   const last=previousTake[kind]??0
+   const take=(last+1+Math.floor(Math.random()*9))%10
+   previousTake[kind]=take
+   const key=kind+take
+   if(!bank.has(key)){
+     const data=contactSample(ctx.sampleRate,kind,take)
+     const buf=ctx.createBuffer(1,data.length,ctx.sampleRate)
+     buf.getChannelData(0).set(data)
+     bank.set(key,buf)
    }
+   const t=ctx.currentTime,pan=ctx.createStereoPanner()
+   pan.pan.value=.117*s+.041*(Math.random()-.5)
+   const src=ctx.createBufferSource(),env=ctx.createGain(),send=ctx.createGain()
+   send.gain.value=.33
+   src.buffer=bank.get(key)
+   src.playbackRate.value=.96+.091*Math.random()+s*.017
+   env.gain.value=Math.min(1.27,force)*(.78+.24*Math.random())
+   src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
+   src.start(t)
  }
- return {update,step,enable:on=>on?ctx.resume():ctx.suspend()}
+ return {update,step,rustle,enable:on=>on?ctx.resume():ctx.suspend()}
 }

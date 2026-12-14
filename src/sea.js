@@ -1,3 +1,4 @@
+import {impression,runningInk} from './etching.js'
 import {span,sheltered} from './atlas.js'
 import {vapour} from './vapour.js'
 import * as T from '../vendor/three.module.min.js'
@@ -24,6 +25,8 @@ float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
+${impression}
+${runningInk}
 // Gravity waves. The caustic patterns in the stone shader are ray traced
 // from this same height field. The shorter wave train travels obliquely.
 vec4 water(vec2 q,float clock){
@@ -176,12 +179,15 @@ vec3 diffusion(vec2 uv){
 }
 void main(){
  vec2 uv=uv0;
- vec3 p=pos(uv,texture2D(depthTex,uv).r);
+ float sceneZ=texture2D(depthTex,uv).r;
+ vec3 p=pos(uv,sceneZ);
  vec3 r=normalize(p-eye);
- vec3 scene=softEdge(textureLod(viewTex,uv,0.).rgb,uv),color=scene;
+ vec4 plate=textureLod(viewTex,uv,0.);
+ vec3 scene=softEdge(plate.rgb,uv),color=scene;
  float distToScene=length(p-eye);
  float clock=time*(1.-.57*lake);
  vec3 right=normalize(dFdx(r)),up=normalize(dFdy(r));
+ float pixelAngle=length(dFdy(r));
  float depth=level-p.y;
  float amplitude=mix(.94+surge*1.24,.23,lake);
  float cameraHeight=eye.y-level;
@@ -190,6 +196,7 @@ void main(){
    color*=contact(p,normalize(plane),uv,distToScene);
  }
  float wet=depth;
+ bool waterInk=false;
  if(abs(depth)<.97&&level>-8.){
    wet+=water(p.xz,clock).r*amplitude*.138-.069*amplitude;
    if(surge>.01)wet+=bore(p.xz);
@@ -201,6 +208,8 @@ void main(){
    fog*=.38+.62*exp(-abs(cameraHeight)*.13);
    vec3 absorb=exp(-vec3(.234,.079,.061)*d);
    vec3 bent=scene*vec3(.77,1.04,.974);
+   if(engraved>.5&&plate.a>.018&&p.y<level)
+     bent=printPlate(uv,scene,plate.a,sceneZ,distToScene,hash(gl_FragCoord.xy));
    vec2 waterCoord=surface.xz;
    if(p.y>level&&r.y>0.){
      vec2 ripple=train(waterCoord,clock).yz*amplitude;
@@ -222,6 +231,12 @@ void main(){
    color+=vec3(.074,.184,.147)*rays*.17*(.48+.78*r.y*r.y);
    color+=vec3(.32,.61,.49)*pow(max(dot(r,dir),0.),15.)*exp(.077*cameraHeight);
    color*=1.-.7*night;
+   if(engraved>1.5&&plate.a>.018){
+      float gloom=clamp(luma(color),0.,1.);
+      color=mix(vec3(.069,.062,.058),vec3(.958,.935,.86),gloom);
+      color+=.067*(hash(gl_FragCoord.xy)-.5);
+      waterInk=true;
+   }
  }else if(r.y<-.0001&&wet>0.&&level>-8.){
    float dist=cameraHeight/-r.y;
    vec3 sea=eye+r*dist;
@@ -301,6 +316,7 @@ void main(){
    vec3 h=normalize(sun-r);
    float glint=max(0.,dot(n,h));
    color+=vec3(1.,.874,.63)*lit*(1.37*pow(glint,480.)+.137*pow(glint,42.));
+   float whiteWater=0.,spray=0.;
    if(lake<.5){
      float shore=1.-smoothstep(.0,.125+surge*.35,wet);
      float crest=smoothstep(.064,.44,chop+1.74*w.x)*surge;
@@ -317,10 +333,16 @@ void main(){
      air+=surge*foam*foam*(.22+.28*north)*fringe;
      vec3 pearl=mix(vec3(.61,.738,.719),vec3(1.,.976,.86),lit);
      pearl=mix(pearl,vec3(.944,1.,1.),.47*surge*north);
+     whiteWater=clamp(air,0.,1.);spray=crest;
      color=mix(color,pearl*(1.-night*.74),clamp(air,0.,.93));
    }
    color+=vec3(.165,.188,.18)*trail*(1.-.7*night);
    color=mix(color,ref,smoothstep(37.,102.,dist));
+   if(engraved>1.5){
+     float foot=dist*pixelAngle/max(.069,-r.y);
+     color=inkSea(color,q,slope,clock,chop,spray,whiteWater,trail,amplitude,foot,hash(gl_FragCoord.xy));
+     waterInk=true;
+   }
  }
  if(walker.w>=0.){
     vec3 local=p-walker.xyz;
@@ -328,6 +350,14 @@ void main(){
     if(abs(local.y)<.14)color*=1.-.51*exp(-spot*6.4);
  }
  float grain=hash(gl_FragCoord.xy);
+ if(waterInk){
+   gl_FragColor=vec4(vapourAlong(color,eye,r,distToScene,.29+.42*grain),1.);return;
+ }
+ if(engraved>.5&&plate.a>.018&&cameraHeight>=0.&&!(r.y<-.0001&&wet>0.&&level>-8.)){
+   color=printPlate(uv,color,plate.a,sceneZ,distToScene,grain);
+   color=vapourAlong(color,eye,r,distToScene,.29+.42*grain);
+   gl_FragColor=vec4(color,1.);return;
+ }
  if(cameraHeight>0.)color=vapourAlong(color,eye,r,distToScene,.29+.42*grain);
  vec3 gleam=diffusion(uv);
  color+=gleam*(1.-color*.84)*vec3(.161,.147,.116)*smoothstep(-.07,.32,cameraHeight);

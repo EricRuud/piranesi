@@ -31,7 +31,7 @@ python3 tools/marble/arcade.py "$work/plates" 512 512
 
 The title plate is an original architectural capriccio. The reference is Giovanni Battista Piranesi’s [Imaginary Prisons at The Met](https://www.metmuseum.org/art/collection/search/362671). Run `node tools/copperplate.mjs` to recut the arch rings, hatch patterns, hanging chains, steps and figures. The paper grain is a separate tile. The offline builder embeds both SVGs.
 
-Run `python3 tools/marble/travellers.py` to bake the two painted heads. Clothing, baggage and articulated parts are built by **src/travellers.js**. The character controller in **src/expedition.js** drives limb timing, water contacts and sound. The repeated ripples originate at the last five contacts and travel in world space. For a headless shoulder view use `SURVEY_PLAY=1 SURVEY_CAST='[{}]' node tools/survey/capture.mjs "$work/steps" Walking Wall PebbleWalk`.
+Run `python3 tools/marble/travellers.py` to bake the two painted heads. Clothing, jewellery, repaired spectacles and articulated parts are built by **src/travellers.js**. The character controller in **src/expedition.js** drives limb timing, water contacts and sound. The repeated ripples originate at the last five contacts and travel in world space. For a headless shoulder view use `SURVEY_PLAY=1 SURVEY_CAST='[{}]' node tools/survey/capture.mjs "$work/steps" Walking Wall PebbleWalk`.
 
 To save an updated Blender master without spending time on a Cycles still, pass `STUDIO_EDITABLE_ONLY=1` and a fresh `STUDIO_DIR` to the studio command above. It writes Sculptures.blend in that directory. The second master in this workspace is named Journal Sculptures.blend to preserve the earlier file.
 
@@ -102,3 +102,33 @@ Square seamless tileable albedo material texture for 3d rendering, straight-on e
 ## assets/relief.jpg
 
 Square, game environment diffuse texture map, orthographic straight-on, no perspective, edge-to-edge perfectly symmetrical grid of four columns and FOUR rows of full length antique classical Greco-Roman marble statues in individual identical arched deep wall niches. 16 different evenly spaced standing marble statues wearing dramatic flowing drapes, each one fills one cell of the grid. The entire square is filled, absolutely NO margin. Meticulously detailed ornate carved ivory marble, finely fluted pilasters, acanthus leaf capitals, dark deep shadow behind each white figure, each stands on a slim plinth. Antique Victorian etching mood with photographic realism, warm greyscale, white to dark charcoal. Ancient pantheon of poets, muses, sages, angels, animals and philosophers, each pose and gesture unique. No text, no borders. Repeatable symmetrical tile.
+
+## Drawing an impression in motion
+
+The supplied prints suggest several different kinds of mark. In the warm architectural plate I found repetitions every 2.3 pixels under an arch and roughly 2.5 to 3.8 along a shaft at the supplied 1200-pixel width. In the 782-pixel ruin, a patch of still water had a dominant tangent near 177° with a 3.5-pixel pitch. A run of falling water was near 88° with a 4-pixel pitch. The broken whites around the impact had much less directional agreement. These are local observations from reproductions. They inform a hand-built approximation of printed lines. No model was trained.
+
+**src/etching.js** uses the projected width of a pixel in a coordinate on the carving. If the desired spacing is p pixels and the footprint is f, take k = −log₂(fp). Blend rulings at rates 2^floor(k) and twice that rate. Every second line of the finer family shares the coarser origin. Each cut integrates its coverage over the pixel and subtracts the average coverage so the stone keeps its tone as the eye moves. The grain of the stone, direction of the surface, darkness and local relief control which families of marks appear. A depth comparison darkens selected boundaries. The alpha channel of the view holds the mark separately from the light used for reflections. The sky stays in colour.
+
+**src/carvings.js** builds reusable reliefs, festoons, scroll supports and inset bays on the curved undersides of arches. In **src/house.js** the hall determines which dies are used. **tools/light/stone.py** makes four periodic fields for fracture, light, patina and texture. In a broken hall, a cut across a real fractured edge can read at a greater distance than a scratch on the surface.
+
+**tools/light/drift.py** derives the horizontal orbits of water particles from the same Fourier modes as the gravity waves. The determinant of the horizontal displacement gradient plus the identity gives the local change in area. Compression seeds white water. Backtracing through the velocity field carries the foam between frames, with a 0.54-second decay time. The 128 × 128 × 96 volume wraps every 9.6 seconds. On screen, broken horizontal cuts drift with the particles. Spillways use falling strokes. The bore, the moving tide plane and the last five disturbances made by the walker act on longer and shorter scales. This is a surface model. There is no simulation of water volume passing through doors.
+
+## Contact and movement
+
+**src/motion.js** solves the arm or leg as a triangle. In the plane selected by the elbow or knee, the length projected along the reach is (a² + d² − b²) / (2d). A hand targets the raised border of a course in the climbing face. Reversing direction retraces the same path. The shoes roll from heel to toe with a shorter stance when running. A closed curve in shoulder coordinates drives each swim stroke, offset by half a cycle. The chest samples the same long wave as the water shader.
+
+**src/contacts.js** excites several damped resonances with seeded noise. The foot has a low body near 91 Hz, a softer second impact and a delayed roll. Ten takes per surface are cached as needed. **src/sound.js** changes pitch, position, level and echo on playback. Sound starts only after the listener opts in.
+
+To rebuild the textures or inspect the moving sequences, use an empty working directory for the output. The survey needs the same ANGLE installation as the other camera studies.
+
+```sh
+work=$(mktemp -d)
+python3 tools/light/drift.py "$work/drift.gz"
+python3 tools/light/stone.py "$work/wear.gz"
+SURVEY_BATCH=10 SURVEY_FOLIO=1 SURVEY_WIDTH=1376 SURVEY_QUALITY=90 node tools/survey/capture.mjs "$work/folio"
+node tools/survey/impressions.mjs "$work/frames"
+SURVEY_WIDTH=928 node tools/survey/movement.mjs "$work/motion"
+ffmpeg -framerate 24 -i "$work/motion/%04d.jpg" -f f32le -ar 48000 -ac 1 -i "$work/motion/steps.f32" -af volume=12dB -c:v libx264 -crf 15 -pix_fmt yuv420p -c:a aac "$work/Movement.mp4"
+```
+
+The movement study isolates contacts and boosts them by 12 dB for comparison. The game mixes quieter contacts with hall reverberation, wind, birds and the sea.

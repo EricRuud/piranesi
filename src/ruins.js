@@ -2,6 +2,8 @@
 // Reuse the same small set of chisel cuts throughout the eastern galleries.
 import * as T from '../vendor/three.module.min.js'
 import {foliage} from './orders.js'
+import {emblem,festoon} from './carvings.js'
+import {wrack} from './wrack.js'
 const {PI,sin,cos}=Math
 const stones=[0xb9ad94,0x918a79,0x988f75,0xc4b8a1,0xdad1b6,0xd8cbb2]
 const shards=Array.from({length:8},(_,i)=>{
@@ -24,7 +26,10 @@ const shards=Array.from({length:8},(_,i)=>{
  return g
 })
 
-export function ruins({put,box,round,arc,column,M,models,rnd,near,lake}){
+let bladderwrack
+export function ruins({h,put,box,round,arc,column,M,models,blocks,rnd,near,lake}){
+ const stair=h.name.includes('Vestibule')
+ const collapse=stair?2:h.z===-20?1:h.z===-21?3:Math.abs(h.x*13+h.z*7+2)%4
  const chip=(x,y,z,w,h,d,a=0,b=0,c=0,color=stones[Math.floor(rnd()*6)])=>{
    put(shards[Math.floor(rnd()*8)],M.stone,x,y,z,w,h,d,color,a,b,c)
  }
@@ -104,15 +109,64 @@ export function ruins({put,box,round,arc,column,M,models,rnd,near,lake}){
  }else{
    slope(-13.42,-7.26,9.4,5.61,12.22,87)
    slope(14.63,8.36,8.41,4.49,13.67,83)
-   slope(-7.66,15.84,3.62,1.97,7.2,63)
+   if(!collapse)slope(-7.66,15.84,3.62,1.97,7.2,63)
+   else if(collapse===1)slope(11.6,-14.7,6.28,7.1,6.2,107)
+   else if(collapse===2)for(const s of [-1,1])slope(s*8.7,11.62,3.36,2.61,4.21,53)
+   else slope(-11.97,17.35,7.21,4.08,3.79,101)
    slope(7.42,-19.82,9.01,3.91,3.,81)
    box(-15.5,17.61,-17,15.66,1.5,11.7,0xa59e88,0,.11,.36)
    for(let i=0;i<8;i++)chip(-17.8+1.29*i,17.31+i*.37,-11,2.43,1.4,4.26,.04,.23,.28)
    put(models.gardener[0],M.statue,-12.94,4.84,-8.41,3.41,3.41,3.41,0xc8c6b8,1.84,1.39,.32)
    put(models.sage[1],M.statue,12.93,4.67,6.22,2.98,2.98,2.98,0xada48d,-.65,1.25,.11)
+   // A broken arch is still keyed into one pier. Leave successive rings
+   // of the facing exposed at its end. The stepped fragments overhang
+   // the water, never the route down the stair.
+   const [s,z,spring,radius,steps]=[
+     [-1,-5.84,7.26,7.43,5],[1,-12.73,13.13,8.1,9],
+     [-1,6.62,5.78,7.23,7],[1,4.57,8.86,7.34,4]
+   ][collapse]
+   const x=s*radius
+   box(x,spring*.492,z,1.84,spring,2.07,0x9d917a)
+   blocks.push({x,z,r:1.44,min:0,max:spring})
+   for(const [y,w,b] of [[.39,2.51,.78],[.96,2.26,.31],[spring-.48,2.07,.44],[spring-.21,2.61,.19]]){
+     box(x,y,z,w,b,w+.22,0xe6dbc3)
+   }
+   for(const side of [-1,1]){
+     put(festoon(collapse%3),M.statue,x,spring-1.45,z+side*1.039,.823,.91,1.12,0xdfceab,side<0?PI:0)
+     put(emblem(collapse),M.statue,x,spring-1.45,z+side*1.097,.73,.73,.67,0xfff3dc,side<0?PI:0)
+   }
+   const inc=1.37/radius
+   for(let i=0;i<steps;i++){
+     const a=(i+.47)*inc
+     const part=(r,w,d,offset,tint)=>box(s*r*cos(a),spring+r*sin(a),z+offset,w,inc*r*1.04,d,tint,0,0,a*s)
+     part(radius,1.972,2.12,0,i%3?0xab9d85:0x918673)
+     if(i<steps-1){
+       part(radius-.79,.173,2.52,0,0xeee0c3)
+       part(radius+.64,.284,2.37,0,0xbeb098)
+     }
+     if(i<steps-2)part(radius,.96,.18,1.10,i%2?0xc9b992:0xeddec5)
+     if(i>steps-3)for(let k=0;k<6;k++){
+       const u=radius+.67*rnd()
+       chip(s*u*cos(a),spring+u*sin(a),z+1.03-rnd()*.48,.68,.82,.65,rnd(),a*rnd(),s*a)
+     }
+   }
+   // Beach combing scale. Chips shelter colonies in the broken joints.
+   bladderwrack??=wrack()
+   for(const side of [-1,1])for(let k=0;k<11;k++){
+     const u=side*(4.42+2.36*rnd()),v=-17.1+k*3.21+rnd()
+     for(let j=0;j<10;j++){
+       const r=.066+.43*rnd()**3
+       chip(u+rnd()-.5,.29*r,v+2*rnd()-1,r*1.51,r,r*.83,rnd()*6.28,rnd(),rnd())
+     }
+     if(k%3===collapse%3)for(let j=0;j<4;j++){
+       const r=.31+.56*rnd()
+       put(bladderwrack,M.kelp,u+rnd()*.38,.012,v+.76*rnd(),r,r,r,0x786637,rnd()*6.28,.39)
+     }
+   }
  }
  // The fractured shafts still share the taper of their upright neighbours.
  for(const [x,y,z,a,rx,r] of (lake?[[9.8,4.23,-8.62,-1.24,1.32,1.32],[-12.94,2.3,-4.2,.2,1.76,1.5],[15.86,2.08,11.46,-2.53,1.87,1.28]]:[[-8.62,2.09,-2.12,2.47,1.31,1.1],[7.84,1.82,5.2,-2.91,1.84,.97],[-6.56,1.26,12.31,1.2,1.52,.91]])){
+   if(!lake&&z>10&&collapse!==0)continue
    put(column,M.stone,x,y,z,r,8.63,r,0xc8bda7,a,rx)
    const dx=sin(a)*sin(rx),dy=cos(rx),dz=cos(a)*sin(rx)
    put(foliage,M.statue,x+dx*4.18,y+dy*4.18,z+dz*4.18,r,r,r,0xebe1c8,a,rx)

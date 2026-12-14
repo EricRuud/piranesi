@@ -1,0 +1,121 @@
+// Contact space is measured in metres relative to the player's origin,
+// before bearing and world translation. Each elbow or knee moves in the
+// plane defined by its socket, end target and preferred bend direction.
+import * as T from '../vendor/three.module.min.js'
+const {sin,cos,PI,min,max,sqrt,floor}=Math
+const tau=2*PI
+export function ease(x){x=min(1,max(0,x));return x*x*(3-2*x)}
+// Long waves at a world point, in metres. Matches bore() in sea.js.
+// Sample under the upper chest so the head clears the approaching crest.
+export function boreHeight(x,z,phase,surge){
+ if(surge<=.01)return 0
+ const west=sin((x-3.9*phase+1.2*sin(.47*z))*.72)
+ const north=sin((z-6.4*phase+sin(.33*x))*.58)
+ const packet=sin(.37*x-.29*z-1.19*phase)+.57*cos(.53*z+.78*phase)
+ let peak=(west+(north-west)*ease((phase-107)/5))*(.85+.145*packet)
+ peak+=.15*sin(.46*x+.71*z+2.76*phase+packet)
+ const chop=sin(x*1.82+z*.61-phase*5.4)
+ return surge*(.165+.235*ease((phase-108)/7))*(peak+.41*peak*peak+.14*chop)
+}
+const down=new T.Vector3(0,-1,0),along=new T.Vector3(),bend=new T.Vector3()
+const upper=new T.Vector3(),lower=new T.Vector3(),rotation=new T.Quaternion()
+const dest=new T.Vector3(),axis=new T.Vector3(),inverse=new T.Quaternion()
+function solve(first,second,goal,pole,b,mix){
+ const a=-second.position.y
+ along.copy(goal).sub(first.position)
+ const distance=max(Math.abs(a-b)+.001,min(a+b-.0005,along.length()))
+ along.normalize()
+ bend.copy(pole).addScaledVector(along,-pole.dot(along)).normalize()
+ const projection=(a*a-b*b+distance*distance)/(2*distance)
+ upper.copy(along).multiplyScalar(projection).addScaledVector(bend,sqrt(max(0,a*a-projection*projection)))
+ lower.copy(along).multiplyScalar(distance).sub(upper).normalize()
+ rotation.setFromUnitVectors(down,upper.normalize())
+ first.quaternion.slerp(rotation,mix)
+ lower.applyQuaternion(rotation.invert())
+ second.quaternion.slerp(rotation.setFromUnitVectors(down,lower),mix)
+}
+
+// A full cycle has reach, catch, pull, push and a high elbow recovery.
+// In the chest frame +Y points ahead and +Z points towards the floor.
+const stroke=new T.CatmullRomCurve3([
+ [.242,.632,.066],[.195,.601,.175],[.128,.418,.417],[.095,.144,.498],
+ [.146,-.164,.336],[.249,-.244,.044],[.413,-.018,-.117],[.49,.246,-.099],
+ [.408,.457,-.083],[.288,.574,-.036]
+].map(v=>new T.Vector3(...v)),true)
+export function swimStroke(limb,phase,drive,weight){
+ const {arm,fore,s}=limb
+ const u=phase/tau
+ stroke.getPoint(u-floor(u),dest)
+ const scull=.5+.5*sin(phase)
+ dest.x=s*((.494+.198*scull)*(1-drive)+drive*dest.x)
+ dest.y=arm.position.y+(-.123-.057*cos(phase))*(1-drive)+drive*dest.y
+ dest.z=(.139+.261*(1-scull))*(1-drive)+drive*dest.z
+ axis.set(s*.85,-.37,-.57-.64*drive)
+ solve(arm,fore,dest,axis,.329,weight)
+}
+
+// The half-metre string courses in expedition.rail are the actual targets.
+// Each hand stays planted during the other hand's recovery. Reversing
+// travel retraces the same trajectory without a special descent animation.
+export function purchase(y,s,hand){
+ const split=((s>0)===hand) ? .073 : .524
+ const r=2*y-split+(hand?.648:.348)
+ const course=floor(r),t=ease((r-course)/.438)
+ return {height:.5*(course+t)+(hand?1.636:.227),lift:4*t*(1-t)}
+}
+// Traverse in staggered spans along a ledge. Local X points left,
+// so a planted hand moves right relative to the body as lateral travel falls.
+function traverse(v,s){
+ const span=.27,x=v/span+(s>0?.25:-.25)
+ const t=x-floor(x)
+ return span*(t-ease((t-.285)/.43))
+}
+export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0){
+ const {arm,fore,s,thigh,shin,foot}=limb
+ const hand=purchase(y,s,true),boot=purchase(y,s,false)
+ const high=min(hand.height,top-.025)
+ // Transform a planted point through the inverse pose of the trunk.
+ inverse.copy(hip.quaternion).multiply(chest.quaternion).invert()
+ dest.set(s*(.264+.042*hand.lift)+traverse(v,s),high-y,distance-.057-.12*hand.lift)
+ dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
+ axis.set(s*.64,-1.36,-.21)
+ solve(arm,fore,dest,axis,.354,weight)
+ inverse.copy(hip.quaternion).invert()
+ const plant=s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
+ const ankle=boot.height+(top+.109-boot.height)*plant
+ dest.set(s*(.164+.072*boot.lift)+traverse(v,-s)*.68,ankle-y,distance-.232-.079*boot.lift+.37*plant)
+ dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
+ axis.set(s*.93,.05,.98)
+ solve(thigh,shin,dest,axis,.427,weight)
+ inverse.copy(hip.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert()
+ rotation.setFromAxisAngle(pitchAxis,.043+.223*boot.lift)
+ foot.quaternion.slerp(inverse.multiply(rotation),weight)
+}
+
+// Stance moves the ankle backwards at the same speed as the pavement.
+// At a run the stance shortens and both shoes can leave the ground.
+// A Hermite return matches the contact speed at lift-off and landing.
+export function stepTarget(phase,run){
+ const cycle=phase/tau-.25
+ const f=cycle-floor(cycle),stance=.5-.205*run
+ const travel=tau/(3.29-1.27*run)
+ const span=travel*stance
+ const u=min(1,f/stance),v=max(0,(f-stance)/(1-stance))
+ const swing=sin(PI*v)**2
+ const roll=.57*ease((u-.67)/.33)*(1-ease(v/.89))-.19*(1-ease(u/.205)+ease((v-.74)/.26))
+ const z=span*(.5-u+ease(v))-travel*(1-stance)*v*(1-v)*(1-2*v)
+ const y=.104+max(0,.192*sin(roll))+(.121+run*.215)*swing
+ return {z,y,roll}
+}
+const pitchAxis=new T.Vector3(1,0,0)
+export function strideLeg(limb,hip,scale,phase,run,weight){
+ const {thigh,shin,foot,s}=limb
+ const {y,z,roll}=stepTarget(phase,run)
+ inverse.copy(hip.quaternion).invert()
+ dest.set(s*(.124-.047*run),y,z).divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
+ axis.set(.068*s,.017,1)
+ solve(thigh,shin,dest,axis,.427,weight)
+ inverse.copy(hip.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert()
+ rotation.setFromAxisAngle(pitchAxis,roll)
+ foot.quaternion.slerp(inverse.multiply(rotation),weight)
+}

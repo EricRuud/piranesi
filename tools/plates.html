@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The House · A collection of views</title>
+<title>The House · <!--TITLE--></title>
 <style>
 :root{color-scheme:light;--gold:#833721;--pale:#271e15;--margin:clamp(16px,3vw,60px)}
 *{box-sizing:border-box}
@@ -11,6 +11,7 @@ header,footer,nav{display:flex;align-items:center}
 header,footer{justify-content:space-between}
 header{padding:20px 0}
 header div{font-variant:small-caps;font-size:25px;letter-spacing:.1em}
+header div a{margin-left:1.45em;color:var(--gold);font-size:16px;letter-spacing:.04em}
 nav{gap:6px}
 a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
 button{padding:.3em .55em;background:none;border:0;color:var(--gold);font-size:22px}
@@ -31,6 +32,7 @@ footer{padding:19px 0;gap:12px}
 #strip a[aria-current]{outline:2px solid var(--gold);outline-offset:-1px}
 @media(max-width:580px){
  header div{font-size:20px}
+ header div a{display:block;font-size:14px;margin-left:0}
  footer{align-items:start;flex-direction:column;padding:15px 0}
  #enter{padding:8px 16px;font-size:15px}
  #count,small{font-size:9px;letter-spacing:.11em}
@@ -42,7 +44,7 @@ footer{padding:19px 0;gap:12px}
 }
 </style>
 <header>
-  <div>The House <i>· Vedute</i></div>
+  <div>The House <i>· <!--TITLE--></i><a href="OTHER.html"><!--OTHER--> ↗</a></div>
   <nav aria-label="Turn the page">
     <button id="prev" aria-label="Previous view">←</button>
     <span id="count"></span>

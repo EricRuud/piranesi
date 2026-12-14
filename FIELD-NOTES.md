@@ -1,6 +1,14 @@
 # A concordance for the House
 
-These notes distinguish details checked against the available journal passages from choices made for the playable world. The source is [Susanna Clarke’s Piranesi, in the supplied viewer](https://online.fliphtml5.com/cjxpc/akfs/). The viewer did not reopen during the final checks. The checks below use passages from the earlier reading and do not constitute a complete second reading.
+The page references here count from the cover of the supplied 273-page PDF of Susanna Clarke’s *Piranesi*. The [online viewer](https://online.fliphtml5.com/cjxpc/akfs/) numbers the pages differently. The game, static site and source archive omit the book.
+
+## At home and at the meeting
+
+Pages 46, 52, 77, 155 and 209 locate the ordinary bed in the Third Northern Hall. The quiet here is full of birds moving a few feathers at a time. The cold reaches the bed. Cloud comes through the broken ceilings, and on another night the windows fill with stars. The sleeping bag on the dry step after the flood is temporary (235). The opening uses the ordinary bed. Page 71 lists the sleeping bag, pillow, two blankets and fishing nets. Their arrangement on the floor, the nearby bowls, the position of the boy with the cymbals and the precise corner are staging choices. The watch normally stays with the notebooks and brown bag behind the Angel in the next hall south (32).
+
+Pages 27, 43, 69–73, 120–121, 248 and 257 inform the explorer’s appearance. His clothes have suffered from wear and salt. He cares very much how he looks. The repaired glasses, careful ornaments and new shoes tell different parts of that story. He takes the gift as evidence of friendship. The giver wants information from a distant room.
+
+Pages 82–83 supply the particular encounter used here. The visitor leans on the plinth, ankles crossed, in dark navy and bright white. He has access to a changing wardrobe outside the House. His earlier charcoal and later brown suits belong to other meetings. His face follows the description on page 27. The dialogue and the playable route linking separate discoveries are inventions. Scenes in the atlas can belong to different dates.
 
 ## I. Walking the route
 

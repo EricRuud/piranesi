@@ -1,6 +1,8 @@
 // Atlas landings. Coordinates are local to each hall. Keep these identical in
 // the playable version and the headless camera survey.
 import {tide} from './atlas.js'
+// At the long edge of the sleeping bag, on the pillow side of the bed.
+export const bedside=[-10.04,0,17.66,-.382,.16]
 const middle={
  tides:[-.35,2.13,14.5,.159,0],
  bulls:[.07,2.13,6.417,.26,Math.PI],
@@ -98,7 +100,10 @@ export function arrival(room,phase,view='middle'){
  // The ruined Vestibule retains its sea stair. Other ruins are halls,
  // with an open floor where those steps would have been.
  const stair=room.kind==='ruin'&&room.name.includes('Vestibule')
- const vista=view==='upper'?heights[room.kind]:view==='lower'?(stair?beneath:depths[room.kind]):null
+ const ruins=room.kind==='ruin'?(stair?[.62,1.76,12.73,.047,.088]:
+    room.z===-20?[-2.17,2.28,8.67,.348,-.343]:
+    room.z===-21?[1.83,2.17,15.2,.136,.235]:null):null
+ const vista=view==='upper'?heights[room.kind]:view==='lower'?(stair?beneath:depths[room.kind]):view==='middle'?ruins:null
  const [x,deck,z,pitch,yaw]=vista||special[view]||middle[room.kind]||[0,2.13,14.5,.105,0]
  const afloat=!special[view]
  const y=afloat?Math.max(deck,tide(phase,room.kind).height+.96):deck

@@ -105,6 +105,11 @@ for (const required of [
   'src/main.js',
   'vendor/three.module.min.js',
   'assets/irradiance.gz',
+  'src/motion.js',
+  'src/contacts.js',
+  'assets/drift.gz',
+  'assets/wear.gz',
+  'views/ink.html',
   'views/index.html'
 ]) {
   await access(join(out, required))

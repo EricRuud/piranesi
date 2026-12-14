@@ -2,6 +2,7 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
 import {plates} from '../src/plates.js'
+import {folio} from '../src/folio.js'
 import {atlas} from '../src/atlas.js'
 const sources={},assets={}
 async function collect(path){
@@ -38,7 +39,14 @@ for(const name of ['rag','portico']){
 const output=entry.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
  .replace('<script type="module" src="src/main.js"></script>',()=>'<script>'+code+'</script>')
 await writeFile('The House.html',output)
-const catalogue=Object.entries(plates).map(([key,[title,[i]]])=>[key,title,atlas[i].name])
 const gallery=await readFile('tools/plates.html','utf8')
-await writeFile('views/index.html',gallery.replace('/*PLATES*/',()=>JSON.stringify(catalogue).replaceAll('<','\\u003c')))
+for(const [file,collection,label,other,link] of [
+ ['index',plates,'Vedute','Fifty halls in ink','ink'],
+ ['ink',folio,'Fifty halls in ink','Colour plates','index']
+]){
+ const catalogue=Object.entries(collection).map(([key,[title,[i]]])=>[key,title,atlas[i].name])
+ const html=gallery.replace('/*PLATES*/',()=>JSON.stringify(catalogue).replaceAll('<','\\u003c'))
+   .replaceAll('<!--TITLE-->',label).replace('<!--OTHER-->',other).replace('OTHER.html',link+'.html')
+ await writeFile('views/'+file+'.html',html)
+}
 console.log('The House.html',Object.keys(sources).length,'modules,',Object.keys(assets).length,'assets')

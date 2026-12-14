@@ -19,3 +19,7 @@ node_modules/
 
 # Private research material
 /.local-reference/
+
+# Local motion study
+/The Moving Sea.mp4
+/Movement.mp4

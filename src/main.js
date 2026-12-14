@@ -1,9 +1,10 @@
 import {faces} from './travellers.js'
-import {expedition} from './expedition.js'
+import {expedition,visitor} from './expedition.js'
 import {exchange,reading} from './voices.js'
 import {weather} from './vapour.js'
-import {arrival,viewpoints} from './arrival.js'
-import {plates} from './plates.js'
+import {arrival,viewpoints,bedside} from './arrival.js'
+import {plates as views} from './plates.js'
+import {folio} from './folio.js'
 import {walk,chapter,focus,length as walkDuration} from './walk.js'
 import {ambience} from './sound.js'
 import * as T from '../vendor/three.module.min.js'
@@ -17,13 +18,21 @@ import {sea} from './sea.js'
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
 const key=new Set(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick={x:0,y:0}
+let align=null
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=2500000,winter=false
 let still=null,lastWater,walker,walking=true,tracking=false,choices=[]
-const plateNames=Object.keys(plates)
+const plates={...views,...folio},plateNames=Object.keys(plates)
+const collections=[Object.keys(views),Object.keys(folio)]
 let bookmark=0,captionUntil=0
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
+function setImpression(mode){
+ if(![0,1,2].includes(mode))return
+ U.engraved.value=mode
+ $('impression').value=String(mode)
+ if(still)still.dirty=true
+}
 function setLens(){
  const portrait=innerWidth<innerHeight
  cam.fov=walker?.active?(portrait?65:52):(portrait?78:67)
@@ -71,6 +80,7 @@ function hideSpeech(){
  key.clear()
 }
 function follow(on){
+ align=null
  if(walker.active!==on)shadowDirty=true
  if(on){
    walker.display(true)
@@ -103,6 +113,15 @@ function switchMode(){
    deck=p.y;afloat=false;follow(false)
  }
 }
+function home(){
+ const [x,y,z,tilt,bearing]=bedside
+ endTour()
+ walking=true
+ travel(atlas.find(room=>room.kind==='bed'))
+ yaw=bearing
+ onFoot(x,z,y)
+ pitch=tilt
+}
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
@@ -110,12 +129,12 @@ function sceneLink(){
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
-   if(name==='Ascent'){yaw=0;onFoot(5.54,-16.2)}
+   if(name==='Ascent'){yaw=0;onFoot(3.52,-16.2)}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}
    if(name==='Chalk'){yaw=0;onFoot(5.41,-17.43)}
    if(name==='Stones'){yaw=-.801;onFoot(5.02,-12.58);pitch=-.397}
    if(name==='Chalk')pitch=-.575
- }else travel(atlas[0])
+ }else home()
 }
 function travel(room,view='middle'){
  captionUntil=0
@@ -136,7 +155,7 @@ function openPlate(name=window.location?.hash.slice(1)){
  if(h!==atlas[i]||hatched!==!!chick)enter(atlas[i],!!chick)
  time=clock;phase=start
  yaw=bearing;pitch=angle
- afloat=['Ninth','West','Surge','Winter'].includes(name)
+ afloat=['Ninth','West','Surge','Winter','Hall01'].includes(name)
  deck=afloat?2.13:y
  p.set(h.x*span+x,y,h.z*span+z)
  cam.rotation.set(pitch,yaw,0,'YXZ')
@@ -206,11 +225,12 @@ function visit(dt){
 }
 function interaction(topic){
  key.clear()
+ if(audio&&topic==='home'&&$('sound').getAttribute('aria-pressed')==='true')audio?.rustle()
  if(!topic){hideSpeech();return}
  walker.topic=topic
  $('speech').hidden=false
  $('speech').scrollTop=0
- const read=topic==='chalk'||topic==='pebbles'
+ const read=topic==='chalk'||topic==='pebbles'||topic==='home'
  $('hud').classList.toggle('reading',read)
  if(read)walker.visited.add(topic)
  const [name,text]=read?reading(topic):['The visitor',null]
@@ -228,19 +248,19 @@ function interaction(topic){
 }
 function perform(interact){
  const a=walker.near()
- if(interact&&['talk','chalk','pebbles'].includes(a)){interaction(a==='talk'?'ask':a);return}
+ if(interact&&['talk','chalk','pebbles','home'].includes(a)){interaction(a==='talk'?'ask':a);return}
  if(interact&&!a)return
- yaw=walker.action(yaw)
- if(walker.grip)pitch=.125
+ const facing=walker.action(yaw)
+ align=walker.grip||walker.mantle?.r?{start:yaw,delta:Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw)),tilt:pitch,t:0}:null
 }
 function route(){
  const a=walker.near()
- $('action').textContent=({talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',descend:'Space  ·  Descend',wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',step:'Space  ·  Vault',vault:'Pulling up'})[a]||'Space  ·  Jump'
+ $('action').textContent=({home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',step:'Space  ·  Vault',vault:'Pulling up'})[a]||'Space  ·  Jump'
  $('action').hidden=!!walker.topic||!a&&(!!walker.swim||innerWidth>820&&!window.matchMedia?.('(pointer:coarse)').matches)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
  const seen=walker.visited
- const [i,x,z,title]=!seen.has('met')?[13,6.15,0,'Find the visitor']:!seen.has('chalk')?[9,5.47,-19.83,'Read the chalk']:!seen.has('pebbles')?[10,7.56,-15.34,'Find the stones']:!seen.has('promise')?[13,6.15,0,'Return to the visitor']:[0,-19.73,8.87,'Reach the western niche']
+ const [i,x,z,title]=!seen.has('met')?[13,visitor.x,visitor.z,'Find the visitor']:!seen.has('chalk')?[9,5.47,-19.83,'Read the chalk']:!seen.has('pebbles')?[10,7.56,-15.34,'Find the stones']:!seen.has('promise')?[13,visitor.x,visitor.z,'Return to the visitor']:[0,-19.73,8.87,'Reach the western niche']
  if(i===0&&seen.has('hive')){$('objective').hidden=true;return}
  const dest=atlas[i]
  let dx=dest.x*span+x-walker.foot.x,dz=dest.z*span+z-walker.foot.z
@@ -257,6 +277,15 @@ function route(){
 function update(dt){
  if(walker.active){
    if(!book.open&&!walker.topic){
+     if(align){
+       if(!walker.grip&&!walker.mantle||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>key.has(k)))align=null
+       else{
+         const u=align.t=Math.min(1,align.t+dt/.37),f=u*u*(3-2*u)
+         yaw=align.start+f*align.delta
+         pitch=align.tilt+f*(.125-align.tilt)
+         if(u===1)align=null
+       }
+     }
      yaw+=(+key.has('ArrowLeft')-key.has('ArrowRight'))*dt*1.94
      pitch=clamp(pitch+(+key.has('ArrowUp')-key.has('ArrowDown'))*dt*1.24,-1.12,1.07)
    }
@@ -264,7 +293,7 @@ function update(dt){
    const w=walker.tick(held?0:dt,{yaw,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
       right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,sprint:key.has('ShiftLeft')||key.has('ShiftRight'),
       phase,time,collision:space.collide,change:enter})
-   walker.pose(time,cam,yaw,pitch,space.clip)
+   walker.pose(time,cam,yaw,pitch,space.clip,phase)
    route()
    return w
  }
@@ -371,6 +400,7 @@ function controls(){
  }
  canvas.onpointermove=e=>{
    if(!drag)return
+   align=null
    yaw-=(e.clientX-drag[0])*.0043
    pitch=clamp(pitch-(e.clientY-drag[1])*.0043,-1.48,1.48)
    drag=[e.clientX,e.clientY]
@@ -390,6 +420,10 @@ function controls(){
    $(id).onlostpointercapture=()=>key.delete(code)
  }
  window.onkeydown=e=>{
+   if(!book.open&&e.code==='KeyI'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+     if(!e.repeat)setImpression((U.engraved.value+2)%3)
+     return
+   }
    if(walker.topic){
      if(!e.repeat){
        if(e.code==='Escape')hideSpeech()
@@ -402,7 +436,7 @@ function controls(){
      if(!e.repeat&&['KeyP','Escape'].includes(e.code))releaseView()
      return
    }
-   if(book.open&&(e.target===$('vantage')||e.target===$('pictures')))return
+   if(book.open&&(e.target===$('impression')||e.target===$('vantage')||e.target===$('pictures')))return
    if(!book.open&&e.code==='Space'&&walker.active)e.preventDefault?.()
    if(!e.repeat){
      if(!book.open&&e.code==='KeyC'){switchMode();return}
@@ -414,7 +448,9 @@ function controls(){
      if(!book.open&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyP'){holdView();return}
      if(!book.open&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&(e.code==='BracketLeft'||e.code==='BracketRight')){
        const step=e.code==='BracketLeft'?-1:1
-       choosePlate(plateNames[(bookmark+step+plateNames.length)%plateNames.length])
+       const name=plateNames[bookmark]
+       const series=collections[+Object.hasOwn(folio,name)]
+       choosePlate(series[(series.indexOf(name)+step+series.length)%series.length])
        return
      }
      if(!book.open&&e.code==='KeyV'){toggleTour();return}
@@ -424,7 +460,7 @@ function controls(){
      if(e.code==='KeyT')show('table')
      if(e.code==='Slash')show('keys')
      if(!book.open&&e.code==='KeyH')$('hud').hidden=!$('hud').hidden
-     if(!book.open&&e.code==='KeyR')travel(atlas[0])
+     if(!book.open&&e.code==='KeyR')home()
      if(!book.open&&e.code==='KeyF'){afloat=true;deck=1.92}
    }
    if(!book.open)key.add(e.code)
@@ -432,7 +468,7 @@ function controls(){
  window.onkeyup=e=>key.delete(e.code)
  window.onblur=()=>{key.clear();drag=null}
  $('mode').onclick=switchMode
- $('action').onclick=()=>perform(['chalk','pebbles','talk'].includes(walker.near()))
+ $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near()))
  $('objective').onclick=()=>{show('map');const dest=atlas.find(a=>a.name===$('destination').textContent);if(dest)select(dest)}
  $('leave').onclick=hideSpeech
  $('tour').onclick=toggleTour
@@ -452,10 +488,15 @@ function controls(){
  for(const [i,name] of plateNames.entries()){
    const opt=document.createElement('option')
    opt.value=name
-   opt.textContent=String(i+1).padStart(2,'0')+' · '+plates[name][0]
+   const number=Object.hasOwn(folio,name)?'Hall '+name.slice(4):'Plate '+String(i+1).padStart(2,'0')
+   opt.textContent=number+' · '+plates[name][0]
    $('pictures').append(opt)
  }
  $('picture').onclick=()=>choosePlate($('pictures').value)
+ const choice=new URLSearchParams(window.location?.search).get('ink')
+ setImpression(({'sea':2,'stone':1,'off':0})[choice]??2)
+ $('impression').onchange=()=>setImpression(Number($('impression').value))
+ $('seePrint').onclick=()=>{setImpression(Number($('impression').value));book.close()}
  $('still').onclick=holdView
  const seek=t=>{phase=+t;refresh(localTide(phase,h,p))}
  $('clock').oninput=e=>seek(e.target.value)
@@ -515,7 +556,7 @@ async function init(){
      const shown=walker.active
      if(shown)walker.display(false)
      animals.visible(false);shadow(renderer,new T.Vector3(h.x*span,8,h.z*span));animals.visible(true)
-     if(shown){walker.display(true);walker.pose(time,cam,yaw,pitch,space.clip)}
+     if(shown){walker.display(true);walker.pose(time,cam,yaw,pitch,space.clip,phase)}
      shadowDirty=false
    }
    if(audio&&walker.active&&walker.impact)audio.step(walker.impact)

@@ -119,12 +119,8 @@ export function strand({put,M,kind,rand}){
 }
 function bedding(){
  const g=new Surface()
- // Reed mat, laced along both selvedges.
- for(let j=0;j<83;j++){
-   const x=j*.03-1.23
-   stem(g,[[x,.018,-.592],[x,.019,.013],[x,.018,.591]],.016,.017,blend(cord,honey,.45+.24*sin(j*4.3)),undefined,6,3)
- }
- for(let s of [-1,1])stem(g,[[-1.24,.036,.56*s],[.04,.037,.56*s],[1.24,.034,.56*s]],.014,.013,cord,undefined,7,9)
+ // The two layers lie directly on the pavement. A folded blanket
+ // insulates the underside of the bag. The other is thrown across it.
  function cloth(x0,y0,w,d,h,tone,quilt){
    g.grid(100,72,(u,v)=>{
       const b=(v-.5)*PI*.999,a=u*tau
@@ -138,19 +134,36 @@ function bedding(){
       return [p,blend(tone,cord,shade+.081*cos(x*13+z*21)),[-1,v]]
    },true)
  }
- cloth(0,.132,1.164,.519,.094,linen,false)
- cloth(-.028,.275,1.134,.533,.119,sage,true)
- cloth(-.841,.407,.33,.432,.093,linen,false)
+ cloth(0,.044,1.164,.535,.038,linen,false)
+ cloth(-.028,.159,1.134,.496,.091,sage,true)
+ cloth(-.841,.287,.33,.432,.093,linen,false)
+ for(const side of [-1,1]){
+   const edge=Array.from({length:35},(_,i)=>[i*.059-1,.162+.009*sin(i*.88),side*.491+.012*sin(i*.67)])
+   stem(g,edge,.008,.008,linen,linen,5,56)
+ }
  // A rumpled wool blanket hangs over the long edge of the pallet.
  g.grid(62,69,(u,v)=>{
    const t=u-.5,k=Math.max(.0,abs(t)-.342)*6.329
    const x=.281+(v-.5)*1.287+.051*sin(t*6.14+v*2.7)
    const z=t*1.596-Math.sign(t)*.198*k+.018*sin(v*27+u*1.1)
    const fold=.019*sin(v*24+u*3)+.018*sin(u*17-v*2)+.011*sin(v*51+7*t)
-   const y=.489-.378*pow(k,1.12)+fold*(1.-k*.47)-.025*pow(x,2)-.031*pow(2*t,2)
+   const y=.327-.246*pow(k,1.12)+fold*(1.-k*.47)-.019*pow(x,2)-.026*pow(2*t,2)
    const stripe=abs(v-.11)<.023||abs(v-.18)<.009||abs(v-.882)<.014
    return [[x,y,z],blend(stripe?linen:[.614,.382,.262],cord,.206+.17*sin(v*24+u*3)),[-6+u,v]]
  })
+ // A blue water bowl, a second one lost against the marble, and an
+ // upturned saucepan. The bright lip catches the window light.
+ for(const [x,z,r,tone] of [[.84,-.99,.127,[.16,.371,.581]],[-.39,-1.47,.153,linen],[.32,-.91,.104,[.31,.301,.249]]]){
+   const ring=[[.01,.009],[.64,.009],[.68,.017],[.99,.76],[1.02,.79],[1.01,.85],[.933,.84],[.89,.71],[.602,.082],[.01,.08]]
+   g.grid(ring.length-1,32,(u,t)=>{
+     const [a,y]=ring[Math.round(t*9)]
+     return [[x+r*a*sin(u*tau),r*y,z+r*a*cos(u*tau)],t>.55?blend(tone,cord,.28):tone,[-1,t]]
+   },true)
+   if(r===.104)stem(g,[[x,.066,z-.093],[x-.06,.082,z-.182],[x-.117,.091,z-.257]],.012,.018,cord,cord,8,9)
+ }
+ // Sticks of chalk and a folded remnant of an old shirt.
+ for(let j=0;j<3;j++)stem(g,[[.52+j*.05,.011,.7],[.61+j*.041,.012,.763]],.009,.009,chalk,chalk,7,3)
+ g.grid(28,24,(u,v)=>[[.76+.32*u,.038+.011*cos(26*u+v*5)+.009*sin(14*v),.683+.188*v+.014*cos(8*u)],linen,[-5.4+u*.2,v]])
  return g.geometry()
 }
 function net(){
@@ -195,14 +208,8 @@ export function belongings({kind,put,M,box,round,blocks}){
  if(kind==='bed'){
     put(home[0],M.botany,-9,.006,16,1,1,1,0xffffff,-.193)
     put(home[1],M.botany,-10.62,.006,15.49,1,1,1,0xfff1db)
-    blocks.push({x:-9,z:16,r:.84,min:-.1,max:.69})
-    for(let j=0;j<2;j++){
-       const y=.04+.068*j
-       box(-8.03,y,15.071,.381,.063,.283,0x603b29,.248*j)
-       box(-8.03,y,15.081,.372,.048,.29,0xd1b296,.248*j)
-    }
-    round(-8.47,.094,15.15,.078,.178,0x648a94)
-    round(-8.47,.184,15.15,.085,.015,0x95714a)
+    blocks.push({x:-9,z:16,r:.65,min:-.1,max:.41})
+    put(home[1],M.botany,-10.44,.008,14.77,.64,.72,.64,0x989880)
  }else{
     put(home[1],M.botany,-3.974,.014,11.13,1.14,1.14,1.14,0xd7e1de)
  }

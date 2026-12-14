@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The House · Fifty halls in ink</title>
+<style>
+:root{color-scheme:light;--gold:#833721;--pale:#271e15;--margin:clamp(16px,3vw,60px)}
+*{box-sizing:border-box}
+body{margin:0;background:url("../assets/rag.svg"),linear-gradient(95deg,#e4d3b0,#f3e8cf 45%,#eadab9);color:var(--pale);font-family:Baskerville,Georgia,serif;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;padding:0 var(--margin)}
+header,footer,nav{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding:20px 0}
+header div{font-variant:small-caps;font-size:25px;letter-spacing:.1em}
+header div a{margin-left:1.45em;color:var(--gold);font-size:16px;letter-spacing:.04em}
+nav{gap:6px}
+a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+button{padding:.3em .55em;background:none;border:0;color:var(--gold);font-size:22px}
+a:hover,button:hover{text-decoration:underline}
+main{min-height:0;display:flex;align-items:center;justify-content:center}
+#full{display:contents}
+#image{max-width:100%;max-height:100%;width:auto;height:auto;box-shadow:0 1px 4px #2719094d;outline:3px double #241911;outline-offset:4px;cursor:zoom-in}
+#full:focus-visible img{outline:2px solid var(--gold)}
+small,#count{color:var(--gold);font:600 11px/1.45 "Times New Roman",serif;letter-spacing:.19em;text-transform:uppercase}
+#count{margin:0 5px}
+h1{font-size:clamp(20px,2.1vw,34px);font-weight:400;font-style:italic;margin:4px 0 0}
+footer{padding:19px 0;gap:12px}
+#enter{color:var(--gold);padding:12px 19px;border:3px double #442d1e;font-variant:small-caps;letter-spacing:.055em;white-space:nowrap}
+#enter:hover{color:#fff4d9;background:var(--gold)}
+#strip{display:flex;gap:7px;overflow-x:auto;padding:3px 0 15px;scrollbar-width:thin;scrollbar-color:#7c5c4155 transparent}
+#strip img{display:block;height:clamp(38px,6.7vh,76px);aspect-ratio:16/9;opacity:.58;object-fit:cover}
+#strip a[aria-current] img,#strip a:hover img{opacity:1}
+#strip a[aria-current]{outline:2px solid var(--gold);outline-offset:-1px}
+@media(max-width:580px){
+ header div{font-size:20px}
+ header div a{display:block;font-size:14px;margin-left:0}
+ footer{align-items:start;flex-direction:column;padding:15px 0}
+ #enter{padding:8px 16px;font-size:15px}
+ #count,small{font-size:9px;letter-spacing:.11em}
+}
+@media(max-height:530px){
+ header{padding:2px 0}header div{font-size:17px}
+ #strip{display:none}footer{padding:6px 0;flex-direction:row;align-items:center}
+ #enter{font-size:14px;padding:8px 10px}h1{font-size:17px;margin:0}
+}
+</style>
+<header>
+  <div>The House <i>· Fifty halls in ink</i><a href="index.html">Colour plates ↗</a></div>
+  <nav aria-label="Turn the page">
+    <button id="prev" aria-label="Previous view">←</button>
+    <span id="count"></span>
+    <button id="next" aria-label="Next view">→</button>
+  </nav>
+</header>
+<main><a id="full" title="Open the full-size image"><img id="image" alt=""></a></main>
+<footer>
+  <div aria-live="polite"><small id="location"></small><h1 id="title"></h1></div>
+  <a id="enter" href="../The%20House.html">Explore this view &nbsp; →</a>
+</footer>
+<div id="strip" aria-label="All views"></div>
+<script>
+const catalogue=[["Hall01","The flood at the springing of the arches","Ninth Vestibule"],["Hall02","The watchers in the water","First Vestibule"],["Hall03","The horned pair","First Western Hall"],["Hall04","Under a wing","First Northern Hall"],["Hall05","The Angel among the thorns","Second Northern Hall"],["Hall06","Where the mist comes through","Third Northern Hall"],["Hall07","The weight of the hands","Fifth Northern Hall"],["Hall08","The little tin","Third North-Western Hall"],["Hall09","A finger to the lips","Fourth North-Western Hall"],["Hall10","Rooks on the stones","Sixth North-Western Hall"],["Hall11","Shingle","Twenty-Fourth Vestibule"],["Hall12","The pupils in the corner","Fourth Western Hall"],["Hall13","A place to alight","Sixth Western Hall"],["Hall14","The empty plinth","Second South-Western Hall"],["Hall15","The players","Third South-Western Hall"],["Hall16","The Trumpeter","Second North-Eastern Hall"],["Hall17","The first broken span","Derelict Halls"],["Hall18","The lake beneath the ruins","Drowned Halls"],["Hall19","An elephant bears a castle","Thirty-Eighth Southern Hall"],["Hall20","A forest of coral","Coral Halls"],["Hall21","The pair by their nest","Forty-Third Vestibule"],["Hall22","Light on the dish","Fifty-Second Western Hall"],["Hall23","The nest in the marble","Eighty-Eighth Western Hall"],["Hall24","The moon beyond the door","192nd Western Hall"],["Hall25","The catch","Eighth Vestibule"],["Hall26","Through the first arcade","First South-Eastern Hall"],["Hall27","The inner circle","First North-Western Hall"],["Hall28","Between the ribs","Second North-Western Hall"],["Hall29","Looking east","Fifth North-Western Hall"],["Hall30","The water divides","Eighteenth North-Western Hall"],["Hall31","The third crossing","Thirty-Seventh South-Western Hall"],["Hall32","A low vault in winter","First South-Western Hall"],["Hall33","Beneath the dome","First Southern Hall"],["Hall34","An aisle of narrow arches","Second Southern Hall"],["Hall35","The southern flood","Sixth Vestibule"],["Hall36","The shadow of the bridge","Eighth Northern Hall"],["Hall37","Water under the gallery","Tenth Vestibule"],["Hall38","The incoming tide","Twelfth Vestibule"],["Hall39","The far parapet","Twenty-Second Vestibule"],["Hall40","The broken ceiling","Twentieth North-Eastern Hall"],["Hall41","The eye of the court","Eighteenth South-Eastern Hall"],["Hall42","The high passage","Twelfth South-Eastern Hall"],["Hall43","The dark spiral","Seventeenth Vestibule"],["Hall44","The Hierophant","Nineteenth Southern Hall"],["Hall45","Coral beads and flowers","Sixth South-Eastern Hall"],["Hall46","The offerings in the alcove","Fourteenth South-Western Hall"],["Hall47","The white arm","Forty-Fifth Vestibule"],["Hall48","Debris by the sea stair","Seventy-Eighth Vestibule"],["Hall49","A cloud on the threshold","Twenty-First North-Eastern Hall"],["Hall50","The second Gardener","Nineteenth South-Eastern Hall"]]
+const el=id=>document.getElementById(id)
+const strip=el('strip')
+const pad=i=>String(i).padStart(2,'0')
+const items=catalogue.map(([key,title,room])=>{
+  const a=document.createElement('a'),im=new Image()
+  a.href='#'+key
+  im.loading='lazy'
+  im.src=key+'.jpg'
+  im.alt=title+' · '+room
+  a.title=im.alt
+  a.append(im)
+  strip.append(a)
+  return a
+})
+let active=0
+function show(){
+  items[active].removeAttribute('aria-current')
+  active=Math.max(0,catalogue.findIndex(([key])=>'#'+key===location.hash))
+  const [key,title,room]=catalogue[active]
+  el('image').src=key+'.jpg'
+  el('image').alt=title
+  el('full').href=key+'.jpg'
+  el('location').textContent=room
+  el('title').textContent=title
+  el('count').textContent='Pl. '+pad(active+1)+' of '+catalogue.length
+  el('enter').href=(location.protocol==='file:'?'../The%20House.html':'../index.html')+'#'+key
+  items[active].setAttribute('aria-current','true')
+  items[active].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function turn(step){location.hash=catalogue[(active+step+items.length)%items.length][0]}
+el('prev').onclick=()=>turn(-1)
+el('next').onclick=()=>turn(1)
+window.addEventListener('hashchange',show)
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    turn(e.key==='ArrowLeft'?-1:1)
+  }
+})
+show()
+</script>
+</html>

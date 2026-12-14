@@ -2,31 +2,33 @@
 
 An explorable Three.js interpretation of Susanna Clarke’s *Piranesi*.
 
-[Enter the House](http://127.0.0.1:3000/) or [open the picture gallery](http://127.0.0.1:3000/views/index.html) on this Mac while the preview is running.
+[Enter the House](http://127.0.0.1:3000/) or [open Fifty halls in ink](http://127.0.0.1:3000/views/ink.html) on this Mac while the preview is running.
 
-For offline play, double-click **Open The House.html** in Finder. Keep **The House.html** beside it. The second file bundles all the models, textures, code and sound in roughly 112 MiB. Open it in a recent desktop browser with WebGL 2. The editor's 1 MiB source preview cannot show it.
+For offline play, double-click **Open The House.html** in Finder. Keep **The House.html** beside it. The second file bundles all the models, textures, code and sound in roughly 125 MiB. Open it in a recent desktop browser with WebGL 2. The editor's 1 MiB source preview cannot show it.
 
-The [offline gallery](views/index.html) has 60 pictures. Use the thumbnails or arrow keys, click a picture to see it full size, or choose **Explore this view**. You arrive inside the picture at its tide, season and moment in the birds’ flight. The water and birds keep moving. Keep the **views** folder beside **The House.html** for these links to work offline.
+The [ink gallery](views/ink.html) has one view of each of the 50 named halls. The [earlier gallery](views/index.html) has 60 pictures. Use the thumbnails or arrow keys, click a picture to see it full size, or choose **Explore this view**. You arrive inside the picture at its tide, season and moment in the birds’ flight. The water and birds keep moving. Keep the **views** folder beside **The House.html** for these links to work offline.
 
 ![The first tide in the Ninth Vestibule](views/Ninth.jpg)
 
 ## On foot
 
-![Walking into the Ninth Vestibule](The%20Walk.jpg)
+![At the sleeping place](views/Bedside.jpg)
 
-Start on foot, just above the water. Drag to look around. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, air, birds, footfalls and splashes.
+You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn on sound and press **F** to listen. **R** brings you back here. Drag to look around. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, air, birds, footfalls and splashes.
 
-- At the [north arch](http://127.0.0.1:3000/#Ascent), walk up to the marks, press Space once and hold W. The landing is 24 metres above the middle pavement. To go back down, step near the top edge, press Space and hold S.
+- At the [north arch](http://127.0.0.1:3000/#Ascent), hold W and tap Space when you see **Leap and catch**. You can also stop next to the wall and press Space to climb from rest. Use W and S vertically, A and D sideways, Shift to climb faster and Space to let go. The landing is 24 metres above the middle pavement. To go back down, step near the top edge, press Space and hold S.
 - The [west wall](http://127.0.0.1:3000/#Niche) leads to the woman with the hive. Climb the same way. Look to your left at the top. Use T to watch what happens when the tides join.
 - [Visit the empty plinth](http://127.0.0.1:3000/#Visitor). Walk towards the visitor until the Talk prompt appears. Press F. Use the number keys or click to answer. Esc leaves the conversation.
 - [Read the chalk](http://127.0.0.1:3000/#Chalk) and [look for white stones](http://127.0.0.1:3000/#Stones). Press F near the writing, then return to the plinth. The conversation remembers what you found until you reload the page. Changing the hash within the same tab keeps these observations.
 - G shows a direction and distance. Choose the direction label to open the atlas at the destination. Close studies and pictures use the free camera. C switches back to walking.
 
-The two travellers and their conversations are original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
+The costumes and the setting of the meeting draw on the journal entry just after the gift of the shoes. The dialogue is original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
 
 ## A first visit
 
-Switch on sound, then press **V** or click the play triangle. An 80-second visit passes through nine halls. Press **V** or **Esc** to return to your starting point. Move or drag to stay where you are and take over the camera.
+Press **I** to change impressions. The sky keeps its colour. Try **P** and then **I** at [the falling water](http://127.0.0.1:3000/#Overflow) to compare the same instant in all three styles.
+
+Walk into deep water to swim. Release the movement keys to tread water. To hear the footfalls and wave sounds, switch on sound. For a guided visit, press **V** or click the play triangle. An 80-second visit passes through nine halls. Press **V** or **Esc** to return to your starting point. Move or drag to stay where you are and take over the camera.
 
 Press **P** at any moment, even during the visit, to hold a wave or a bird in flight. The scene redraws once at higher resolution, up to 8.3 megapixels, with the controls hidden. Tap the picture or press **P** again to carry on. The same command is available under **?**.
 
@@ -34,7 +36,7 @@ The [film of the earlier visit](A%20Walk%20through%20the%20House.mp4) plays inde
 
 To explore on your own, try these routes.
 
-1. Start in the Ninth Vestibule. Press **H** and let the first wash run across the marble. The [western tide](views/West.jpg) rises past the plinths. The [northern tide](views/Surge.jpg) carries you up to the arches. Press **T** to set the sea back to low water.
+1. Go to the [Ninth Vestibule](http://127.0.0.1:3000/#Ninth). Press **H** and let the first wash run across the marble. The [western tide](views/West.jpg) rises past the plinths. The [northern tide](views/Surge.jpg) carries you up to the arches. Press **T** to set the sea back to low water.
 2. [Watch the sparrows](http://127.0.0.1:3000/#SparrowWave) sweep round the Ninth Vestibule. Press **]** once to join the eight that settle on the Gardener. When they leave, wait nine seconds and press **M**, choose **Ninth Vestibule**, then **The marble bees**. Turn around to see what the woman sees. Switch to [the open lantern](http://127.0.0.1:3000/#Lantern) to look up into the clouds.
 3. In the [First Western Hall](views/Giants.jpg), walk east between the Giants. In the First Vestibule, choose [Between the Minotaurs](http://127.0.0.1:3000/#Between) and walk towards the moving lights in the shadows. Look for the [white hollow](http://127.0.0.1:3000/#Nacre) beneath the western stair.
 4. Visit the Forty-Third Vestibule. Choose **The pair** at low tide and wait up to twenty seconds for the [greeting](views/Dance.jpg). Return via **After the egg hatches** to see the [chick](views/Cradle.jpg). Down in the [Lower Halls](http://127.0.0.1:3000/#Wrack), wait for the sea to return to the bare stones. Press **F** to come back to the surface.
@@ -61,7 +63,8 @@ On another visit, follow the birds through the [southern doorway](http://127.0.0
 | V | Start or leave the guided visit |
 | P | Hold or release a high-resolution still |
 | H | Hide or restore the interface |
-| R | Return to the Ninth Vestibule |
+| I | Cycle between etched stone and sea, etched stone with coloured water, and full colour |
+| R | Return to the sleeping place in the Third Northern Hall |
 | ? / Esc | Show controls or close a panel |
 
 ## Mapping the journal

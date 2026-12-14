@@ -5,6 +5,9 @@ import {fountain} from './springs.js'
 import * as T from '../vendor/three.module.min.js'
 import {foliage} from './orders.js'
 import {landing} from './arcades.js'
+import {shellPoint} from './rounds.js'
+import {Surface} from './natural.js'
+import {emblem} from './carvings.js'
 const {PI,sin,cos}=Math
 const tau=PI*2
 const profiles={
@@ -50,6 +53,65 @@ function spandrel(radius,height,edge){
 }
 function annulus(outer,inner,h){
  return lathe([[inner,0],[outer,0],[outer,h],[inner,h],[inner,0]])
+}
+// A staggered bond of overlapping stones. Put a bevel just under each
+// half-metre purchase. The darker beds are visible even in direct sun.
+function scales(){
+ if(pieces.has('scales'))return pieces.get('scales')
+ const g=new Surface()
+ for(let k=0;k<19;k++){
+   const n=k<10?48:36,lip=11.636+k*.5
+   for(let i=0;i<n;i++){
+     const t=i+17*k,wear=.5+.5*sin(176.25*t)
+     const moulding=k%5===0
+     const high=(moulding?.064:.039)+.014*wear
+     const profile=[[-.486,-.021,.33],[-.454,.022,.77],[-.113,.029,.97],
+       [-.086,high,.62],[-.018,high,.93],[.014,-.019,.44]]
+     const points=profile.map(([h,r])=>shellPoint(lip+h,r))
+     g.grid(profile.length-1,4,(u,v)=>{
+       const j=Math.round(v*(profile.length-1))
+       let [r,y]=points[j]
+       const edge=u===0||u===1
+       const along=edge||u===.5?u:u<.5?.021:.979
+       const a=(i+(k%2)*.5+along)*tau/n
+       const l=(edge?.39:profile[j][2])*(.79+.21*wear)
+       if(edge)r-=.034
+       return [[r*sin(a),y,r*cos(a)],[l,l*(moulding?.84:.96),l*(moulding?.62:.87)]]
+     })
+   }
+ }
+ const geometry=g.geometry()
+ pieces.set('scales',geometry)
+ return geometry
+}
+// Project the moulding onto the same curve as the bed joints. The
+// scallops on the paving indicate the twelve ribs that end at piers.
+function rib(){
+ if(pieces.has('rib'))return pieces.get('rib')
+ const g=new Surface()
+ const stone=(s,w,h,tone)=>{
+   const [r,y]=shellPoint(s,h)
+   return [[r*sin(w/r),y,r*cos(w/r)],[tone,tone*.91,tone*.737]]
+ }
+ const bead=[[0,.073,.81],[.054,.083,.97],[.081,.076,.63],[.089,.054,.26],
+    [.107,.067,.82],[.132,.069,.99],[.143,.034,.39],[.164,.014,.29]]
+ g.grid(45,14,(u,v)=>{
+   const q=Math.round(14*u)-7
+   const [w,h,l]=bead[Math.abs(q)]
+   return stone(11.5+9.27*v,Math.sign(q)*w*(1-.27*v),h,l)
+ })
+ for(let i=0;i<4;i++){
+   const joint=12.09+2.5*i
+   g.grid(4,32,(u,v)=>{
+     const a=tau*u,k=.5+.5*cos(8*a)
+     const w=.247*(.04+.96*v)*(.68+.32*k)
+     const h=.081+.049*sin(PI*v)*(.32+.68*k)-.07*v**6
+     return stone(joint+sin(a)*w,w*cos(a),h,.37+.48*k+.13*sin(PI*v))
+   },true,true)
+ }
+ const geometry=g.geometry()
+ pieces.set('rib',geometry)
+ return geometry
 }
 // Individual masonry coffers in a cylindrical or hemispherical shell.
 // The recessed panels, beads and lips form a continuous vault below the roof.
@@ -154,6 +216,17 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
     roundel(3.64,3.245,.44,17.61,pearl)
     roundel(deck.crown,3.58,.267,deck.peak-.267,pearl)
     if(near){
+       put(scales(),M.statue,0,0,0,1,1,1,limestone)
+       // The same shell on both rims marks a pier to descend by.
+       for(let i=0;i<n;i++){
+         const a=tau*(i+.5)/n
+         put(rib(),M.statue,0,0,0,1,1,1,pearl,a)
+         for(const [r,y] of [[deck.walk,deck.top],[deck.oculus,deck.peak]]){
+           const x=r*sin(a),z=r*cos(a)
+           round(x,y+.003,z,.298,.012,porphyry)
+           put(emblem(0),M.statue,x,y+.008,z,.41,.463,.064,pearl,a,-PI/2)
+         }
+       }
        for(let i=0;i<76;i++){
          const a=tau*i/76
          box(9.217*sin(a),10.489,9.217*cos(a),.336,.654,1.487,limestone,a)

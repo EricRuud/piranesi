@@ -7,6 +7,17 @@ const {min,max,hypot,abs,atan2,cos,sin,sqrt}=Math
 // through the shell, including the collar around its upper edge.
 const spring=11.49,scale=.721,outer=9.421,inner=8.86
 const section=(y,r)=>sqrt(max(0,r*r-((max(y,spring)-spring)/scale)**2))
+const radius=outer+.424,height=outer*scale+.424
+// Approximate meridian length under the boots. The stone joints and
+// the climbing pose share this scale all the way up to the collar.
+function course(b){
+ return spring+((radius+height)*b+(height-radius)*sin(b)*cos(b))*.5
+}
+export function shellPoint(distance,proud=0){
+ let b=(distance-spring)/height
+ for(let i=0;i<3;i++)b-=(course(b)-distance)/(height+(radius-height)*sin(b)**2)
+ return [(outer+proud)*cos(b),spring+(outer+proud)*scale*sin(b)]
+}
 
 // Each arch occupies a chord, not a circular strip. Rotate the point
 // into the nearest bay to keep the space beneath the curve open.
@@ -62,15 +73,12 @@ export function ringBalance(d,p,dx,dz,walk){
 // offset from the stone. Tilt the trunk with the normal. A near-vertical
 // pull becomes a four-point scramble as the curve levels out.
 export function domeFace(r,y){
- const height=outer*scale+.424,radius=outer+.424
  const s=max(0,min(.95,(y-spring)/height)),c=sqrt(1-s*s)
  const face=radius*c-.424
  r.x=-r.dx*face;r.z=-r.dz*face
  r.incline=atan2(radius*s,height*c)
  r.slope=r.incline-.31*ease((y-16.79)/.72)
- // Approximate meridian length, so half-metre purchases continue at
- // the same rhythm when the surface is almost horizontal.
- r.course=spring+(r.offset||0)+((radius+height)*Math.asin(s)+(height-radius)*s*c)*.5
+ r.course=course(Math.asin(s))+(r.offset||0)
 }
 
 export function domeGrip(d,p,y){

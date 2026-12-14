@@ -235,7 +235,11 @@ export function expedition(scene,heads,space){
      return yaw
    }
    const r=reach(l,yaw)
-   const step=rim(l)||r?.step
+   const edge=rim(l)
+   // Reaching the next flight with E still held must not keep pulling
+   // the walker backwards onto the very ledge they just left.
+   const leaving=grabOnly&&edge&&e.speed>.25&&cos(e.heading-edge.heading)<-.12
+   const step=!leaving&&edge||r?.step
    if(step){scramble(step);return yaw}
    if(r){
      // At high water the hive landing disappears below the surface.
@@ -369,7 +373,8 @@ export function expedition(scene,heads,space){
       if(t===1){
          // A held climb must not become a sprint off a narrow summit.
          // Give control back as soon as the stick returns or changes direction.
-         e.steady=!!(m.r&&!m.r.rock&&!m.down&&forward>.2)
+         const perch=m.r&&!m.r.rock&&!m.down||m.scramble?.shore&&rise>1.55
+         e.steady=!!(perch&&forward>.2)
          e.mantle=null;cooldown=m.scramble?.061:.39;fall=0;e.jump=0;previousStep=Math.floor(e.stride/PI+.5)
          if(!m.down){reachPose=0;e.compression=.47;contact(time,false,-1,.77)}
          if(m.down){e.grip=m.r;lastHand=floorCourse(foot.y)}

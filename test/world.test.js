@@ -657,6 +657,19 @@ test('crossing a shallow flooded edge raises the boots gradually, even at high f
  }
 })
 
+test('holding climb on a deep exit plants the feet on the causeway without a second grab',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[0],-1.81,-2,Math.PI/2)
+ const top=run(4,{forward:1,grapple:true,sprint:true,action:'grab'})
+ assert.ok(walker.steady&&top.x< -3&&top.x> -4&&top.y===0)
+ const pause=run(.1)
+ assert.ok(!walker.steady)
+ // Run off the other side. Held hands may catch the Angel's plinth
+ // ahead, but must never drag us back onto the causeway.
+ const across=run(1.54,{forward:1,sprint:true,grapple:true})
+ assert.ok(across.x<pause.x-3&&across.y>1.8&&!walker.mantle)
+})
+
 test('the two pedestals in the outer sea stairs can be gripped from low water',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const s of [-1,1]){

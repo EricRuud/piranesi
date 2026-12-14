@@ -58,7 +58,8 @@ if(cast){
 let lastRoom=null,lastHatch
 for(const capture of shots){
  const [n=0,x=-1.25,y=2.25,z=16,pitch=.105,yaw=0,phase=73,t=7.8]=capture.args
- const h=atlas[n],w=tide(phase,h.kind)
+ const h=atlas[n]
+ let w=tide(phase,h.kind)
  const entered=lastRoom!==h||lastHatch!==!!capture.args[8]
  if(entered){
    space.enter(h);lastHatch=!!capture.args[8];l.enter(h,lastHatch);lastRoom=h
@@ -72,7 +73,7 @@ for(const capture of shots){
     const [opts]=capture.cast||JSON.parse(cast)
     if(!capture.resume){
        path.reset()
-       follow={yaw,pitch}
+       follow={yaw,pitch,phase}
        expeditionMode.start(h,x,z,yaw,y)
        Object.assign(expeditionMode,opts)
        expeditionMode.foot.y=y
@@ -84,6 +85,7 @@ for(const capture of shots){
           else expeditionMode.action(yaw)
        }
        const n=Math.max(1,Math.ceil(60*seconds))
+       const elapsed=(phase-follow.phase+180)%180
        for(let i=1;i<=n;i++){
           const time=t-seconds*(1-i/n)
           const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,
@@ -91,8 +93,10 @@ for(const capture of shots){
           if(live){
              follow.yaw+=turn*seconds/n*1.94
              follow.pitch=Math.min(1.07,Math.max(-1.12,follow.pitch+tilt*seconds/n*1.24))
-             const step=path.move(seconds/n,{...input,...follow,look:turn||tilt})
-             follow={yaw:step.yaw,pitch:step.pitch}
+             const clock=(phase+180-(elapsed<=seconds+.001?elapsed:0)*(1-i/n))%180
+             const step=path.move(seconds/n,{...input,...follow,phase:clock,look:turn||tilt})
+             w=step.water
+             follow={yaw:step.yaw,pitch:step.pitch,phase}
           }else expeditionMode.tick(seconds/n,input)
           if(expeditionMode.impact)console.log('contact',JSON.stringify({time,...expeditionMode.impact}))
        }

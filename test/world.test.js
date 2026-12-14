@@ -13,6 +13,8 @@ import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
 import {weather} from '../src/vapour.js'
+import {arrivalFront,frontAt} from '../src/breaker.js'
+import {boreHeight} from '../src/motion.js'
 
 test('tide cycle is continuous, rises in three stages and leaves the lakes undisturbed',()=>{
   assert.equal(tide(0).height,tide(cycle).height)
@@ -118,23 +120,38 @@ test('every atlas destination builds, moves and disposes its neighboring rooms',
   }
 })
 
-test('dry routes stay above the tide, with a continuous waterline across adjoining thresholds',()=>{
-  for(const h of atlas.filter(h=>sheltered(h.kind)||h.kind==='nest'))for(let i=0;i<=cycle;i+=2){
+test('a threshold has one waterline right up to each jamb, even by the lake and coral',()=>{
+  const rooms=[...atlas,hall(16,0),hall(23,0)]
+  for(const h of rooms)for(let i=0;i<=cycle;i+=2){
     if(sheltered(h.kind))assert.ok(tide(i,h.kind).height<-.4,h.name)
     for(const [a,b] of [[0,1],[0,-1],[1,0],[-1,0]]){
       const next=hall(h.x+a,h.z+b)
-      if(['lake','coral'].includes(next.kind))continue
-      const pos={x:span*(h.x+a*.5),z:span*(h.z+b*.5)}
-      assert.ok(Math.abs(localTide(i,h,pos).height-localTide(i,next,pos).height)<.001)
+      for(const edge of [-6.52,0,6.52]){
+         const pos={x:span*(h.x+a*.5)+b*edge,z:span*(h.z+b*.5)+a*edge}
+         const from=localTide(i,h,pos),to=localTide(i,next,pos)
+         assert.ok(Math.abs(from.height-to.height)<.001)
+         assert.ok(Math.abs(from.surge-to.surge)<.001)
+      }
     }
   }
+})
+
+test('water does not bleed diagonally through the masonry or drain the hive ledge',()=>{
+ for(const [id,x,z] of [[0,-20.6,8.87],[5,-10.04,17.66],[13,-21.22,21.21],[13,-21.21,21.22]]){
+   const h=atlas[id],pos={x:h.x*span+x,z:h.z*span+z}
+   assert.deepEqual(localTide(121,h,pos),tide(121,h.kind))
+ }
+ for(const [id,x,z] of [[9,5.47,-19.83],[13,7,0],[5,-10.04,17.66]]){
+   const h=atlas[id]
+   assert.ok(localTide(121,h,{x:h.x*span+x,z:h.z*span+z}).height<0)
+ }
 })
 
 // Use the same sculpts, collision volumes and input path as the game.
 function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60,level=0){
  const path=traversal(walker)
  space.enter(h)
- walker.start(h,x,z,yaw,level)
+ walker.start(h,x,z,yaw,level,phase)
  let pitch=-.055,time=0
  function run(seconds,options={}){
     const n=Math.max(1,Math.ceil(seconds/step)),dt=seconds/n
@@ -178,6 +195,45 @@ test('normal play reaches the gallery, broken crown and niche and can climb back
      else assert.equal(base.y,0,description)
    }
  }
+})
+
+test('the northern wave can wash over a grip without breaking an ascent or swamping the lens',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const h=atlas[0]
+ for(const [x,z,yaw,start] of [[11.87,-8.3,Math.PI,108],[3.52,-16.2,0,109],[-16.37,8.87,Math.PI/2,112]]){
+   for(const fps of [15,60]){
+      const dt=1/fps,run=walkFrom(space,walker,h,x,z,yaw,start,dt)
+      walker.visited.clear()
+      let previous=walker.foot.y,count=0,holding=false
+      for(let i=1;i<=fps*13;i++){
+         const time=i/fps,phase=start+time
+         const pos=run(dt,{phase,forward:1,grapple:time>=.23,sprint:true})
+         assert.ok(Math.abs(pos.y-previous)<14*dt,'sudden waterline jump at '+phase)
+         previous=pos.y
+         if(!holding&&walker.grip)count++
+         holding=!!walker.grip
+         walker.pose(time,cam,pos.yaw,pos.pitch,space.clip,phase)
+         const w=localTide(phase,h,walker.foot),p=cam.position
+         const wave=frontAt(arrivalFront(h,phase),p.x,p.z,w.height)
+         const water=w.height+wave.rise+boreHeight(p.x,p.z,phase,w.surge)
+         assert.ok(p.y-water>.2)
+         if(x<0&&phase===121)assert.ok(walker.visited.has('hive')&&walker.swim)
+      }
+      assert.equal(count,1)
+      if(x>0)assert.equal(walker.foot.y,24)
+      else assert.ok(walker.visited.has('hive')&&!walker.swim&&walker.foot.y===15)
+   }
+ }
+})
+
+test('on arrival in a flooded well the first press cannot start a submerged staircase',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[32]
+ space.enter(h)
+ walker.start(h,.31,6,0,0,121)
+ walker.action(0)
+ assert.ok(!walker.stairs&&walker.swim&&walker.foot.y>15)
 })
 
 test('a sideways step beside a jamb slides along it without losing forward progress',()=>{

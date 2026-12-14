@@ -95,20 +95,30 @@ export function tide(t,kind){
   return {height:h,name:t<32?'Low tide':t<83?'Eastern tide':t<108?'Western tide':t<120?'Northern tide':t<130?'Joined tides':'Ebb tide',surge:swell}
 }
 
-// A single planar reflection is shared by the visible halls. Approaching
-// an arch, interpolate the waterline on both sides of that threshold.
+// There is a single reflecting plane. Only blend its height in the
+// approach to an open arch. Dry stone has a shorter run-up than open
+// water. The lake and the dry coral galleries keep their own level
+// right up to the sill, so the entire transition is on the other side.
+function approach(kind){
+ if(kind==='lake'||kind==='coral')return 0
+ return sheltered(kind)||kind==='nest'?5:10
+}
+function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 export function localTide(t,h,pos){
  const here=tide(t,h.kind)
- if(h.kind==='lake'||h.kind==='coral')return here
+ const width=approach(h.kind)
+ if(!width)return here
  const x=pos.x-h.x*span,z=pos.z-h.z*span
  const across=Math.abs(x)>Math.abs(z)
- const d=Math.abs(across?x:z)
- if(d<=19)return here
+ const d=Math.min(24,Math.abs(across?x:z)),side=Math.abs(across?z:x)
+ if(d<=24-width||side>=8.84)return here
  const next=hall(h.x+(across?Math.sign(x):0),h.z+(across?0:Math.sign(z)))
- if(next.kind==='lake'||next.kind==='coral')return here
- if(h.kind!=='court'&&next.kind!=='court'&&sheltered(h.kind)===sheltered(next.kind)&&h.kind!=='nest'&&next.kind!=='nest')return here
  const there=tide(t,next.kind)
- const u=Math.min(.5,(d-19)/10)
- const f=u*u*(3-2*u)
+ if(there.height===here.height&&there.surge===here.surge)return here
+ // At the threshold the full 6.52 m half-width must agree on both sides.
+ // Farther in, taper the influence before the next niche or stair.
+ const clear=3.64+2.88*smooth((d-17)/7)
+ const aperture=smooth((8.84-side)/(8.84-clear))
+ const f=aperture*smooth((d-24+width)/(width+approach(next.kind)))
  return {...here,height:here.height+(there.height-here.height)*f,surge:here.surge+(there.surge-here.surge)*f}
 }

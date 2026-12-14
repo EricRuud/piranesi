@@ -13,7 +13,7 @@ export function arrivalFront(h,t){
  return quiet
 }
 export function frontAt([dx,dz,reach,strength],x,z,level){
- if(!strength)return {rise:0,foam:0}
+ if(!strength)return {rise:0,lift:0,clearance:0,foam:0}
  x-=48*round(x/48);z-=48*round(z/48)
  const side=x*dz-z*dx
  const dist=hypot(24+x*dx+z*dz,max(0,abs(side)-4.2))
@@ -23,12 +23,23 @@ export function frontAt([dx,dz,reach,strength],x,z,level){
  const crest=exp(-sharp*sharp)
  const wake=ramp(d/1.7)*exp(-max(d,0)*.135)
  const teeth=.93+.106*sin(1.37*side+.38*reach)+.057*sin(3.27*side-reach)+.034*sin(6.74*side+reach*1.21)
- let rise=strength*(crest*teeth+wake*(.36+.21*sin(d*1.95-side*.21)))
+ const rollers=wake*(.36+.21*sin(d*1.95-side*.21))
+ let rise=strength*(crest*teeth+rollers)
+ // Pressure acts on a body-length patch of water. Broaden the narrow
+ // face of the bore and attenuate the teeth. The skin of the wave can
+ // wash over a shoulder without throwing the swimmer straight upwards.
+ const width=d<0?.61:.302
+ const heave=exp(-d*d*width*width)*(.803+.051*sin(1.37*side+.38*reach))
+ let lift=strength*(heave+.75*rollers)
  if(dx<0){
     const f=ramp((d+1.1)/2.7)
     rise+=strength/.32*((.142-level)*f+min(-.133-level,0)*(1-f))
+    lift=rise
  }
- return {rise:edge*rise,foam:edge*min(1,strength*1.74)*(crest+.46*wake)}
+ // Allow the camera to rise before crossing the face of a wave. The
+ // envelope includes the foam and is smoother than the individual teeth.
+ const clearance=dx<0?rise:max(rise,strength*1.153*exp(-d*d*(d<0?.123:.064)))
+ return {rise:edge*rise,lift:edge*lift,clearance:edge*clearance,foam:edge*min(1,strength*1.74)*(crest+.46*wake)}
 }
 
 // Only a handful of scalar parameters change per frame. The rest is

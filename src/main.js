@@ -102,7 +102,7 @@ function follow(on){
  $('flyGuide').hidden=on
 }
 function onFoot(x,z,altitude=0){
- walker.start(h,x,z,yaw,altitude)
+ walker.start(h,x,z,yaw,altitude,phase)
  follow(true)
  pitch=-.055;shadowDirty=true
 }
@@ -360,18 +360,19 @@ function update(dt){
  return w
 }
 const chartY=height=>55-2.82*height
+const chartTide=t=>localTide(t,h,walker.active?walker.foot:p)
 function tideChart(){
  const path=read=>Array.from({length:361},(_,i)=>
     (i?'L':'M')+i+' '+chartY(read(i/2).height).toFixed(2)).join('')
  const reference=path(tide)
- const local=h.kind==='coral'?'':path(t=>localTide(t,h,p))
+ const local=h.kind==='coral'?'':path(chartTide)
  const same=reference===local
  $('chartRoom').textContent=h.name
  $('plot').setAttribute('d',local)
  $('reference').setAttribute('d',same?'':reference)
  $('referenceNote').textContent=same?'One cycle takes three minutes.':
    'The dashed line and tide buttons follow the three-minute cycle in the Ninth Vestibule.'
- refresh(localTide(phase,h,p))
+ refresh(chartTide(phase))
 }
 function refresh(w){
  const dirs=['N','NW','W','SW','S','SE','E','NE']
@@ -549,7 +550,7 @@ function controls(){
  $('impression').onchange=()=>setImpression(Number($('impression').value))
  $('seePrint').onclick=()=>{setImpression(Number($('impression').value));book.close()}
  $('still').onclick=holdView
- const seek=t=>{phase=+t;refresh(localTide(phase,h,p))}
+ const seek=t=>{phase=+t;refresh(chartTide(phase))}
  $('clock').oninput=e=>seek(e.target.value)
  for(let b of book.querySelectorAll('[data-time]'))b.onclick=()=>seek(b.dataset.time)
  $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume tide':'Pause tide'}

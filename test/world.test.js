@@ -15,6 +15,7 @@ import {bedside} from '../src/arrival.js'
 import {directions} from '../src/directions.js'
 import {exchange} from '../src/voices.js'
 import {archStone,stairStone,upperFloor} from '../src/upper.js'
+import {archFloor,archLevel,archLeap} from '../src/archwalk.js'
 import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
@@ -959,6 +960,53 @@ test('a step into the stairwell finds a tread and the balustrade keeps a returni
    assert.ok(rail.x<=-12.09&&rail.y===24)
    assert.equal(rail.near,'descend')
    assert.equal(turn(1.7,{action:'press'}).near,'climbing')
+ }
+})
+
+test('a single leap crosses each gallery gap, even with the climb key held on landing',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[5]
+ for(const dt of [1/60,.08])for(const s of [-1,1])for(const d of [-1,1]){
+   for(const inner of [true,false]){
+      const run=walkFrom(space,walker,h,s*(inner?12.1:8.84),d*(inner?2.82:19.8),
+         inner?s*Math.PI/2:d>0?0:Math.PI,14,dt,24)
+      assert.equal(run(.06).near,'ontoArch')
+      const start=run(2.5,{action:'grab',grapple:true})
+      assert.equal(start.near,'offArch')
+      assert.ok(Math.abs(start.z-d*(inner?6:18))<.15)
+      assert.ok(Math.abs(start.y-archLevel(start.x))<.001)
+      const sprint={forward:1,sprint:true}
+      const peak=run(1.76,sprint)
+      assert.ok(peak.y>28.52,JSON.stringify(peak))
+      const end=run(2.55,sprint)
+      assert.equal(end.near,'offArch')
+      assert.ok(end.x*s< -9.46)
+      const back=run(2.8,{action:'press'})
+      assert.equal(back.y,24)
+      assert.equal(back.near,'ontoArch')
+      assert.ok(Math.abs(back.z-d*(inner?2.65:20.64))<.02)
+   }
+ }
+ for(const id of [16,17,23]){
+    assert.equal(archFloor(atlas[id],0,6,29),-Infinity)
+    assert.equal(archLeap(atlas[id],{x:8.84,z:20.6},24),undefined)
+ }
+ assert.equal(archFloor(h,0,0,29),-Infinity)
+})
+
+test('a sideways catch follows the changing height of the arch and pulls up on the same stone',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const dt of [1/60,.08])for(const [x,z] of [[-6,6],[3,-18],[9,18]]){
+    const run=walkFrom(space,walker,atlas[5],x,z,z>0?Math.PI:0,14,dt,archLevel(x))
+    run(.575,{forward:1})
+    const hung=run(.94,{action:'grab'})
+    assert.equal(hung.near,'hanging')
+    const side=run(.84,{right:-Math.sign(x*z)})
+    assert.ok(Math.abs(side.x)<Math.abs(x)-.65,JSON.stringify(side))
+    assert.ok(Math.abs(side.y+1.965-archLevel(side.x))<.002)
+    const saved=run(2,{grapple:true})
+    assert.ok(Math.abs(saved.y-archLevel(saved.x))<.002)
+    assert.ok(Math.abs(saved.z-z)<.01)
  }
 })
 

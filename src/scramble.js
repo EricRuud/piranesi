@@ -9,7 +9,7 @@ export function planStride(m,terrain,p,travel){
  const summit=terrain?.summit(p,step,0,profile)??-Infinity
  const lift=max(rise,summit-m.start.y)
  const plant=lift<=.69&&travel<=1.02
- const bound=!plant&&lift<=1.31&&step.lip>.59
+ const bound=step.cross?!step.mount:!plant&&lift<=1.31&&step.lip>.59
  const pull=!plant&&!bound
  const finish=1-(m.settle??.055)
  if(bound)m.duration=max(.64+.115*lift,m.duration)
@@ -18,6 +18,7 @@ export function planStride(m,terrain,p,travel){
  if(bound){
     // Use the walker's gravity for the airborne part of the stride.
     // Cap excess hang time on a long move over a crumbling edge.
+    if(step.cross)m.duration=step.drop?.801:max(.92,travel*(step.bend?.31:.268))
     s.flight=.79*m.duration
     s.arc=min(3.46,max(lift+.31,7.25*s.flight*s.flight))
  }

@@ -17,6 +17,7 @@ import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
+import {archFloor,archStride,archLip,archLevel,archSide,archLeap} from './archwalk.js'
 import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
 import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
@@ -81,6 +82,8 @@ export function pavement(h,x,z,feet){
  if(feet>14.42&&hiveLanding(h,x,z))return 15
  const y=stairHeight(h,x,z,feet)
  if(y!==null)return y
+ const crossing=archFloor(h,x,z,feet)
+ if(crossing>0)return crossing
  if(feet>=23.56&&(upperFloor(h,x,z)||ledges(h).includes(north)&&abs(x-north.x)<1.25&&z<=-19.5))return 24
  if(h.kind==='meeting'&&feet>1.02&&abs(x-9)<1.65&&abs(z)<1.65)return 1.54
  return lowerPaving(h,x,z)
@@ -98,7 +101,7 @@ export function expedition(scene,heads,space){
  let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
- let inclination=0,roofHold=null,downward=0,edgeView=0
+ let inclination=0,roofHold=null,downward=0,edgeView=0,grade=0,edgeRail
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force,sound){
    // Braking on a lip and changing hand can fall in the same tick.
@@ -131,7 +134,7 @@ export function expedition(scene,heads,space){
     splash.reset()
     transition.reset()
     cameraArm.reset();preview.reset();e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
-    edgeView=onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
+    grade=edgeView=onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
     downward=inclination=0;roofHold=e.slide=null
     balance.lift=balance.pitch=balance.roll=0
     for(const v of uniforms.ripples.value)v.w=0
@@ -176,7 +179,7 @@ export function expedition(scene,heads,space){
     if(r===niche&&e.swim&&foot.y>=r.height-.1)return gap(l,r)<-.45?'besideHive':'toHive'
     if(r.rail)return r.rail.open?'catch':'rail'
     if(r.next)return 'storey'
-    if(r.step)return r.plinth?'step':'rubble'
+    if(r.step)return r.step.cross||(r.plinth?'step':'rubble')
     return foot.y>=r.height-.1?'descend':r.dome?'dome':gap(l,r)>=1.65?'leap':r.block||r.wall||r.rock?'grapple':'wall'
  }
  function rim(l){
@@ -191,12 +194,16 @@ export function expedition(scene,heads,space){
  function reach(l,yaw){
     const facing=yaw===undefined||e.speed>.35?e.heading:yaw+PI
     if(e.jump&&e.velocity<0){
-       const lip=galleryLip(room,l,foot.y,ledges(room).includes(north)?north:null)
+       const lip=archLip(room,l,foot.y)||galleryLip(room,l,foot.y,ledges(room).includes(north)?north:null)
        if(lip)return lip
     }
     if(e.swim&&decks.length){
        const step=deckExit(decks,blocks,l,foot.y,facing)
        if(step)return {plinth:true,step}
+    }
+    if(!e.jump&&!e.swim){
+       const crossing=archLeap(room,l,foot.y)
+       if(crossing)return {step:crossing}
     }
     const marked=ledges(room).find(r=>{
       const d=gap(l,r)
@@ -411,6 +418,7 @@ export function expedition(scene,heads,space){
     const old=local(last,room)
     upperBounds(room,old,l,foot.y)
     clearOpening(room,old,l,foot.y,dt)
+    archSide(room,old,l,foot.y,dt)
     for(const r of ledges(room)){
        const u=gap(l,r),v=side(l,r)
        const edge=r.width+.46
@@ -517,6 +525,7 @@ export function expedition(scene,heads,space){
       const f=m.down?1-forwardPull:forwardPull
       last.copy(foot)
       foot.lerpVectors(m.start,m.end,f)
+      if(m.scramble?.bend)foot.x+=m.scramble.bend*4*f*(1-f)
       if(m.down){
          // Turn on the supporting foot before taking weight on the arms.
          // When crossing to the clear side of a bridge, step away from
@@ -539,6 +548,7 @@ export function expedition(scene,heads,space){
       }
       if(m.stride){
          e.heading=target(m.heading,m.scramble.heading,ease(t/.27))
+         if(m.scramble.cross&&!m.scramble.next)e.heading=target(e.heading,m.scramble.look+PI,ease((t-.39)/.58))
          foot.y=m.start.y+m.stride.up
          if(!m.stride.pull&&t===1)e.stride+=PI
       }else if(parapet){
@@ -560,10 +570,11 @@ export function expedition(scene,heads,space){
       if(t===1){
          // A held climb must not become a sprint off a narrow summit.
          // Give control back as soon as the stick returns or changes direction.
-         const perch=m.r&&!m.r.rock&&!m.down||m.scramble?.shore&&!m.scramble.tread&&rise>1.55
+         const perch=m.scramble?.cross||m.r&&!m.r.rock&&!m.down||m.scramble?.shore&&!m.scramble.tread&&rise>1.55
          e.steady=perch&&forward>.2?1:0
          e.mantle=null;cooldown=m.scramble?.061:.39;fall=0;e.jump=0;previousStep=Math.floor(e.stride/PI+.5)
          if(!m.down){reachPose=0;e.compression=.47;contact(time,false,-1,.77)}
+         if(m.scramble?.next)scramble(m.scramble.next)
          if(m.down){e.grip=m.r;lastHand=floorCourse(foot.y)}
          else if(m.r===niche||m.end.y===24)e.visited.add(m.r===niche?'hive':'summit')
       }
@@ -572,6 +583,10 @@ export function expedition(scene,heads,space){
        const post=traverseRail(a,dt,right,forward<-.15,sprint)
        if(a.dx)foot.z=room.z*span+a.z
        else foot.x=room.x*span+a.x
+       if(a.rail.arch){
+          a.height=archLevel(a.x)
+          foot.y=a.transfer=a.height-1.965
+       }
        const distance=a.rail.lateral-old
        e.stride+=distance*3.1
        const hand=Math.floor(a.rail.lateral/.27)
@@ -708,6 +723,10 @@ export function expedition(scene,heads,space){
        if(mag&&decks.length&&!e.jump&&!e.swim){
           const along=deckBalance(decks,l,foot.y,dx,dz)
           if(along){dx=along.dx;dz=along.dz;curve=along.arc}
+       }
+       if(!e.jump&&foot.y>=23.93){
+          const stride=archStride(room,l,foot.y,dx,dz)
+          if(stride){dx=stride.dx;dz=stride.dz}
        }
        // Short push-off, harder braking, only slight steering while airborne.
        const k=1-Math.exp(-dt*(fall>.066?2.04:e.swim?3.56:mag?8.7:13.2))
@@ -907,6 +926,8 @@ export function expedition(scene,heads,space){
     // next step a chance to start before resuming the shoulder view.
     showLanding=m?.stride&&!m.stride.pull ? .17 : max(0,showLanding-dt)
     const wide=showLanding?1:e.grip||e.slide||e.mantle?(1-ease((pullOver-.34)/.52))*(e.mantle?.effort??1):0
+    if(e.grip?.rail?.open)edgeRail=e.grip
+    if(m?.r?.rail?.open)edgeRail=m.r
     edgeView=clamp(edgeView+(e.grip?.rail?.open||m?.r?.rail?.open?dt*4:-dt*3),0,1)
     framing+=(wide-framing)*(1-Math.exp(-dt*5.55))
     const here=local(foot,room)
@@ -921,6 +942,9 @@ export function expedition(scene,heads,space){
     }
     const treadY=stairHeight(room,here.x,here.z,foot.y)
     const flight=treadY!==null&&abs(foot.y-treadY)<.35&&!e.swim&&!e.grip&&!e.mantle
+    const cross=archFloor(room,here.x,here.z,foot.y)
+    const along=cross>0&&abs(cross-foot.y)<.15&&abs(here.x)<10
+    grade+=((along?here.x/11.96:0)-grade)*(1-Math.exp(-4.8*dt))
     onFlight+=((flight?1:0)-onFlight)*(1-Math.exp(-dt*3.5))
     if(!e.jump)airPose=0
     // Look into a long fall early enough to see the landing, then
@@ -1024,21 +1048,28 @@ export function expedition(scene,heads,space){
     const overhang=wide*ease((foot.y-11.48)/1.76)*ease((16.78-foot.y)/2.25)*
        ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
     const fallTilt=downward*min(.563,max(0,pitch+.967))*ease((1.03-pitch)/.83)
-    let bearing=clamp(pitch-fallTilt-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
+    let bearing=clamp(pitch-fallTilt-.167*wet+bias+.47*grade*sin(yaw)*ease((.91-abs(pitch))/.58)+overhang*max(0,-.56-pitch),-1.12,1.07)
     aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb
     // Keep the sightline above the paving until the lens clears
     // the edge on the way around to the climber's back.
     if(edgeView){
-       const around=facing*Math.sign(l.z)
-       const cover=ease((around+.74)/.79)*ease(edgeView)
+       const crossing=edgeRail.rail.arch
+       const around=facing*edgeRail.dz
+       const cover=(crossing?ease((around+.94)/1.38):ease((around+.74)/.79))*ease(edgeView)
        offset*=1-ease(edgeView)*ease((around+.72)/.62)
-       const raised=cover*clamp(24.56-aim.y,0,1.41)
+       // At the foot of a high arch there is only an arm's length
+       // between a hanging back and the pavement over the doorway.
+       // Keep looking down across its edge after the turn.
+       const gallery=crossing&&abs(l.z)>18.96&&edgeRail.dz*l.z<0
+       const minimum=gallery?clamp(24.57-aim.y,0,1.31)*ease(edgeView):0
+       const raised=max(minimum,cover*clamp(edgeRail.height+.56-aim.y,0,1.41))
+       if(crossing)boom-=.58*ease(edgeView)*ease((around+1)/.95)
        aim.y+=raised
        bearing-=.316*raised*ease((pitch+.82)/.55)
        // Lower the eye through the gap under the transverse arch.
-       const flank=ease((abs(l.x)-2.35)/1.88)*ease(edgeView)
+       const flank=crossing?0:ease((abs(l.x)-2.35)/1.88)*ease(edgeView)
        boom-=flank*ease((sin(yaw)*Math.sign(l.x)-.22)/.74)*.74
-       const under=ease((abs(l.x)-3.36)/2.35)*ease((-around-.38)/.61)*ease(edgeView)
+       const under=crossing?0:ease((abs(l.x)-3.36)/2.35)*ease((-around-.38)/.61)*ease(edgeView)
        const lift=under*ease((foot.y-22.26)/1.5)
        aim.y-=.676*lift
        bearing+=lift*.382

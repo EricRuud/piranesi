@@ -134,6 +134,8 @@ function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
  const walks={
+   ArchWalk:[5,-8.84,20.6,0,24],
+   RailVault:[5,-12.33,2.82,-Math.PI/2,24],
    DomeWalk:[26,11.78*Math.sin(Math.PI/12),11.78*Math.cos(Math.PI/12),Math.PI/12],
    BridgeWalk:[30,6.48,3.12,0],
    TwoStoreys:[12,-6.2,-6,Math.PI/2],
@@ -141,10 +143,10 @@ function sceneLink(){
    NarrowWalk:[25,3.6,4.14,-Math.PI/2]
  }
  if(Object.hasOwn(walks,name)){
-    const [i,x,z,bearing]=walks[name]
+    const [i,x,z,bearing,level]=walks[name]
     walking=true;phase=14
     travel(atlas[i])
-    yaw=bearing;onFoot(x,z);pitch=-.1
+    yaw=bearing;onFoot(x,z,level);pitch=-.1
     return
  }
  const index={EastWash:0,Breaker:0,Blast:0,HighWater:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
@@ -286,6 +288,7 @@ function perform(interact){
  path.act(yaw,pitch)
 }
 const labels={
+ ontoArch:'Space  ·  Leap to the arch',offArch:'Space  ·  Leap to the gallery',
  toHive:'Space  ·  Swim to the hive',approaching:'Space  ·  Stop',besideHive:'Space  ·  Look up at the hive',
  home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
  rail:'Space  ·  Hang from rail',traverse:'A / D  ·  Traverse     W / S  ·  Up / Down     Space  ·  Drop',
@@ -298,6 +301,7 @@ const labels={
  rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
 }
 const touchLabels={
+ ontoArch:'Leap to arch',offArch:'Leap to gallery',
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
  rail:'Hang from rail',traverse:'Let go',storey:'Descend',dome:'Climb dome',sliding:'Catch',
  catch:'Catch the edge',hanging:'Let go',

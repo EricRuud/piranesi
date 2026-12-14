@@ -50,7 +50,9 @@ export function stairOpening(h,x,z){
 
 export function upperFloor(h,x,z){
  if(h.kind==='ruin'||h.kind==='lake')return false
- if(abs(x)<11.4&&abs(z)<19.8)return false
+ // The world-space translation can move an exact edge a fraction
+ // of a millimetre inside the opening when converted back to the hall.
+ if(abs(x)<11.4-1e-8&&abs(z)<19.8-1e-8)return false
  return !stairOpening(h,x,z)&&!galleryOpening(x,z)
 }
 

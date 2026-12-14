@@ -44,6 +44,13 @@ export function traversal(walker){
    if(walker.stairs||walker.mantle||walker.grip||walker.approach){
      miss=buffer=0
      if(walker.approach){manual=false;landing=null}
+     const step=walker.mantle?.scramble
+     if(step?.cross){
+       // Look along the crown. A held key must not take the same
+       // leap back again as soon as the boots touch down.
+       cancelled=true
+       face(turn(step.look-yaw),pitch,step.cross==='ontoArch'?-.17:-.31)
+     }
      if(walker.grip||walker.mantle?.r){
        face(turn(facing-yaw),pitch,walker.grip?.rail?.open?-.237:.125)
      }
@@ -69,7 +76,7 @@ export function traversal(walker){
    const water=walker.tick(dt,{...input,forward})
    if(walker.arc&&!look)yaw+=walker.arc
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52
-   if(approach?.cancelled)cancelled=true
+   if(approach?.cancelled||mantle?.r?.rail?.arch&&grapple&&!walker.mantle)cancelled=true
    if(mantle?.r&&!mantle.down&&!manual){
       // As the weight passes onto the upper foot, look down over the
       // coping. Otherwise the rail can completely hide the landing.

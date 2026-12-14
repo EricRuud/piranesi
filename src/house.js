@@ -1,6 +1,7 @@
 import {archGap,galleryTrim,sidePaving,stairGap,upperGap} from './upper.js'
 import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
+import {crownStone,openArches} from './archwalk.js'
 import {corbels,springing} from './springing.js'
 import {well,wellGap,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
@@ -389,6 +390,7 @@ function room(h,near,adjacent){
        box(x,16.39,z,3.54,.64,3.54)
        for(let i=0;i<5;i++)round(x,16.04-i*.29,z,1.57-.216*i,.31,i%2?grey:white)
        put(disk,M.stone,x,32,z,.94,18,.94)
+       blocks.push({x,z,r:1.68,min:23,max:41,column:true})
        continue
      }
      if(lake?(z===s*6||x>0&&z===-18):ruin&&rand()<.46){
@@ -433,6 +435,7 @@ function room(h,near,adjacent){
    if(!ruin)for(const z of [18*s,6*s]){
      put(arc(10.68,1.16),M.stone,0,16.68,z,1,1,1.61)
      if(near){
+       if(openArches(h))crownStone(z,box,tile)
        put(coffers(10.68,1.61,27,motif),M.statue,0,16.68,z,1,1,1,white)
        put(arc(10.71,.18),M.stone,0,16.68,z,1,1,2.02,grey)
        put(arc(11.69,.23),M.stone,0,16.68,z,1,1,1.98)

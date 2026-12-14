@@ -6,9 +6,9 @@ import {planStride,transfer} from '../src/scramble.js'
 import {rubbleField} from '../src/rubble.js'
 import {contactSample,contactVoice} from '../src/contacts.js'
 import {traveller} from '../src/travellers.js'
-import {columnFace} from '../src/grips.js'
+import {columnFace,traverseRail} from '../src/grips.js'
 import {footing} from '../src/footing.js'
-import {archLevel} from '../src/archwalk.js'
+import {archLevel,archLip,archHang} from '../src/archwalk.js'
 import {atlas} from '../src/atlas.js'
 
 test('heel contacts are quiet, low in treble, varied and fade cleanly',()=>{
@@ -104,6 +104,31 @@ test('planted fingertips and toes stay on the taper of the climbing column',()=>
      const air=Math.hypot(centre-point.z,point.x)-radius
      assert.ok(Math.abs(air)<.012,`${hand?'hand':'foot'} at ${y}m missed by ${air}m`)
    }
+ }
+})
+
+test('a hanging hand follows the actual height and depth of its block around the arch',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry()),tip=new T.Vector3()
+ const angle=Math.acos(7.32/11.96)/39
+ for(const dz of [-1,1])for(const x of [-9,-7.37,-1,4,8.98]){
+    const r=archLip(atlas[5],{x,z:6-dz*1.57},archLevel(x)-.81)
+    for(let frame=0;frame<128;frame++){
+       traverseRail(r,1/60,frame<32?1:frame<77?-1:0,false,false)
+       const y=archHang(r.x),rail=r.rail
+       body.root.position.set(r.x,y,r.z-dz*.424)
+       body.root.rotation.y=dz<0?Math.PI:0
+       body.pose({time:frame/60,lateral:rail.lateral,top:archLevel(r.x),wallY:y,gap:.424,rail,climb:1})
+       let contacts=0
+       for(const {fore,s} of body.sides){
+          fore.localToWorld(tip.set(-s*.016,-.401,0))
+          const i=Math.min(39,Math.floor(Math.asin(Math.abs(tip.x)/11.96)/angle))
+          const top=16.68+11.96*Math.cos(angle*i)
+          const lip=6-dz*(i<39&&i%5?.97:1.01)
+          if(Math.hypot(tip.y-top,tip.z-lip)<.025)contacts++
+       }
+       assert.ok(contacts>0,'lost both holds')
+       if(frame===127)assert.equal(contacts,2)
+    }
  }
 })
 

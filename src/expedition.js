@@ -17,7 +17,7 @@ import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
-import {archFloor,archStride,archLip,archLevel,archSide,archLeap,openArches} from './archwalk.js'
+import {archFloor,archStride,archLip,archLevel,archSide,archLeap,openArches,archHang} from './archwalk.js'
 import {footing} from './footing.js'
 import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
 import {entry,spray} from './spray.js'
@@ -589,7 +589,7 @@ export function expedition(scene,heads,space){
        else foot.x=room.x*span+a.x
        if(a.rail.arch){
           a.height=archLevel(a.x)
-          foot.y=a.transfer=a.height-1.965
+          foot.y=a.transfer=archHang(a.x)
        }
        const distance=a.rail.lateral-old
        e.stride+=distance*3.1

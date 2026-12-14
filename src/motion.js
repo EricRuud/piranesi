@@ -111,7 +111,7 @@ export function purchase(y,s,hand){
 function traverse(v,s,rate){
  const span=.27,x=v/span+(s>0?.25:-.25)
  const t=x-floor(x),u=ease((t-.285)/.43)
- return {shift:span*(t-u),lift:4*u*(1-u)*ease(Math.abs(rate))}
+ return {shift:span*(t-u),lift:4*u*(1-u)*ease(Math.abs(rate)),u,span}
 }
 // Radius halfway up a handhold on the fluted shaft. The mesh tapers
 // from 1 to .84 over 15.3 metres, with shallow grooves between the ribs.
@@ -128,7 +128,8 @@ export function onStone(limb,hip,chest,scale,hold){
  hand.lift*=1-brace;boot.lift*=1-brace
  const fingers=traverse(v,s,rail?.rate||0),toe=traverse(v,-s,rail?.rate||0)
  if(rail){hand.lift=fingers.lift;boot.lift=toe.lift}
- const high=rail?top-.006+.04*hand.lift:top-.025-max(0,top-.025-hand.height)*(1-brace)
+ const stone=rail?.palm?.(s*.264+fingers.shift,fingers.u,fingers.span)
+ const high=rail?(stone?stone.height+.005:top-.006)+.04*hand.lift:top-.025-max(0,top-.025-hand.height)*(1-brace)
  const radius=fluting(y)
  const bendAt=(x,h)=>{
     if(corbel)return min(.41,corbelFace(h)-corbelFace(y+1.69))
@@ -138,8 +139,8 @@ export function onStone(limb,hip,chest,scale,hold){
  }
  // Transform a planted point through the inverse pose of the trunk.
  inverse.copy(hip.quaternion).multiply(chest.quaternion).invert()
- const x=s*(.264+.042*hand.lift)+fingers.shift
- dest.set(x,high-y,distance-.012+bendAt(x,high)-.118*hand.lift)
+ const x=stone?.x??s*(.264+.042*hand.lift)+fingers.shift
+ dest.set(x,high-y,distance-.012+(stone?.depth??bendAt(x,high))-.118*hand.lift)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  // A reaching shoulder lifts with the upper arm, especially when a
  // course recedes from the one underfoot.

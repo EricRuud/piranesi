@@ -259,8 +259,22 @@ export function traverseRail(grip,dt,right,down,sprint){
  // priority, including when the player changes their mind halfway.
  const follow=down&&!rail.open&&abs(right)<.15
  const direction=follow?sign(target[axis]-last):right*side
- rail.rate+=(direction*(sprint?2.02:1.13)-rail.rate)*(1-Math.exp(-12*dt))
- grip[axis]=grip.end[axis]=min(high[axis],max(low[axis],last+dt*rail.rate))
+ let next
+ if(rail.spacing&&!direction){
+    // Coast to the nearest double hold. A hand stopped halfway
+    // between two steps would otherwise hang in the air.
+    const d=rail.spacing,k=16
+    rail.rest??=start+d*Math.round((last-start+rail.rate/12)/d)
+    const error=last-rail.rest,drift=rail.rate+k*error,decay=Math.exp(-k*dt)
+    next=rail.rest+(error+dt*drift)*decay
+    rail.rate=(rail.rate-k*dt*drift)*decay
+ }else{
+    rail.rest=null
+    rail.rate+=(direction*(sprint?2.02:1.13)-rail.rate)*(1-Math.exp(-12*dt))
+    next=last+dt*rail.rate
+ }
+ grip[axis]=grip.end[axis]=min(high[axis],max(low[axis],next))
+ if(rail.spacing&&grip[axis]!==next)rail.rate=0
  rail.lateral=(grip[axis]-start)*side
  return follow&&abs(grip[axis]-target[axis])<.001?target:null
 }

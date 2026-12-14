@@ -79,6 +79,23 @@ export function archSide(h,old,p,y,dt){
  p.z=z+sign(side)*max(sign(side)*(p.z-z),min(edge,abs(side)+dt*2.9))
 }
 
+// The two hands often land on different courses. Follow a smooth
+// curve with the shoulders, but keep each fingertip on its own block.
+export const archHang=x=>max(archLevel(x)-1.965,archRamp(max(0,abs(x)-.365))-2.011)
+
+function handStone(x){
+ const i=min(39,Math.floor(Math.asin(abs(x)/radius)/tread))
+ const lo=radius*sin(i*tread)+.044
+ const hi=radius*sin((i+1)*tread)-.044
+ return {x:sign(x)*min(hi,max(lo,abs(x))),height:spring+radius*cos(i*tread),depth:i===39||i%5===0?0:.04}
+}
+function palm(x,u,span){
+ const origin=this.start-this.dz*this.lateral
+ const from=origin+this.dz*(x+span*u)
+ const a=handStone(from),b=handStone(from-this.dz*span)
+ return {x:(a.x+(b.x-a.x)*u-origin)*this.dz,
+    height:a.height+(b.height-a.height)*u,depth:a.depth+(b.depth-a.depth)*u}
+}
 export function archLip(h,p,y){
  if(y<22.04||y>28.56||abs(p.x)>9.29||!openArches(h))return
  const height=archLevel(p.x),z=axis(p.z),dz=sign(z-p.z)
@@ -87,8 +104,11 @@ export function archLip(h,p,y){
  // In the hand-wide gap beside the gallery the opposite lip
  // already takes the weight.
  if(abs(z)===18&&z*dz<0&&y<24.11)return
- return {x:p.x,z:z-dz*half,dx:0,dz,width:0,height,transfer:height-1.965,end:{x:p.x,z},
-    rail:{open:true,arch:true,low:{x:-9.29},high:{x:9.29},centre:0,start:p.x,rate:0,lateral:0,lip:0}}
+ // At each end of the traverse leave room for both hands to settle.
+ const spacing=.135
+ const limit=side=>({x:p.x+side*spacing*Math.floor((9.29-side*p.x)/spacing)})
+ return {x:p.x,z:z-dz*half,dx:0,dz,width:0,height,transfer:archHang(p.x),end:{x:p.x,z},
+    rail:{open:true,arch:true,dz,palm,spacing,low:limit(-1),high:limit(1),centre:0,start:p.x,rate:0,lateral:0,lip:0}}
 }
 
 // The end gallery has an open lip. At a side gallery get a boot

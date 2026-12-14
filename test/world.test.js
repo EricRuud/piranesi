@@ -15,7 +15,7 @@ import {bedside} from '../src/arrival.js'
 import {directions} from '../src/directions.js'
 import {exchange} from '../src/voices.js'
 import {archStone,stairStone,upperFloor} from '../src/upper.js'
-import {archFloor,archLevel,archLeap} from '../src/archwalk.js'
+import {archFloor,archLevel,archLeap,archHang} from '../src/archwalk.js'
 import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
@@ -1015,7 +1015,11 @@ test('a sideways catch follows the changing height of the arch and pulls up on t
     assert.equal(hung.near,'hanging')
     const side=run(.84,{right:-Math.sign(x*z)})
     assert.ok(Math.abs(side.x)<Math.abs(x)-.65,JSON.stringify(side))
-    assert.ok(Math.abs(side.y+1.965-archLevel(side.x))<.002)
+    assert.ok(Math.abs(side.y-archHang(side.x))<.002)
+    const rest=run(.72)
+    const hands=walker.grip.rail.lateral/walker.grip.rail.spacing
+    assert.ok(Math.abs(hands-Math.round(hands))<.001)
+    assert.ok(Math.abs(rest.x-side.x)<.18)
     const saved=run(2,{grapple:true})
     assert.ok(Math.abs(saved.y-archLevel(saved.x))<.002)
     assert.ok(Math.abs(saved.z-z)<.01)

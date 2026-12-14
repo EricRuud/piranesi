@@ -19,7 +19,8 @@ for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a))win
 T.TextureLoader.prototype.loadAsync=async url=>new T.Texture()
 await loadStone()
 await replacements()
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.065,245)
+const aspect=process.env.SURVEY_HEIGHT?Number(process.env.SURVEY_WIDTH||1152)/Number(process.env.SURVEY_HEIGHT):16/9
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(aspect<1?78:67,aspect,.065,245)
 await setupLight(scene)
 const space=world(scene)
 const file=fs.openSync(join(dir,'mesh.dat'),'w');let off=0
@@ -49,7 +50,7 @@ if(cast){
    const {expedition}=await import('../../src/expedition.js')
    expeditionMode=expedition(scene,heads,space)
    path=traversal(expeditionMode)
-   cam.fov=52;cam.updateProjectionMatrix()
+   cam.fov=aspect<1?65:52;cam.updateProjectionMatrix()
  }else{
  actor=traveller(scene,heads[0])
  visitor=traveller(scene,heads[1],true)

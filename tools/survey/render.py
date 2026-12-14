@@ -17,7 +17,8 @@ egl.eglGetProcAddress.restype=P;d=CFUNCTYPE(P,I,P,P)(egl.eglGetProcAddress(b"egl
 assert eglfn('Initialize',[P,P,P])(d,None,None)
 import numpy as np,json
 from PIL import Image
-W=int(os.environ.get('SURVEY_WIDTH','1152'));H=round(W*9/16)
+W=int(os.environ.get('SURVEY_WIDTH','1152'))
+H=int(os.environ.get('SURVEY_HEIGHT',round(W*9/16)))
 config=P();num=I()
 assert eglfn('ChooseConfig',[P,P,P,I,P])(d,arr(0x3033,1,0x3040,4,0x3024,8,0x3023,8,0x3022,8,0x3025,24,0x3038),byref(config),1,byref(num))
 surf=eglfn('CreatePbufferSurface',[P,P,P],P)(d,config,arr(0x3057,W,0x3056,H,0x3038))

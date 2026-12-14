@@ -12,6 +12,8 @@ import {expedition} from '../src/expedition.js'
 import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
+import {directions} from '../src/directions.js'
+import {exchange} from '../src/voices.js'
 import {archStone,stairStone,upperFloor} from '../src/upper.js'
 import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
@@ -194,6 +196,43 @@ function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60,level=0){
  run(0)
  return run
 }
+
+test('follow the needle on foot from the bed to the last clue through a full tide',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const path=traversal(walker),nav=directions(),seen=walker.visited
+ const dt=1/24
+ let [x,y,z,pitch,yaw]=bedside,h=atlas[5],doors=0
+ space.enter(h)
+ walker.start(h,x,z,yaw,y,73)
+ const stops=['talk','chalk','pebbles','talk']
+ for(let i=0;i<380/dt;i++){
+    const near=walker.near(yaw),step=nav.guide(h,walker,space,undefined,near)
+    if(!step)break
+    if(near===stops[0]){
+       assert.ok(step.stop)
+       if(near==='talk'){
+          exchange('ask',seen)
+          if(seen.has('pebbles'))exchange('name',seen)
+       }else seen.add(near)
+       stops.shift()
+       continue
+    }
+    // Only turn, move, wait and climb. The test must find the actual
+    // interactions without relocating the body or changing the tide.
+    const angle=Math.atan2(-step.dx,-step.dz)-yaw
+    const delta=Math.atan2(Math.sin(angle),Math.cos(angle))
+    const climb=step.hint==='Climb the western wall'||step.hint==='Swim to the hive'
+    const turn=climb||step.stop?0:Math.max(-1.94*dt,Math.min(1.94*dt,delta))
+    const forward=+(!climb&&!step.stop&&Math.abs(delta)<.78)
+    const time=(i+1)*dt
+    const f=path.move(dt,{time,phase:(73+time)%cycle,yaw:yaw+turn,pitch,forward,right:0,sprint:true,
+       look:!!turn,grapple:climb,collision:space.collide,change(next){doors++;space.enter(next);h=next}})
+    yaw=f.yaw;pitch=f.pitch
+ }
+ assert.deepEqual(stops,[])
+ assert.ok(seen.has('hive'))
+ assert.equal(doors,25)
+})
 
 test('running through the north door of the Twentieth Hall leads into a climbable heap',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)

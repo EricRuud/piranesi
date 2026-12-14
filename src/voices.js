@@ -25,7 +25,7 @@ export function exchange(key,seen){
  case 'climbers':return response('I rather thought you might be. Take the map with you next time.',back,bye)
  case 'marks':return response('I carry no chalk. Look at the paving near the northern door of the Sixth North-Western Hall. The rooks were walking over something there this morning.',back,bye)
  case 'trail':return response('Someone who wants an answer. Look in the north-east corner of the Twenty-Fourth Vestibule, one doorway west. Go when the water is low.',back,bye)
- case 'name':return response('In stones? Good God. You didn’t leave an answer, did you?',
+ case 'name':seen.add('reported');return response('In stones? Good God. You didn’t leave an answer, did you?',
     ['I will remember it.','remember'],['I want to know who wrote it.','writer'])
  case 'remember':seen.add('promise');return response('Just promise me you won’t write back. It’s important.',back,bye)
  case 'writer':return response('I know exactly who it is. If you see anyone, get away. Come straight here.',back,bye)

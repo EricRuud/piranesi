@@ -2,7 +2,8 @@ import {traversal} from './traversal.js'
 import {controlsState} from './input.js'
 import {well} from './wells.js'
 import {faces} from './travellers.js'
-import {expedition,visitor} from './expedition.js'
+import {expedition} from './expedition.js'
+import {directions,errand,crossings} from './directions.js'
 import {exchange,reading} from './voices.js'
 import {weather} from './vapour.js'
 import {arrival,viewpoints,bedside} from './arrival.js'
@@ -21,7 +22,8 @@ import {sea} from './sea.js'
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
 const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick=key.stick
-let path
+const bearings=directions()
+let path,mark
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=2500000,winter=false
@@ -317,20 +319,19 @@ function route(){
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
- const seen=walker.visited
- const [i,x,z,title]=!seen.has('met')?[13,visitor.x,visitor.z,'Find the visitor']:!seen.has('chalk')?[9,5.47,-19.83,'Read the chalk']:!seen.has('pebbles')?[10,7.56,-15.34,'Find the stones']:!seen.has('promise')?[13,visitor.x,visitor.z,'Return to the visitor']:[0,-19.73,8.87,'Reach the western niche']
- if(i===0&&seen.has('hive')){$('objective').hidden=true;return}
- const dest=atlas[i]
- let dx=dest.x*span+x-walker.foot.x,dz=dest.z*span+z-walker.foot.z
- const range=Math.round(Math.hypot(dx,dz))
- if(dest!==h){
-   const horizontal=dest.x!==h.x
-   dx=(h.x*span-walker.foot.x)+(horizontal?24*Math.sign(dest.x-h.x):0)
-   dz=(h.z*span-walker.foot.z)+(horizontal?0:24*Math.sign(dest.z-h.z))
+ const step=bearings.guide(h,walker,space,mark||errand(walker.visited),a)
+ if(!step){
+   mark=null;tracking=false;$('objective').hidden=true
+   return
  }
- $('arrow').style.transform='rotate('+(Math.atan2(dx,-dz)+yaw)+'rad)'
- $('aim').textContent=title+'  ·  '+range+' m'
- $('destination').textContent=dest.name
+ $('needlePoint').style.visibility=step.stop?'hidden':''
+ $('arrow').style.transform='rotate('+(Math.atan2(step.dx,-step.dz)+yaw)+'rad)'
+ if($('aim').textContent!==step.title)$('aim').textContent=step.title
+ if($('destination').textContent!==step.hint)$('destination').textContent=step.hint
+}
+function toggleTrail(){
+ mark=null
+ tracking=!tracking&&!!errand(walker.visited)
 }
 function update(dt){
  if(walker.active){
@@ -413,21 +414,30 @@ function refresh(w){
  $('reading').style.display=h.kind==='coral'?'none':''
  $('status').textContent=w.name+' · '+(h.kind==='coral'?'No seawater':Math.abs(w.height).toFixed(1)+' m '+(w.height<0?'below':'above')+' the pavement')
 }
-function show(which){
+function show(which,dest=h){
  path.reset()
  hideSpeech()
  endTour()
  if(book.open){book.close();return}
  key.clear()
  for(const s of ['table','keys','map'])$(s).hidden=s!==which
- if(which==='map')select(h)
- if(which==='keys')$('pictures').value=plateNames[bookmark]
+ if(which==='map')select(dest)
+ if(which==='keys'){
+    $('pictures').value=plateNames[bookmark]
+    $('trail').hidden=!walker.active||!tracking&&!errand(walker.visited)
+    $('trail').textContent=tracking?'Put away directions':'Follow the trail'
+ }
  if(which==='table')tideChart()
  book.showModal()
  if(which==='map')$('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
 }
 function select(room){
  selected=room
+ const goal=mark||errand(walker.visited)
+ const active=tracking&&goal&&crossings(room,goal.dest)===0
+ const steps=crossings(h,room)
+ $('trace').hidden=!walker.active||!steps&&!active
+ $('trace').textContent=active?'Put away directions':'Walk here · '+steps+(steps===1?' door':' doors')
  const selector=$('vantage')
  selector.innerHTML=''
  for(const [value,label] of viewpoints(room)){
@@ -494,7 +504,7 @@ function controls(){
    }
    if(!e.repeat){
      if(!book.open&&e.code==='KeyC'){switchMode();return}
-     if(!book.open&&e.code==='KeyG'){tracking=!tracking;return}
+     if(!book.open&&walker.active&&e.code==='KeyG'){toggleTrail();return}
      if(!book.open&&walker.active){
        if(e.code==='KeyF'){perform(true);return}
        if(e.code==='Space'){
@@ -528,7 +538,14 @@ function controls(){
  window.onblur=()=>{key.clear();path.reset()}
  $('mode').onclick=switchMode
  $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near(yaw)))
- $('objective').onclick=()=>{show('map');const dest=atlas.find(a=>a.name===$('destination').textContent);if(dest)select(dest)}
+ $('objective').onclick=()=>show('map',(mark||errand(walker.visited))?.dest)
+ $('trail').onclick=()=>{toggleTrail();book.close()}
+ $('trace').onclick=()=>{
+   const goal=mark||errand(walker.visited)
+   if(tracking&&goal&&crossings(selected,goal.dest)===0)toggleTrail()
+   else{mark={dest:selected,title:selected.name};tracking=true}
+   book.close()
+ }
  $('leave').onclick=hideSpeech
  $('tour').onclick=toggleTour
  $('atlas').onclick=()=>show('map')

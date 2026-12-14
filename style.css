@@ -92,7 +92,11 @@ dd{text-align:right;color:var(--red);font-style:italic}
 #keys p:first-of-type::first-letter{font:44px/.9 var(--roman);float:left;margin:4px 5px 0 0;color:var(--red)}
 #objective,#actions,#speech{position:absolute;pointer-events:auto}
 #objective{right:var(--pad);top:calc(4vh + 61px);display:flex;align-items:center;gap:13px;text-align:left;padding:11px 16px}
-#arrow{display:block;font-size:26px;text-align:center;color:var(--red);width:27px}
+#arrow{flex:none;color:var(--red);width:36px;stroke-width:1.1}
+#trace,#trail{width:100%;color:var(--red)}
+#trace{margin-top:9px}
+#trace:hover,#trail:hover{color:var(--paper)}
+#objective{max-width:min(360px,calc(100vw - 2 * var(--pad)))}
 #destination{display:block;margin-top:3px;font-size:14px;font-style:italic}
 #actions{bottom:calc(5vh + 60px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:10px}
 #actions button{padding:12px 21px;white-space:pre;font:italic 18px var(--french);touch-action:none}
@@ -120,7 +124,9 @@ dd{text-align:right;color:var(--red);font-style:italic}
  #stick i{width:27px;height:27px;border-radius:50%;background:var(--black);border:3px double var(--paper)}
  #touch button{position:absolute;right:0;font-size:22px}
  #down{bottom:0}#up,#sprint{top:0}
- #objective{font-size:13px;top:calc(4vh + 57px);padding:8px 10px}
+ #objective{font-size:14px;top:calc(4vh + 57px);padding:8px 10px;max-width:min(47vw,295px);gap:7px}
+ #arrow{width:26px}
+ #destination{font-size:13px}
  #actions{bottom:104px;width:calc(100vw - 220px);justify-content:center}
  #actions #hand{display:none}
  #actions #action{white-space:normal;padding:11px 13px;font-size:15px}

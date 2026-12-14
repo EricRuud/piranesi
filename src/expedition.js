@@ -22,9 +22,9 @@ import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
-const north={x:3.52,z:-19.62,dx:0,dz:-1,height:24,width:1.06}
-const niche={x:-19.73,z:8.87,dx:-1,dz:0,height:15,width:.73,outlook:{yaw:2.96,pitch:.545}}
-const rooks={x:5.47,z:-19.83},beach={x:7.56,z:-15.34}
+export const north={x:3.52,z:-19.62,dx:0,dz:-1,height:24,width:1.06}
+export const niche={x:-19.73,z:8.87,dx:-1,dz:0,height:15,width:.73,outlook:{yaw:2.96,pitch:.545}}
+export const rooks={x:5.47,z:-19.83},beach={x:7.56,z:-15.34}
 const draft=1.214
 // Let a crest run over the shoulders. On releasing a submerged grip,
 // rise through the water instead of stepping up to its surface in a frame.
@@ -33,7 +33,7 @@ function buoyancy(y,line,dt){
  return dt?clamp(line,y-6.5*dt,y+8.4*dt):line
 }
 export const visitor={x:7.006,z:0}
-const ledges=h=>['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
+export const ledges=h=>['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
 function gap(p,r){return (r.x-p.x)*r.dx+(r.z-p.z)*r.dz}
 function side(p,r){return (r.x-p.x)*r.dz-(r.z-p.z)*r.dx}
 function point(r,g,v){return {x:r.x-r.dx*g-r.dz*v,z:r.z-r.dz*g+r.dx*v}}

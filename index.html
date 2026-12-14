@@ -24,7 +24,15 @@
     <button id="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
   </nav>
 </header>
-<button id="objective" hidden title="Open the atlas"><span id="arrow">↑</span><span><span id="aim"></span><small id="destination"></small></span></button>
+<button id="objective" hidden title="Open this page in the atlas">
+  <svg id="arrow" viewBox="-20 -20 40 40" aria-hidden="true">
+    <circle r="15.4"/><circle r="13.5" stroke-width=".6"/>
+    <path stroke-width=".8" d="M-19 0h8m22 0h8M-12-12l4 4m16 0 4-4M-12 12l4-4m16 0 4 4"/>
+    <g id="needlePoint"><path d="M0-19 4 1 0 17-4 1Z" fill="var(--paper)"/><path d="M0-19V0l-4 1Zm0 36V0l4 1Z" fill="currentColor"/></g>
+    <circle r="2.3" fill="var(--paper)"/>
+  </svg>
+  <span><span id="aim"></span><small id="destination"></small></span>
+</button>
 <div id="actions">
   <button id="action" hidden></button>
   <button id="hand" hidden title="Hold to catch a handhold and climb">
@@ -56,7 +64,7 @@
   <button class="close" aria-label="Close">×</button>
   <section id="map" hidden>
     <div class="caps">Tab. I &ensp; · &ensp; Catalogue</div><h2>Atlas of the Halls</h2>
-    <div class="spread"><div id="list"></div><article><div id="plan"></div><h3 id="title"></h3><p id="notes"></p><div class="travel"><select id="vantage" aria-label="Choose a view"></select><button class="action" id="travel">Travel &nbsp; →</button></div></article></div>
+    <div class="spread"><div id="list"></div><article><div id="plan"></div><h3 id="title"></h3><p id="notes"></p><div class="travel"><select id="vantage" aria-label="Choose a view"></select><button class="action" id="travel">Travel &nbsp; →</button></div><button class="action" id="trace" hidden></button></article></div>
   </section>
   <section id="table" hidden>
     <div class="caps" id="chartRoom">Ninth Vestibule</div><h2>Table of Tides</h2>
@@ -74,7 +82,8 @@
     <p>At the rail between upper columns, press Space to hang. Move sideways with A and D. Hold S to reach a column and climb down. W pulls you back over the rail. If you step off the open gallery above a doorway, tap E or Climb as you fall to catch the edge. Pull up with W or let go with Space.</p>
     <p>In the Ninth Vestibule, look for two marks of gold on the north arch or beside the western niche. Press Space near the wall to take hold, or on the approach to leap and catch. W climbs. S climbs down. Shift quickens your pace.</p>
     <p>In the Derelict Halls, Space lets you scramble over fallen stone. Hold Shift as you run to take the ledges in stride. Beneath the open court of the Eighteenth South-Eastern Hall, use Space at the south lip to follow the spiral. W and S take you along it. Space lets go.</p>
-    <p>In the Second South-Western Hall a visitor waits beside an empty plinth. Speak with F. The rooks know where to look for writing. G shows the way.</p>
+    <p>In the Second South-Western Hall a visitor waits beside an empty plinth. Speak with F. The rooks know where to look for writing. G shows the way. To choose your own destination, turn to a hall in the Atlas and select <i>Walk here</i>. G puts away the directions.</p>
+    <button class="action" id="trail" hidden>Follow the trail</button>
     <p class="small">The atlas opens at the middle pavement. Choose a study for a closer look. A named tide sets the clock. The table of tides also admits winter.</p>
     <div class="caps shelf">A collection of views</div>
     <div class="travel"><select id="pictures" aria-label="Choose a picture"></select><button class="action" id="picture">Enter &nbsp; →</button></div>

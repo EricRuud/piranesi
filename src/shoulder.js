@@ -112,7 +112,7 @@ export function railReach(rails,x,y0,z,arm,limit){
 export function previewBoom(){
  let last,origin,ray,future,arm
  function reset(){last=undefined}
- function limit(t,aim,lens,open,clip,block,reach){
+ function limit(t,aim,lens,open,clip,block,reach,velocity=0){
    if(!origin){
      origin=aim.clone();future=aim.clone()
      ray=lens.clone();arm=lens.clone()
@@ -125,14 +125,18 @@ export function previewBoom(){
        // At a running pace only the next few feet matter. During a
        // long fall the lens can pass an entire flight in a quarter
        // second. Probe farther down, including between the landings.
-       const falling=origin.y-aim.y>dt*5.5
-       const allowance=falling?2.75:3.2
-       const times=falling?[.024,.056,.098,.142,.198,.25]:[.043,.11,.179]
+       const drop=velocity< -1.2
+       const falling=drop||origin.y-aim.y>dt*5.5
+       const allowance=drop?2.23:falling?2.75:3.2
+       const times=falling?[.024,.056,.098,.142,.198,.25,.312,.382]:[.043,.11,.179]
        for(const ahead of times){
          if(open<=ahead*allowance||speed*ahead>(falling?6.4:1.72))break
          future.lerpVectors(origin,aim,1+ahead/dt)
+         // At a gallery edge a straight line predicts a fall too
+         // late. Follow the same arc as the feet as they accelerate.
+         if(drop)future.y=aim.y+ahead*(velocity-7.25*ahead)
          arm.lerpVectors(ray,lens,1+ahead/dt)
-         open=min(open,max(reach-3.8*dt,clip(future,arm,block)+ahead*allowance))
+         open=min(open,max(reach-(drop?5.34:3.8)*dt,clip(future,arm,block)+ahead*allowance))
        }
      }
    }

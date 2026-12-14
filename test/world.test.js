@@ -12,7 +12,7 @@ import {expedition} from '../src/expedition.js'
 import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
-import {archStone,stairStone} from '../src/upper.js'
+import {archStone,stairStone,upperFloor} from '../src/upper.js'
 import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
@@ -655,6 +655,46 @@ test('landings clear the railing and stepping off a wall does not snap to the wa
  assert.ok(walker.grip&&start.x>21.7)
  const end=side(1/60,{action:'press'})
  assert.ok(Math.abs(start.x-end.x)<.08)
+})
+
+test('reversing after a missed edge clears the opening without snapping back onto the floor',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const camera=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const [id,x,z,yaw] of [[5,1.2,19.842,0],[5,11.442,0,Math.PI/2],[0,19.68,9.638,Math.PI]]){
+   const h=atlas[id]
+   for(const fps of [30,60,120]){
+      const dt=1/fps
+      const run=walkFrom(space,walker,h,x,z,yaw,14,dt,24)
+      let previous=24
+      for(let i=0;i<fps*1.3;i++){
+         const t=i*dt,v=run(dt,{forward:t<.1?1:-1,sprint:true})
+         walker.pose(t,camera,v.yaw,v.pitch,space.clip,14)
+         const eye=camera.position
+         assert.ok(v.y<=previous+.00001)
+         assert.ok(v.y>=24||v.y<21.16||!upperFloor(h,v.x,v.z))
+         assert.ok(eye.y>=24||eye.y<=23||!upperFloor(h,eye.x-h.x*span,eye.z-h.z*span))
+         previous=v.y
+      }
+      assert.ok(previous<14)
+   }
+ }
+})
+
+test('a rising tide cannot push the swimmer through the back of the hive shelf',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [30,60,120]){
+   const dt=1/fps,phase=117.8
+   const run=walkFrom(space,walker,atlas[0],-21.22,7.42,Math.PI,phase,dt)
+   let previous=walker.foot.y
+   for(let i=1;i<=fps*2;i++){
+      const p=run(dt,{forward:1,sprint:true,phase:phase+i*dt})
+      assert.ok(p.y<=previous+8.41*dt)
+      if(p.y<14.93)assert.ok(p.z<7.89)
+      previous=p.y
+   }
+   // The tide is lower here beside the doorway than at the hive.
+   assert.ok(walker.swim&&previous>13&&previous<14)
+ }
 })
 
 test('the hive draws the gaze on arrival unless the player is already looking around',async()=>{

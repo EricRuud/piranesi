@@ -191,7 +191,7 @@ export function wallFace(r,y){
 }
 
 // Keep the mesh, walking surface, camera sweep and handholds in agreement.
-const slot={inner:18.57,outer:21.38,first:9.68,last:13.92}
+export const slot={inner:18.57,outer:21.38,first:9.68,last:13.92}
 export function galleryOpening(x,z){
  return abs(x)>slot.inner&&abs(x)<slot.outer&&abs(z)>slot.first&&abs(z)<slot.last
 }

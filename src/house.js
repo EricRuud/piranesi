@@ -1,4 +1,4 @@
-import {archGap,sidePaving,stairGap,upperFloor} from './upper.js'
+import {archGap,sidePaving,stairGap,upperGap} from './upper.js'
 import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
 import {corbels,springing} from './springing.js'
@@ -671,7 +671,9 @@ export function world(scene){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
      if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
-     if(y<24.03&&y>22.84&&upperFloor(current,x,z))return (i-1)/18
+     const slab=upperGap(current,x,y,z)
+     if(slab<=0)return (i-1)/18
+     if(slab<.37)limit=Math.min(limit,(i-1)/18+slab/.37)
      const stair=stairGap(current,x,y,z)
      if(stair<=0)return (i-1)/18
      if(stair<.4)limit=Math.min(limit,(i-1)/18+stair/.4)

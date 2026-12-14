@@ -1,7 +1,7 @@
 import {doorway,endBay,previewBoom,railReach,shoulder} from './shoulder.js'
 import {
   stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
-  stairReach,stairVault,stairWash,upperBounds,upperFloor
+  stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
@@ -96,7 +96,7 @@ export function expedition(scene,heads,space){
  let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
- let inclination=0,roofHold=null
+ let inclination=0,roofHold=null,downward=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force){
    e.impact={water,s,force,grip:!!e.grip,swimming:!!e.swim}
@@ -127,7 +127,7 @@ export function expedition(scene,heads,space){
     transition.reset()
     cameraArm.reset();preview.reset();e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
     onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
-    inclination=0;roofHold=e.slide=null
+    downward=inclination=0;roofHold=e.slide=null
     balance.lift=balance.pitch=balance.roll=0
     for(const v of uniforms.ripples.value)v.w=0
     Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:''})
@@ -393,20 +393,25 @@ export function expedition(scene,heads,space){
  }
  function floorCourse(y){return Math.floor((y+.112)*4)}
  function constrain(l,dt){
-    upperBounds(room,local(last,room),l,foot.y)
+    const old=local(last,room)
+    upperBounds(room,old,l,foot.y)
+    clearOpening(room,old,l,foot.y,dt)
     for(const r of ledges(room)){
        const u=gap(l,r),v=side(l,r)
        const edge=r.width+.46
-       if(foot.y>=r.height-.27||abs(v)>=edge||u<=-1.47||u>=.37)continue
+       // The hive's shelf reaches all the way to the west wall. A
+       // swimmer cannot slip behind its last inch as the tide rises.
+       const rear=r===niche?2.61:1.47
+       if(foot.y>=r.height-.065||abs(v)>=edge||u<=-rear||u>=.37)continue
        // Entering a room from behind the marked pier should stop at
        // the back of the stone, never flick the player out to one side.
-       const old=local(last,room),d=gap(old,r),s=side(old,r)
+       const d=gap(old,r),s=side(old,r)
        // Letting go mid-catch can leave the heels just inside the
        // clearance on any face. Ease out along the nearest normal.
-       const front=.37-d,back=d+1.47,end=edge-abs(s)
+       const front=.37-d,back=d+rear,end=edge-abs(s)
        const step=dt*2.6
        if(front<=min(end,back))Object.assign(l,point(r,min(.37,max(u,d+step)),v))
-       else if(back<=end)Object.assign(l,point(r,max(-1.47,min(u,d-step)),v))
+       else if(back<=end)Object.assign(l,point(r,max(-rear,min(u,d-step)),v))
        else Object.assign(l,point(r,u,Math.sign(s||1)*min(edge,max(abs(v),abs(s)+step))))
     }
     if(room.kind==='meeting'&&foot.y<1.1){
@@ -734,6 +739,7 @@ export function expedition(scene,heads,space){
        }
        w=localTide(phase,room,foot)
        floor=max(stepY,stoneFloor(blocks,l,foot.y),deckFloor(decks,l.x,foot.y,l.z),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
+       if(dt&&floor>=14&&floor>foot.y)floor=min(floor,foot.y+maxRise)
        if(pit&&dt&&floor<=0&&floor>foot.y-.26&&hypot(l.x,l.z)<pit.r+.5){
           floor=clamp(floor,foot.y-maxRise,foot.y+maxRise)
        }
@@ -836,6 +842,10 @@ export function expedition(scene,heads,space){
     const flight=treadY!==null&&abs(foot.y-treadY)<.35&&!e.swim&&!e.grip&&!e.mantle
     onFlight+=((flight?1:0)-onFlight)*(1-Math.exp(-dt*3.5))
     if(!e.jump)airPose=0
+    // Look into a long fall early enough to see the landing, then
+    // ease back to the chosen pitch after taking the weight.
+    const drop=e.jump?ease((-e.velocity-1.42)/4.85)*ease((foot.y-floor-.78)/2):0
+    downward+=clamp((drop-downward)*(1-Math.exp(-dt*8.4)),-1.87*dt,3.04*dt)
     pace+=(e.speed-pace)*(1-Math.exp(-dt*6.7))
     if(e.swim){
        const wave=swell(front,foot,e.heading,phase,w)
@@ -932,7 +942,8 @@ export function expedition(scene,heads,space){
     // the shoulder, then recover the chosen angle above the stone.
     const overhang=wide*ease((foot.y-11.48)/1.76)*ease((16.78-foot.y)/2.25)*
        ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
-    const bearing=clamp(pitch-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
+    const fallTilt=downward*min(.563,max(0,pitch+.967))*ease((1.03-pitch)/.83)
+    const bearing=clamp(pitch-fallTilt-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
     aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb
     if(!climb&&!afloat&&e.speed>.1){
        const weight=min(1,e.speed/4.)*(1-airPose)
@@ -973,7 +984,7 @@ export function expedition(scene,heads,space){
           if(shaft)limit=wellReach(shaft,l,aim.y,lens,limit,clearance)
           if(decks.length)limit=deckReach(decks,l,aim.y,lens,limit,clearance)
        }
-       return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach):limit
+       return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach,e.velocity):limit
     }
     const {tilt,fraction}=cameraArm.sample(t,bearing,probe)
     cam.position.copy(aim).addScaledVector(lens,fraction)

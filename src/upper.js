@@ -2,7 +2,7 @@
 // the gallery must fit both the walker and the camera looking up from below.
 import {sideStair} from './atlas.js'
 import {ease} from './motion.js'
-import {galleryOpening} from './grips.js'
+import {galleryOpening,slot} from './grips.js'
 const {abs,min,max,sign}=Math
 const slotEnd=-12.25,half=2.175
 
@@ -20,6 +20,52 @@ export function upperFloor(h,x,z){
  if(h.kind==='ruin'||h.kind==='lake')return false
  if(abs(x)<11.4&&abs(z)<19.8)return false
  return !stairOpening(h,x,z)&&!galleryOpening(x,z)
+}
+
+// Clearance at the lip of each cut. A ray can pass the corner of
+// the slab between two samples, especially when the eye is falling.
+export function upperGap(h,x,y,z){
+ if(y<22.15||y>24.8||h.kind==='ruin'||h.kind==='lake')return Infinity
+ const u=abs(x),v=abs(z)
+ let free=min(11.4-u,19.8-v)
+ if(u>slot.inner&&u<slot.outer)free=max(free,min(u-slot.inner,slot.outer-u,v-slot.first,slot.last-v))
+ if(abs(u-16)<half&&sideStair(h,x))free=max(free,min(z+20,slotEnd-z,half-abs(u-16)))
+ return max(free-.075,y-24.11,22.84-y)
+}
+
+// After missing the edge the body has to clear the soffit before
+// moving back under the floor. Preserve the component along the edge.
+export function clearOpening(h,old,p,y,dt){
+ if(y>=23.935||y<=14.5||h.kind==='ruin'||h.kind==='lake')return
+ const x=abs(old.x),z=abs(old.z)
+ // The side of the nave is deeper than the floor. Do not drift
+ // under the spring of the next arch until the head fits below it.
+ const side=x<11.4&&x>9&&z<18.12
+ if(y<=21.07){
+    if(!side||y+1.94<16.65+Math.sqrt(max(0,4.39**2-(z-(z>6?12:0))**2)))return
+    p.x=sign(old.x)*min(abs(p.x),max(10.23,x-dt*2.82))
+    return
+ }
+ const sq=galleryOpening(old.x,old.z)
+ const stair=stairOpening(h,old.x,old.z)
+ if(stair&&y<=.6*(20-old.z)+.16)return
+ if(!stair&&!sq&&(x>=11.4||z>=19.8))return
+ // Ease away from the lip, including when dropping almost vertically.
+ function tuck(u,v,lo,hi,depth=.448){
+    const step=dt*2.82
+    const distance=.32+depth*ease((23.95-y)/1.37)
+    return max(min(lo+distance,u+step),min(max(hi-distance,u-step),v))
+ }
+ if(stair){
+    p.x=sign(old.x)*tuck(x,abs(p.x),16-half,16+half)
+    p.z=tuck(old.z,p.z,-20,slotEnd)
+ }else if(sq){
+    p.x=sign(old.x)*tuck(x,abs(p.x),slot.inner,slot.outer)
+    p.z=sign(old.z)*tuck(z,abs(p.z),slot.first,slot.last)
+ }else{
+    p.x=tuck(old.x,p.x,-11.4,11.4,side?.99:.448)
+    p.z=tuck(old.z,p.z,-19.8,19.8)
+ }
 }
 
 export function stairHeight(h,x,z,y){

@@ -23,6 +23,22 @@ test('projected rubble blocks a sprint, supports a landing and follows a rotated
  assert.equal(surface.ledge({x:9,z:2},0,Math.PI),null)
 })
 
+test('the shoulder eases toward the vertical face and top of a fallen block',()=>{
+ const field=rubbleField()
+ field.add(new T.BoxGeometry(),null,0,1,0,2,2,2)
+ let last=0
+ for(let i=0;i<=30;i++){
+    const d=i/100
+    const side=field.lensGap(1.125+d,1,0)
+    const top=field.lensGap(0,2.1+d,0)
+    assert.ok(Math.abs(side-top)<.0001)
+    assert.ok(side>=last&&side-last<=.01001)
+    last=side
+ }
+ assert.ok(last>.2)
+ assert.equal(field.lensGap(1,1.96,0),0)
+})
+
 test('the well is open, with a continuous route down and back up all four turns',()=>{
  const pit=well(atlas[40])
  assert.equal(wellFloor(pit,0,0,0),-32)

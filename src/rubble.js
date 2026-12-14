@@ -47,6 +47,27 @@ export function rubbleField(blocks=[]){
    const k=j*N+i
    return max(map[k],map[k+1],map[k-1],map[k+N],map[k-N],map[k+N+1],map[k-N-1],map[k+N-1],map[k-N+1])
  }
+ // Distance to the same shoe-wide cells, including their vertical
+ // faces. Looking past a chipped edge should shorten the camera arm
+ // progressively, even if the next cell is several metres higher.
+ function lensGap(x,y,z){
+   const u=x*cells+edge,v=z*cells+edge
+   const i=Math.round(u),j=Math.round(v)
+   if(i< -4||j< -4||i>=N+4||j>=N+4)return Infinity
+   const lo=max(0,i-4),hi=min(N-1,i+4)
+   let gap=.24
+   for(let row=max(0,j-4);row<=min(N-1,j+4);row++){
+     const dz=(Math.abs(row-v)-1.5)/cells
+     if(dz>=gap)continue
+     for(let col=lo;col<=hi;col++){
+       const dy=y-.1-map[row*N+col]
+       if(dy>=gap)continue
+       gap=min(gap,max(dz,dy,(Math.abs(col-u)-1.5)/cells))
+       if(gap<=0)return 0
+     }
+   }
+   return gap
+ }
  // The collision field above is widened by a shoe. For individual
  // ankles use the original slope instead. Ignore a different shelf far
  // above or below the sole, and interpolate across the sample grid.
@@ -153,5 +174,5 @@ export function rubbleField(blocks=[]){
    }
    return best
  }
- return {add,height,sole,move,ledge,clear,summit,reach}
+ return {add,height,lensGap,sole,move,ledge,clear,summit,reach}
 }

@@ -26,6 +26,9 @@ export function radiusAt(b,y){
 // acanthus leaves and projecting abacus. A single abrupt change in
 // radius can cut a tangential sightline for just one frame.
 export function lensRadius(b,y,x,z){
+ // The end pier narrows into the upper shaft as the gallery takes
+ // its weight. The slab and cross-arch have their own sightline tests.
+ if(b.column&&b.climb===24&&y>21.7)return b.r+(1.13-b.r)*ease((y-21.7)/1.72)
  if(b.square){
     const foot=y<.65,cap=y>b.max-.32
     const w=foot?1.04:cap?.96:.78,d=foot?1.44:cap?1.415:1.165

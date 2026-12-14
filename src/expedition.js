@@ -926,7 +926,7 @@ export function expedition(scene,heads,space){
     const compact=cam.aspect<1
     const wide=!stepped?grip:framing*(1-wet)
     let boom=1.674+.083*min(!stepped?e.speed:pace,7)+1.23*wide+.404*wet
-    let offset=(compact?.23:.536)*(1-.54*wet-.31*wide)
+    let offset=(compact?min(.23,.5*cam.aspect):.536)*(1-.54*wet-.31*wide)
     if(wall?.wall&&wall.dz)offset*=1-ease((foot.y-17)/4)*ease((24-foot.y)/.45)
     boom+=.91*study
     offset-=1.11*study
@@ -954,6 +954,13 @@ export function expedition(scene,heads,space){
     const fallTilt=downward*min(.563,max(0,pitch+.967))*ease((1.03-pitch)/.83)
     const bearing=clamp(pitch-fallTilt-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
     aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb
+    // As the hands round a square base, pivot from the outside
+    // shoulder. A boom fixed at the breast brushes the corner even
+    // when the entire lens and the rest of the body are clear.
+    const pivot=terrain?0:Math.sign(l.x)*.59*ease((cam.aspect-.61)/.77)*wide*ease((abs(l.x)-9.81)/.89)*
+       ease((11.55-abs(l.x))/.48)*ease((aim.y-22.36)/1.39)*ease((25.67-aim.y)/1.09)*
+       ease((.87-abs(abs(l.z)-19.43))/.53)
+    aim.x-=pivot
     if(!climb&&!afloat&&e.speed>.1){
        const weight=min(1,e.speed/4.)*(1-airPose)
        aim.y+=weight*(.016*cos(2*e.stride-.44)-.014*max(0,cos(2*e.stride))**4)
@@ -984,7 +991,9 @@ export function expedition(scene,heads,space){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
        lens.y=max(lens.y,low-aim.y)
        doorway(l,lens)
-       if(wall?.block?.column)endBay(l,aim.y,lens,yaw,tilt,halfWidth)
+       // The bay is still there in the first instant after letting go.
+       if(!terrain)endBay(l,aim.y,lens,yaw,tilt,halfWidth)
+       lens.x+=pivot
        // Test the elevated sightline as well as the natural boom.
        // The tide may have raised the camera into the stair railing.
        stairLens(room,l,lens,aim.y+lens.y)

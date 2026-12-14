@@ -1,4 +1,4 @@
-import {archGap,sidePaving,stairGap,upperGap} from './upper.js'
+import {archGap,galleryTrim,sidePaving,stairGap,upperGap} from './upper.js'
 import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
 import {corbels,springing} from './springing.js'
@@ -69,11 +69,12 @@ export function random(seed){
 }
 const white=0xfff7e4,grey=0xb4aa98,gold=0xc7a573
 const tmp=new T.Object3D()
-export function batch(group){
+export function batch(group,trim){
   const bins=new Map()
   function put(g,m,x,y,z,w,h,d,color=white,ry=0,rx=0,rz=0){
     tmp.position.set(x,y,z);tmp.rotation.set(rx,ry,rz,'YXZ');tmp.scale.set(w,h,d)
     tmp.updateMatrix()
+    if(trim&&(g===cube||g===disk)&&m===materials.stone)trim.add(tmp.matrix)
     // Keep the large batches spatially compact. A single bound covering
     // two floors would force every capital into an underwater view.
     const sector=g===foliage?Math.floor(y/20)+':'+(x>0)+':'+(z>0):
@@ -96,7 +97,8 @@ function room(h,near,adjacent){
  const group=new T.Group(),kind=h.kind
  group.position.set(span*h.x,0,span*h.z)
  const rand=random(1272+h.x*9629+h.z*3127)
- const {put,finish}=batch(group),M=materials
+ const trim=near?galleryTrim():null
+ const {put,finish}=batch(group,trim),M=materials
  const box=(x,y,z,w,a,d,c,r,rx,rz)=>put(cube,M.stone,x,y,z,w,a,d,c,r,rx,rz)
  const tile=(x,y,z,w,a,d,c)=>put(cube,M.pavement,x,y,z,w,a,d,c)
  const round=(x,y,z,r,a,c)=>put(disk,M.stone,x,y,z,r,a,r,c)
@@ -627,7 +629,7 @@ function room(h,near,adjacent){
    }
  }
  finish()
- return {group,blocks,figures,h,near,rubble,decks}
+ return {group,blocks,figures,h,near,rubble,decks,trim}
 }
 export function world(scene){
  const loaded=new Map()
@@ -670,7 +672,13 @@ export function world(scene){
    for(let i=1;i<=18&&(i-1)/18<limit;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
-     if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
+     const u=Math.abs(x),v=Math.abs(z)
+     const stone=Math.max(edge-Math.max(u,v),6.62-Math.min(u,v))
+     if(stone<0)return (i-1)/18
+     if(stone<.22)limit=Math.min(limit,(i-1)/18+stone/.22)
+     const trim=r.trim.gap(x,y,z)
+     if(trim<=0)return (i-1)/18
+     if(trim<.26)limit=Math.min(limit,(i-1)/18+trim/.26)
      const slab=upperGap(current,x,y,z)
      if(slab<=0)return (i-1)/18
      if(slab<.37)limit=Math.min(limit,(i-1)/18+slab/.37)
@@ -685,7 +693,11 @@ export function world(scene){
         if(gap<=0)return (i-1)/18
         if(gap<.31)limit=Math.min(limit,(i-1)/18+gap/.31)
      }
-     if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
+     if(r.rubble){
+        const gap=r.rubble.lensGap(x,y,z)
+        if(gap<=0)return (i-1)/18
+        if(gap<.24)limit=Math.min(limit,(i-1)/18+gap/.24)
+     }
      for(const deck of r.decks){
         const gap=deckGap(deck,x,y,z)-.155
         if(gap<=0)return (i-1)/18
@@ -697,22 +709,36 @@ export function world(scene){
           if(gap<=0)return (i-1)/18
           if(gap<.36)limit=Math.min(limit,(i-1)/18+gap/.36)
        }
-       if(y<b.min||y>b.max)continue
+       if(y<b.min-.46||y>b.max+.46)continue
        const u=x-b.x,v=z-b.z
        const d2=u*u+v*v
        if(b.column&&d2>10.24)continue
        const radius=lensRadius(b,y,u,v)+.1
        const crown=b.column&&y>14.65&&y<17.3
-       const margin=crown?.46:b.column&&y<1.84?.21:0
-       if(d2>=(radius+margin)**2)continue
+       // Near a tangent, a few millimetres can separate a clear
+       // sightline from one blocked at the walker's shoulder. Ease
+       // in over the last handspan, including above a plinth or head.
+       const margin=crown?.46:b.column?.21:.26
+       const base=b.plinth&&y>b.climb-.1&&y<b.climb+.16
+       if(d2>=((base?b.r+.1:radius)+margin)**2)continue
        // The body can touch a projecting capital. An outward sightline
        // from that face is clear, but looking back through it is not.
+       let away=0
        if(b===gripped||b.column){
           const a=u-t*delta.x,c=v-t*delta.z
-          if(a*delta.x+c*delta.z>=0&&(!crown||delta.y<=0||eye.y>=15.85))continue
+          const outward=a*delta.x+c*delta.z
+          if(outward>=0&&(!crown||delta.y<=0||eye.y>=15.85)){
+             // At a tangent to the shaft, a tiny change of bearing
+             // shouldn't toggle the entire length of the boom.
+             away=outward/Math.max(.01,.23*Math.sqrt((a*a+c*c)*(delta.x*delta.x+delta.z*delta.z)))
+             if(away>=1)continue
+          }
        }
-       if(d2<radius*radius)return (i-1)/18
-       limit=Math.min(limit,(i-1)/18+(Math.sqrt(d2)-radius)/margin)
+       const d=Math.sqrt(d2)
+       let gap=Math.max(b.min-y,y-b.max,d-radius)
+       if(base)gap=Math.min(gap,Math.max(y-b.climb+.1,d-b.r-.1))
+       if(gap<=0&&!away)return (i-1)/18
+       if(gap<margin)limit=Math.min(limit,(i-1)/18+Math.max(away,gap/margin))
      }
    }
    return limit

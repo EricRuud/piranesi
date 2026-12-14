@@ -915,6 +915,17 @@ test('sprinting diagonally along a railing cannot squeeze into a gallery column'
  }
 })
 
+test('the lens clears the square footing and balustrade above the narrowing shaft',()=>{
+ const h=atlas[1],space=world(new T.Scene())
+ space.enter(h)
+ const lens=new T.Vector3(2,0,0)
+ for(const [y,z,edge] of [[22.34,3,11.16],[24.3,17,10.71],[25.5,2,11.35]]){
+   const from=new T.Vector3(10,y,z)
+   const fraction=space.clip(from,lens)
+   assert.ok(fraction>0&&from.x+lens.x*fraction<edge)
+ }
+})
+
 test('the camera can keep looking outward through a release under the capital',()=>{
  const space=world(new T.Scene()),h=atlas[6]
  space.enter(h)
@@ -937,7 +948,7 @@ test('a steep look past the leaves keeps the climber in view around the end bay'
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[1],torso=new T.Vector3()
  space.enter(h)
- for(const [fov,aspect] of [[52,16/9],[65,390/844]]){
+ for(const [fov,aspect] of [[52,16/9],[65,390/844],[65,.4]]){
    const camera=new T.PerspectiveCamera(fov,aspect,.065,245)
    for(const side of [-1,1])for(const lean of [-.47,0,.4])for(const tilt of [-.98,.125,1]){
      const path=traversal(walker)

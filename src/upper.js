@@ -6,6 +6,38 @@ import {galleryOpening,slot} from './grips.js'
 const {abs,min,max,sign}=Math
 const slotEnd=-12.25,half=2.175
 
+// Slender uprights, square bases and cornices around the upper
+// gallery. Index the actual placements as the hall is assembled,
+// including the quarter turns of the four surrounding walls.
+export function galleryTrim(){
+ const bins=new Map()
+ const bin=x=>Math.floor(x*.5)
+ function add(m){
+    const a=m.elements,y=a[13]
+    if(y<20.1||y>26.6)return
+    if(abs(a[1])+abs(a[4])+abs(a[6])+abs(a[9])>.001||min(abs(a[0]),abs(a[2]))>.001)return
+    const x=a[12],z=a[14],u=(abs(a[0])+abs(a[8]))*.5,v=(abs(a[2])+abs(a[10]))*.5
+    const b={x,y,z,u,v,h:abs(a[5])*.5}
+    for(let i=bin(x-u-.36);i<=bin(x+u+.36);i++)for(let j=bin(z-v-.36);j<=bin(z+v+.36);j++){
+       const key=i*32+j
+       if(!bins.has(key))bins.set(key,[])
+       bins.get(key).push(b)
+    }
+ }
+ function gap(x,y,z){
+    if(y<19.4||y>27.4)return Infinity
+    const list=bins.get(bin(x)*32+bin(z))
+    if(!list)return Infinity
+    let d=Infinity
+    for(const b of list){
+       const dy=abs(b.y-y)-b.h
+       if(dy<.36)d=min(d,max(dy,abs(b.x-x)-b.u,abs(b.z-z)-b.v))
+    }
+    return d-.055
+ }
+ return {add,gap}
+}
+
 export function sidePaving(h,tile,s){
  const start=sideStair(h,s)?slotEnd:-20
  tile(s*16,23.5,(start+24)/2,half*2,1,24-start)

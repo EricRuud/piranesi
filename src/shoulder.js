@@ -74,8 +74,10 @@ export function endBay(point,y,lens,yaw,tilt,halfWidth){
  if(z<19||z>20||y<18||y>26.55)return
  const out=Math.sign(point.z)*lens.z
  const across=-Math.sign(point.x)*lens.x
- const fit=ease((across-.59)/1.17)*ease((z-19)/.43)*ease((20-z)/.28)
- const weight=fit*ease((y-18)/1.51)*ease((26.55-y)/1.24)
+ const inside=ease((11.4-abs(point.x))/.42)*ease((y-21.3)/.94)
+ const fit=ease((across-.59+.34*inside)/1.17)*ease((z-19)/.43)*ease((20-z)/.28)
+ const post=ease((4-abs(abs(point.x)-12))/1.9)
+ const weight=fit*post*ease((y-18)/1.51)*ease((26.55-y)/1.24)
  const aligned=min(19.71-z,max(19.22-z,out))
  const shift=Math.sign(point.z)*(aligned-out)*weight
  if(!shift)return
@@ -84,7 +86,7 @@ export function endBay(point,y,lens,yaw,tilt,halfWidth){
  const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.cos(tilt)
  const right=c*lens.x-s*lens.z
  const depth=a*(s*lens.x+c*lens.z)-Math.sin(tilt)*lens.y
- const margin=halfWidth*.77
+ const margin=halfWidth*(.77+.045*ease((.31-halfWidth)/.05))
  const sign=Math.sign(right-s*shift)
  const cost=-shift*(sign*s+margin*c*a)
  const room=max(0,margin*depth-sign*right)

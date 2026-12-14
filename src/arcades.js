@@ -238,8 +238,11 @@ export function bridgeRail(blocks,p,y,heading){
 // The outer side of a fluted shaft is clear of the low nave galleries.
 // Stay there until the boots clear the cornice, then resume the turn
 // around the capital towards the upper pavement.
-export function outsideDeck(b,angle,y,from=0){
- const delta=-sign(b.x)*Math.PI/2-angle
+export function outsideDeck(b,angle,exit,y,from=0){
+ // Choose the side of the shaft from the fixed exit, so a sideways
+ // step across the opposite flute cannot reverse a turn in progress.
+ const delta=-sign(b.x)*Math.PI/2-exit
+ const outside=exit+atan2(sin(delta),cos(delta))
  const amount=ease((y-max(1.86,from))/2.35)*ease((b.deckTop+3.44-y)/3.44)
- return angle+atan2(sin(delta),cos(delta))*amount
+ return angle+(outside-angle)*amount
 }

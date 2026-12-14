@@ -621,6 +621,20 @@ test('the small piers of the aisles lead onto the side galleries and back to the
  assert.ok(walk.z>12&&walk.y>8)
 })
 
+test('backing down the inner face of an aisle shaft finds the gallery underfoot',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='s2')
+ for(const dt of [1/15,1/60])for(const s of [-1,1]){
+    const run=walkFrom(space,walker,hall,s*9.72,-5.74,-s*Math.PI/2,14,dt,8.1075)
+    const high=run(1.95,{grapple:true,sprint:true})
+    assert.ok(walker.grip?.block?.column&&high.y>9.4)
+    const back=run(3,{forward:-1,sprint:true})
+    assert.equal(back.y,8.1075)
+    assert.ok(!walker.grip&&Math.abs(back.x)>9)
+    assert.ok(Math.abs(run(.6,{forward:-1}).x)>9)
+ }
+})
+
 test('the narrow coping under a barrel vault steadies a forward run but allows a deliberate sidestep',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='east')

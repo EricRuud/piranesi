@@ -86,6 +86,22 @@ test('at least one hand holds a course and reversing retraces each purchase',()=
  }
 })
 
+test('a sideways reach cannot reverse a turn halfway around an aisle column',()=>{
+ for(const side of [-1,1])for(const exit of [-1,1]){
+   const block={x:side*12,z:6,deckTop:8.1075}
+   const r={block,angle:side*(Math.PI/2+exit*.132),height:24,exit,turnFrom:8.9975}
+   let last
+   for(let i=0;i<=425;i++){
+     const y=8.9+.01*i
+     r.around=-side*exit*.77*ease((12.6-y)/1.22)
+     columnFace(r,y)
+     const x=r.x-.424*r.dx,z=r.z-.424*r.dz
+     if(last)assert.ok(Math.hypot(x-last.x,z-last.z)<.05)
+     last={x,z}
+   }
+ }
+})
+
 test('planted fingertips and toes stay on the taper of the climbing column',()=>{
  const body=traveller(new T.Scene(),new T.BufferGeometry())
  const wall={block:{x:12,z:-6},angle:0,exit:-1,height:24}

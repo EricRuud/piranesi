@@ -704,10 +704,13 @@ export function expedition(scene,heads,space){
        }
        else{
           const lower=terrain?.height(q.x,q.z)??-Infinity
-          const base=max(a.base??0,delta<0&&lower<foot.y+.36?lower:-Infinity)
+          // The same shaft can be reached from the aisle floor or
+          // from its gallery. Only the inside face has stone below it.
+          const deck=a.block?.deckTop&&delta<0?deckFloor(decks,q.x,foot.y-delta,q.z):-Infinity
+          const base=max(a.base??0,deck,delta<0&&lower<foot.y+.36?lower:-Infinity)
           if(foot.y<=base){
              e.grip=null;foot.y=base;cooldown=.15;resetMotion()
-             if((a.block?.landing||a.dome)&&forward<-.2)e.steady=-1
+             if((a.block?.landing||a.dome||base===deck)&&forward<-.2)e.steady=-1
           }
        }
        }

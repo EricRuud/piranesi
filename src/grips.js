@@ -307,12 +307,13 @@ export function columnRoute(r,terrain){
 // constant reach to the surface as the character moves around the column.
 export function columnFace(r,y){
  const b=r.block
- const turn=r.angle+turnToExit(r)*ease((y-(r.turnFrom??.1))/2.77)
+ const arc=turnToExit(r)
+ const turn=r.angle+arc*ease((y-(r.turnFrom??.1))/2.77)
  const foot=ease((y-.65)/.97),cap=ease((y-12.12)/1.6)
  r.curve=foot*(1-cap)
  const radius=1.17+.29*(1-foot)+.54*ease((y-13.9)/1.32)+r.curve*(fluting(y)-1.17)
  let angle=turn+(r.around||0)/(radius+.424)
- if(b.deckTop)angle=outsideDeck(b,angle,y,r.turnFrom)
+ if(b.deckTop)angle=outsideDeck(b,angle,r.angle+arc,y,r.turnFrom)
  r.dx=sin(angle);r.dz=cos(angle)
  // Follow the square corners of the pedestal and the little pier built
  // into the aisle's end column. Round the join so the shoulders can slide

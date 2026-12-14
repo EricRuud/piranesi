@@ -817,7 +817,7 @@ export function expedition(scene,heads,space){
     // with a little hysteresis so a stone edge cannot flicker the body.
     const horizontal=hypot(cam.position.x-foot.x,cam.position.z-foot.z)
     const above=max(0,cam.position.y-foot.y-1.82)
-    bodyShown=hypot(horizontal,above)>(bodyShown?.59:.77)
+    bodyShown=hypot(horizontal,above)>(bodyShown?.44:.56)
     p.visible=bodyShown
  }
  function canReach(yaw){

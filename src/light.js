@@ -331,6 +331,20 @@ void main(){
  float dist=length(ray);
  ray/=dist;
  vec3 n=normalize(N);
+ #ifdef TRAVELLER
+ // A short boom can pass through a raised elbow before reaching the
+ // head. Thin the ink in screen space so overlapping folds and back
+ // faces leave the same gaps, without sorting translucent garments.
+ if(mirror<.5&&walker.w>=0.&&dist<1.66){
+    vec3 arm=cameraPosition-walker.xyz;
+    arm.y=max(0.,arm.y-1.82);
+    float nearBody=smoothstep(.72,1.31,length(arm));
+    float cover=min(smoothstep(.15,.64,dist),max(nearBody,smoothstep(1.26,1.66,dist)));
+    vec2 pixel=floor(gl_FragCoord.xy);
+    float stipple=fract(dot(pixel,vec2(.118,.423))+.118*sin(.37*pixel.x+.53*pixel.y));
+    if(cover<=stipple)discard;
+ }
+ #endif
  #ifdef BOTANY
  // The leaf lies on the meniscus. A planar mirror of its underside
  // would project a second leaf beyond the rippling edge.

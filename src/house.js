@@ -1,4 +1,5 @@
 import {archGap,sidePaving,stairStone,upperFloor} from './upper.js'
+import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt} from './grips.js'
 import {corbels,springing} from './springing.js'
 import {well,buildWell} from './wells.js'
@@ -102,8 +103,7 @@ function room(h,near,adjacent){
  const blocks=[],figures=[]
  const lake=kind==='lake',ruin=lake||kind==='ruin',moon=kind==='moon'
  const rubble=ruin&&near?rubbleField(blocks):null
- const stairCount=kind==='tides'?3:h.name.includes('Vestibule')?1:0
- const stairs=stairCount===3?[-8,0,8]:stairCount?[0]:[]
+ const stairs=seaStairs(h),stairCount=stairs.length
  const style=order(h)
  const motif=(h.x*31+h.z*17+(h.x^h.z*5)*7+Math.floor(Math.abs(h.x*3+h.z)*.481))&3
  function tablet(x,y,z,w,d,height,a=0,pattern=motif){
@@ -289,6 +289,23 @@ function room(h,near,adjacent){
    }
  })
  function pedestal(x,y,z,r,b){
+   const tidal=kind==='tides'&&Math.abs(x)===9&&z===0&&y===0
+   if(tidal){
+     // The Angel and the dish stand in the outer sea stairs. Their
+     // foundations continue down through the steps to the lower floor.
+     round(x,-4,z,1.51,8,0x928978)
+     if(near){
+       for(const [level,radius,height,tint] of [
+         [-.1,1.78,.2,grey],[-.28,1.66,.16,white],[-.43,1.59,.14,grey],
+         [-1.18,1.59,.13,gold],[-1.54,1.63,.18,grey],[-1.71,1.56,.14,white],
+         [-3.32,1.61,.24,grey],[-7.67,1.89,.66,grey]
+       ])round(x,level,z,radius,height,tint)
+       for(let j=0;j<28;j++){
+         const a=j*pi/14
+         put(disk,M.stone,x+1.507*sin(a),-.784,z+1.507*cos(a),.086,.626,.086,0xbcb29e)
+       }
+     }
+   }
    box(x,y+b*.43,z,r*1.69,b*.86,r*1.69,grey)
    box(x,y+.14,z,r*2,.28,r*2)
    box(x,y+b-.18,z,r*2,.36,r*2)
@@ -297,7 +314,7 @@ function room(h,near,adjacent){
      round(x,y+b+.07,z,r*.84,.14,grey)
      tablet(x,y+.5*b-.135,z,r*.845,r*.845,b-.91,0,(motif+Math.round(x*5+z*3))&3)
    }
-   blocks.push({x,z,r:r*1.07,min:y,max:y+b+4,plinth:true,climb:y+b+.14})
+   blocks.push({x,z,r:r*1.07,min:tidal?-8:y,max:y+b+4,plinth:true,climb:y+b+.14})
  }
  function statue(name,x,y,z,size,angle,base=1.4,r=Math.max(1.05,size*.228)){
     if(base>0){

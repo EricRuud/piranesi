@@ -129,11 +129,12 @@ function home(){
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
- const index={EastWash:0,Breaker:0,Blast:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
    if(name==='Shaft'){yaw=0;onFoot(0,7.22);pitch=-.974}
+   if(name==='SeaStairs'){yaw=0;onFoot(-9,2.21);pitch=.225}
    if(['EastWash','Breaker','Blast'].includes(name)&&paused)$('pause').onclick()
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
@@ -290,7 +291,7 @@ function route(){
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','wall','climbing','traverse','rim'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return

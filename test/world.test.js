@@ -622,3 +622,49 @@ test('leaping from the stair clears the outer rail before catching the west wall
    assert.ok(crossed&&walker.grip)
  }
 })
+
+test('a swimmer can take the lip of a sea stair, or stroke along it to another exit',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [id,centre] of [[0,-8],[0,0],[0,8],[1,0],[38,0]]){
+   for(const d of [-1,0,1]){
+     const run=walkFrom(space,walker,atlas[id],centre+2.45*d,d?-3:-9.46,-d*Math.PI/2)
+     const start=run(0)
+     assert.ok(walker.swim&&start.y< -2.9)
+     assert.equal(start.near,'rim')
+     const top=run(2,{action:d?'grab':'press',grapple:!!d})
+     assert.ok(!walker.swim&&!walker.grip&&!walker.mantle)
+     assert.ok(Math.abs(top.y)<.01)
+     assert.ok(d?(top.x-centre)*d>3.36:top.z< -10.36)
+   }
+ }
+ const slide=walkFrom(space,walker,atlas[1],2.9,-3,-Math.PI/4)
+ const end=slide(1.35,{forward:1})
+ assert.ok(end.x<2.96&&end.x>2.9&&end.z< -4)
+ assert.ok(walker.swim)
+})
+
+test('crossing a shallow flooded edge raises the boots gradually, even at high frame rates',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,30,60,120])for(const phase of [73,87,89,144,149]){
+   const dt=1/fps,run=walkFrom(space,walker,atlas[38],1.81,-3,-Math.PI/2,phase,dt)
+   const previous=walker.foot.clone()
+   for(let i=0;i<fps*2.2;i++){
+     run(dt,{forward:1,sprint:true})
+     assert.ok(walker.foot.distanceTo(previous)<dt*8.5,'bank jumped at '+phase+' / '+fps)
+     previous.copy(walker.foot)
+   }
+   assert.ok(!walker.swim&&walker.foot.y===0)
+ }
+})
+
+test('the two pedestals in the outer sea stairs can be gripped from low water',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const s of [-1,1]){
+   const run=walkFrom(space,walker,atlas[0],9*s,2.21,0)
+   assert.ok(walker.swim)
+   const hold=run(.65,{action:'grab'})
+   assert.ok(walker.grip?.block?.plinth&&hold.y< -2)
+   const top=run(4,{grapple:true,sprint:true})
+   assert.ok(!walker.grip&&!walker.mantle&&top.y>1.8&&top.y<1.9)
+ }
+})

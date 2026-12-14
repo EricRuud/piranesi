@@ -17,7 +17,7 @@ import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
-import {archFloor,archStride,archLip,archLevel,archSide,archLeap} from './archwalk.js'
+import {archFloor,archStride,archLip,archLevel,archSide,archLeap,openArches} from './archwalk.js'
 import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
 import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
@@ -1023,6 +1023,18 @@ export function expedition(scene,heads,space){
     const wide=!stepped?grip:framing*(1-wet)
     let boom=1.674+.083*min(!stepped?e.speed:pace,7)+1.23*wide+.404*wet
     let offset=(compact?min(.23,.5*cam.aspect):.536)*(1-.54*wet-.31*wide)
+    // Come round the free side of the shaft during the leap from
+    // the rail. Keep that shoulder until the first few treads pass.
+    const turnIn=m?.scramble?.bend&&!m.scramble.next
+    if(turnIn||foot.y>22.8&&abs(l.z)<10&&openArches(room)){
+       const sx=Math.sign(l.x),sz=Math.sign(l.z)
+       const approach=turnIn?ease((m.t-.024)/.32):0
+       const footfall=ease((1.16-abs(foot.y-archLevel(l.x)))/.94)*ease((1.9-abs(abs(l.z)-6))/.93)
+       const ledge=footfall*ease((abs(l.x)-6.34)/2.1)*ease((11.51-abs(l.x))/1.25)
+       const weight=ease((sin(yaw)*sx-.4)/.54)*max(approach,ledge)
+       offset+=(-sx*sz*offset-offset)*weight
+       boom-=max(0,boom-1.371)*weight*ease((abs(l.x)-7.36)/1.51)
+    }
     if(wall?.wall&&wall.dz)offset*=1-ease((foot.y-17)/4)*ease((24-foot.y)/.45)
     boom+=.91*study
     offset-=1.11*study

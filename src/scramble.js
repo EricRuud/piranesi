@@ -18,7 +18,7 @@ export function planStride(m,terrain,p,travel){
  if(bound){
     // Use the walker's gravity for the airborne part of the stride.
     // Cap excess hang time on a long move over a crumbling edge.
-    if(step.cross)m.duration=step.drop?.801:max(.92,travel*(step.bend?.31:.268))
+    if(step.cross)m.duration=step.drop?.801:step.bend?max(1.094,travel*.31):max(.92,travel*.268)
     s.flight=.79*m.duration
     s.arc=min(3.46,max(lift+.31,7.25*s.flight*s.flight))
  }

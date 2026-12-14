@@ -994,6 +994,18 @@ test('a single leap crosses each gallery gap, even with the climb key held on la
  assert.equal(archFloor(h,0,0,29),-Infinity)
 })
 
+test('sprinting the instant a backward leap lands follows the arch during the last part of the turn',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const dt of [1/60,1/16]){
+    const run=walkFrom(space,walker,atlas[5],-8.84,20.6,Math.PI/2,14,dt,24)
+    const start=run(.938,{action:'press'})
+    assert.equal(start.near,'offArch')
+    const end=run(4.4,{forward:1,sprint:true})
+    assert.ok(end.x>9.46&&Math.abs(end.z-18)<.03,JSON.stringify(end))
+    assert.equal(end.near,'offArch')
+ }
+})
+
 test('a sideways catch follows the changing height of the arch and pulls up on the same stone',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const dt of [1/60,.08])for(const [x,z] of [[-6,6],[3,-18],[9,18]]){

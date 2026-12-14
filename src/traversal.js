@@ -73,7 +73,10 @@ export function traversal(walker){
    const roof=grip?.dome?grip:walker.slide
    const face=grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
    const falling=walker.velocity<0
-   const water=walker.tick(dt,{...input,forward})
+   // A short leap from a backward glance can end before the view
+   // has finished turning. The first stride still follows the arch.
+   const along=landing?.arch&&forward>0&&abs(input.right)<.1
+   const water=walker.tick(dt,{...input,forward,yaw:along?landing.yaw+landing.delta:yaw})
    if(walker.arc&&!look)yaw+=walker.arc
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52
    if(approach?.cancelled||mantle?.r?.rail?.arch&&grapple&&!walker.mantle)cancelled=true
@@ -87,6 +90,11 @@ export function traversal(walker){
       align=null
    }
    if(!walker.grip&&!walker.mantle){
+      const step=mantle?.scramble
+      if(step?.cross&&!manual&&abs(orbit)>.001){
+         const tilt=align?.tilt??pitch
+         landing={yaw,pitch,delta:orbit,tilt,t:0,duration:max(.19,.62*abs(orbit)),arch:step.cross==='ontoArch'}
+      }
       align=null;orbit=0
       // As the boots slip on the shell, turn along the walk
       // before the rising stone can close in behind the eye.

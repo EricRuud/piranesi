@@ -100,6 +100,9 @@ for(const capture of shots){
              const step=path.move(seconds/n,{...input,...follow,phase:clock,look:turn||tilt})
              w=step.water
              follow={yaw:step.yaw,pitch:step.pitch,phase}
+             // The camera and limb transitions use their previous pose.
+             // Advance both between photographs, even on a long approach.
+             if(i<n)expeditionMode.pose(time,cam,step.yaw,step.pitch,space.clip,clock)
           }else expeditionMode.tick(seconds/n,input)
           if(expeditionMode.impact)console.log('contact',JSON.stringify({time,...expeditionMode.impact}))
        }

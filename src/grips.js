@@ -19,6 +19,19 @@ export function radiusAt(b,y){
  return b.r
 }
 
+// The camera passes close to the tapered shaft, then the rings,
+// acanthus leaves and projecting abacus. A single abrupt change in
+// radius can cut a tangential sightline for just one frame.
+export function lensRadius(b,y,x,z){
+ if(!b.column||y<14.65||y>17.3)return radiusAt(b,y)
+ const neck=fluting(y-1)+.046
+ const collar=neck+(1.17-neck)*ease((y-14.65)/.32)
+ const leaves=collar+.21*ease((y-15.14)/.55)
+ const rim=leaves+(b.r-leaves)*ease((y-15.54)/.44)
+ const corner=1.74*Math.sqrt((x*x+z*z)/max(.0001,x*x,z*z))
+ return rim+max(0,corner-rim)*ease((y-15.61)/.48)*ease((17.3-y)/.62)
+}
+
 export function masonry(h,blocks,p,y,heading,terrain){
  const fx=sin(heading),fz=cos(heading)
  let best=null,score=Infinity

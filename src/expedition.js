@@ -1,4 +1,4 @@
-import {doorway,previewBoom,shoulder} from './shoulder.js'
+import {doorway,endBay,previewBoom,shoulder} from './shoulder.js'
 import {stairCoping,stairHeight,stairLens,stairPassage,stairReach,stairVault,upperBounds,upperFloor} from './upper.js'
 import {wallFace,archFace,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
@@ -661,7 +661,12 @@ export function expedition(scene,heads,space){
     // fades when looking across the stair or deliberately up or down.
     const facing=cos(yaw)
     const bias=onFlight*facing*(facing<0?.37:.18)*ease((.94-abs(pitch))/.62)
-    const bearing=clamp(pitch-.167*wet+bias,-1.12,1.07)
+    // A steep view down the shaft lifts the eye through the square
+    // capital as the body rounds it. Look a little farther out over
+    // the shoulder, then recover the chosen angle above the stone.
+    const overhang=wide*ease((foot.y-11.48)/1.76)*ease((16.78-foot.y)/2.25)*
+       ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
+    const bearing=clamp(pitch-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
     aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.042*(e.compression||0)
     if(!climb&&!afloat&&e.speed>.1){
        const weight=min(1,e.speed/4.)
@@ -669,10 +674,14 @@ export function expedition(scene,heads,space){
        offset+=.016*weight*sin(e.stride)
     }
     const rails=ledges(room)
+    const halfWidth=Math.tan(cam.fov*PI/360)*cam.aspect
+    // Up on a shaft the lens can hang a little below the boots.
+    // Near the pavement the same low view would enter the stone.
+    const low=foot.y+.32-wide*1.16*ease((foot.y-.34)/2.67)
     const water=phase!==undefined&&stepped?localTide(phase,room,foot):null
     const front=water&&arrivalFront(room,phase)
     function eyeHeight(x,z){
-       const base=foot.y+(afloat?1.56:.32)
+       const base=afloat?foot.y+1.56:low
        if(!water||water.height<=-8||base>water.height+5)return base
        const wash=frontAt(front,x,z,water.height)
        const crest=boreHeight(x,z,phase,water.surge)
@@ -681,7 +690,9 @@ export function expedition(scene,heads,space){
     const clearance=(x,z)=>eyeHeight(x+room.x*span,z+room.z*span)
     function probe(tilt,final,reach){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
+       lens.y=max(lens.y,low-aim.y)
        doorway(l,lens)
+       if(wall?.block?.column)endBay(l,aim.y,lens,yaw,tilt,halfWidth)
        // Test the elevated sightline as well as the natural boom.
        // The tide may have raised the camera into the stair railing.
        if(afloat)stairLens(room,l,lens,aim.y+lens.y)

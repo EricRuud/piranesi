@@ -1,5 +1,5 @@
-import {archStone,sidePaving,stairStone,upperFloor} from './upper.js'
-import {outerGallery,radiusAt} from './grips.js'
+import {archGap,sidePaving,stairStone,upperFloor} from './upper.js'
+import {lensRadius,outerGallery,radiusAt} from './grips.js'
 import {corbels,springing} from './springing.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
@@ -640,27 +640,38 @@ export function world(scene){
  // the walker must stop before an intervening statue or wall.
  function clip(eye,delta,gripped){
    const r=loaded.get(current.x+','+current.z+'true')
-   for(let i=1;i<=18;i++){
+   let limit=1
+   for(let i=1;i<=18&&(i-1)/18<limit;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
      if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
      if(y<24.03&&y>22.84&&upperFloor(current,x,z))return (i-1)/18
-     if(stairStone(current,x,y,z)||archStone(current,x,y,z))return (i-1)/18
+     if(stairStone(current,x,y,z))return (i-1)/18
+     const arch=archGap(current,x,y,z)-.047
+     if(arch<=0)return (i-1)/18
+     if(arch<.38)limit=Math.min(limit,(i-1)/18+arch/.38)
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
      for(const b of r.blocks){
        if(y<b.min||y>b.max)continue
        const u=x-b.x,v=z-b.z
-       if(u*u+v*v>=(radiusAt(b,y)+.1)**2)continue
+       const d2=u*u+v*v
+       if(b.column&&d2>10.24)continue
+       const radius=lensRadius(b,y,u,v)+.1
+       const crown=b.column&&y>14.65&&y<17.3
+       if(d2>=(radius+(crown?.46:0))**2)continue
        // The body can touch a projecting capital. An outward sightline
        // from that face is clear, but looking back through it is not.
-       if((b===gripped||b.column)&&
-          (u-t*delta.x)*delta.x+(v-t*delta.z)*delta.z>=0)continue
-       return (i-1)/18
+       if(b===gripped||b.column){
+          const a=u-t*delta.x,c=v-t*delta.z
+          if(a*delta.x+c*delta.z>=0&&(!crown||delta.y<=0||eye.y>=15.85))continue
+       }
+       if(d2<radius*radius)return (i-1)/18
+       limit=Math.min(limit,(i-1)/18+(Math.sqrt(d2)-radius)/.46)
      }
    }
-   return 1
+   return limit
  }
  function collide(pos,previous){
    const r=loaded.get(current.x+','+current.z+'true')

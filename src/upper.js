@@ -112,16 +112,17 @@ export function stairReach(h,p,y,ray,limit,minimum){
 // The long transverse arches are hollow underneath. A solid rectangle
 // here would obscure a whole bay. Include the carved soffit and the
 // projecting trim at both edges of each curved band.
-export function archStone(h,x,y,z){
- if(y<16.55||y>28.65||h.kind==='ruin'||h.kind==='lake')return false
+export function archGap(h,x,y,z){
+ if(y<15.9||y>29.3||h.kind==='ruin'||h.kind==='lake')return Infinity
  const a=abs(x),b=abs(z)
- if(abs(b-(b>12?18:6))<1.13){
-    const r=x*x+(y-16.68)**2
-    if(r>10.4**2&&r<11.98**2)return true
- }
- if(abs(a-12)>1.39||b>18.12||y>22.45)return false
- const r=(b-(b>6?12:0))**2+(y-16.65)**2
- return r>4.42**2&&(abs(a-12)<1.18||r<5.15**2)
+ const cross=Math.sqrt(x*x+(y-16.68)**2)
+ const band=max(abs(b-(b>12?18:6))-1.13,10.4-cross,cross-11.98)
+ const r=Math.sqrt((b-(b>6?12:0))**2+(y-16.65)**2)
+ const along=max(abs(a-12)-1.39,b-18.12,y-22.45,4.42-r,min(abs(a-12)-1.18,r-5.15))
+ return max(16.55-y,y-28.65,min(band,along))
+}
+export function archStone(h,x,y,z){
+ return archGap(h,x,y,z)<0
 }
 
 export function upperBounds(h,old,p,y){

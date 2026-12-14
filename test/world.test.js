@@ -12,7 +12,7 @@ import {expedition} from '../src/expedition.js'
 import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
-import {stairStone} from '../src/upper.js'
+import {archStone,stairStone} from '../src/upper.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
 import {boreHeight} from '../src/motion.js'
@@ -418,12 +418,49 @@ test('the camera can keep looking outward through a release under the capital',(
  const space=world(new T.Scene()),h=atlas[6]
  space.enter(h)
  const eye=new T.Vector3(h.x*span-11.09,14.93,h.z*span-16.558)
- const boom=new T.Vector3(1.32,2.54,.09)
+ const boom=new T.Vector3(1.32,1.12,.09)
  const post=space.blocks().find(b=>b.column&&Math.hypot(b.x+11.09,b.z+16.558)<2)
  assert.ok(post)
  assert.equal(space.clip(eye,boom,post),1)
  assert.equal(space.clip(eye,boom),1)
+ // A steeper line in the same direction meets the underside of the
+ // square tablet at y=16.095. Releasing the grip must keep this stop.
+ const steep=new T.Vector3(1.32,2.54,.09)
+ const reach=space.clip(eye,steep,post)
+ assert.ok(reach>.19&&reach*steep.y+eye.y<16.095)
+ assert.equal(space.clip(eye,steep),reach)
  assert.ok(space.clip(eye,new T.Vector3(post.x+11.09,2.54,post.z+16.558))<.5)
+})
+
+test('a steep look past the leaves keeps the climber in view around the end bay',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[1],torso=new T.Vector3()
+ space.enter(h)
+ for(const [fov,aspect] of [[52,16/9],[65,390/844]]){
+   const camera=new T.PerspectiveCamera(fov,aspect,.065,245)
+   for(const side of [-1,1])for(const lean of [-.47,0,.4])for(const tilt of [-.98,.125,1]){
+     const path=traversal(walker)
+     walker.start(h,side*12,-20.38,Math.PI,0,14)
+     walker.foot.y=10.8
+     path.act(Math.PI,0,'grab')
+     let yaw=Math.PI+lean,pitch=tilt
+     for(let i=0;i<203;i++){
+       const time=i/30
+       const v=path.move(i?1/30:0,{time,yaw,pitch,forward:1,right:0,grapple:true,
+          sprint:true,phase:14,look:time<.68,collision:space.collide})
+       yaw=v.yaw;pitch=v.pitch
+       walker.pose(time,camera,yaw,pitch,space.clip,14)
+       camera.updateMatrixWorld()
+       const eye=camera.position
+       assert.ok(!archStone(h,eye.x-h.x*span,eye.y,eye.z-h.z*span))
+       torso.copy(walker.foot);torso.y+=1.22
+       assert.ok(eye.distanceTo(torso)>.59)
+       torso.project(camera)
+       assert.ok(Math.abs(torso.x)<.85&&Math.abs(torso.y)<.85&&torso.z<1)
+     }
+     assert.ok(walker.foot.y>24)
+   }
+ }
 })
 
 test('release under a breaking wave rises through the crest without teleporting',async()=>{

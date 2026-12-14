@@ -1234,6 +1234,34 @@ test('a forward push after dropping from a ruined shaft clears the square capita
  }
 })
 
+test('a manual orbit during the first strides rounds the square plinth without a camera cut',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const camera=new T.PerspectiveCamera(52,16/9,.065,245)
+ const eye=new T.Vector3(),last=new T.Vector3(),dt=1/48
+ const hall=atlas[5]
+ space.enter(hall)
+ for(const side of [-1,1]){
+    const path=traversal(walker)
+    let yaw=-side*Math.PI/2-.56,pitch=.125
+    walker.start(hall,side*12+2.22*Math.sin(yaw),-6+2.22*Math.cos(yaw),yaw,0,14)
+    path.act(yaw,pitch,'grab')
+    assert.ok(walker.grip?.block?.column)
+    for(let i=0;i<192;i++){
+       const time=i*dt,look=time>.5
+       if(look){yaw-=1.94*dt;pitch=Math.min(.8,pitch+1.45*dt)}
+       const f=path.move(dt,{time,yaw,pitch,look,grapple:true,forward:1,right:0,sprint:true,collision:space.collide,phase:14})
+       yaw=f.yaw;pitch=f.pitch
+       walker.pose(time,camera,yaw,pitch,space.clip,14)
+       if(time>.22){
+          assert.ok(eye.distanceTo(camera.position)<17*dt)
+          assert.ok(last.distanceTo(walker.foot)<4.2*dt)
+       }
+       eye.copy(camera.position);last.copy(walker.foot)
+    }
+    assert.ok(walker.foot.y>6)
+ }
+})
+
 test('a steep look past the leaves keeps the climber in view around the end bay',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[1],torso=new T.Vector3()

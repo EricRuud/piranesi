@@ -681,10 +681,9 @@ export function expedition(scene,heads,space){
          if(a.block.column)columnFace(a,foot.y)
          else if(a.block.landing)arcadeFace(a,foot.y)
          else archFace(a,foot.y)
-         // Moving round an engaged column costs time as well as height.
-         // Measure the tangent of this particular route, including turns
-         // where a short pier merges into the flutes of the tall one.
-         if(a.block.deckTop||a.block.landing){
+         // Count the sideways travel around the square foot and from
+         // a short pier into the flutes of the tall one.
+         if(a.block.deckTop||a.block.landing||a.block.column&&foot.y<1.78){
             const next={...a}
             if(a.block.column)columnFace(next,foot.y+.02)
             else arcadeFace(next,foot.y+.02)
@@ -704,7 +703,7 @@ export function expedition(scene,heads,space){
        if(terrain&&(a.block||a.rock)){
          // Wait for the feet to clear any stone wedged against this pier
          // before moving around it. Do not snap to the far side of a slab.
-         terrain.reach(q,l,foot.y,dt*4.5,a.rock&&a.end)
+         terrain.reach(q,l,foot.y,dt*(a.block?.arch?2.14:4.5),a.rock&&a.end)
          if(foot.y<-.095)lowerBounds(room,l,q,foot.y)
        }
        foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
@@ -1071,6 +1070,17 @@ export function expedition(scene,heads,space){
        boom-=max(0,boom-1.371)*weight*ease((abs(l.x)-7.36)/1.51)
     }
     if(wall?.wall&&wall.dz)offset*=1-ease((foot.y-17)/4)*ease((24-foot.y)/.45)
+    // During a sideways look, carry the eye on the shoulder farthest
+    // from the shaft. Keep using the stone as the hands let go, so the
+    // offset unwinds with the rest of the climbing pose.
+    const post=wide>.001&&foot.y<13.25&&blocks.find(b=>b.column&&abs(l.x-b.x)<3&&abs(l.z-b.z)<3)
+    if(post){
+       const x=l.x-post.x,z=l.z-post.z,d=max(.1,hypot(x,z))
+       const out=(x*sin(yaw)+z*cos(yaw))/d
+       const side=(x*cos(yaw)-z*sin(yaw))/d
+       const turn=ease((.65-out)/1.01)*ease((1+out)/.38)*ease((13.25-foot.y)/1.91)*ease((3-d)/.68)
+       offset+=(side*min(.66,cam.aspect*.54)-offset)*turn*wide
+    }
     boom+=.91*study
     offset-=1.11*study
     if(guide.root.visible){

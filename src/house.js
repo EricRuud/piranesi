@@ -721,7 +721,8 @@ export function world(scene){
        // Near a tangent, a few millimetres can separate a clear
        // sightline from one blocked at the walker's shoulder. Ease
        // in over the last handspan, including above a plinth or head.
-       const margin=crown?.46:b.column?.21:.26
+       const shaft=b.column?Math.max(0,Math.min(1,(14-y)*.5)):0
+       const margin=crown?.46:b.column?.21+.13*shaft:.26
        const base=b.plinth&&y>b.climb-.1&&y<b.climb+.16
        if(d2>=((base?b.r+.1:radius)+margin)**2)continue
        // The body can touch a projecting capital. An outward sightline
@@ -736,7 +737,7 @@ export function world(scene){
           if(outward>=0&&(!crown||delta.y<=0||eye.y>=15.85)){
              // At a tangent to the shaft, a tiny change of bearing
              // shouldn't toggle the entire length of the boom.
-             away=outward/Math.max(.01,.23*Math.sqrt((a*a+c*c)*(delta.x*delta.x+delta.z*delta.z)))
+             away=outward/Math.max(.01,(.23+.09*shaft)*Math.sqrt((a*a+c*c)*(delta.x*delta.x+delta.z*delta.z)))
              if(away>=1)continue
           }
        }

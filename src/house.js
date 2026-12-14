@@ -655,7 +655,8 @@ export function world(scene){
        if(u*u+v*v>=(radiusAt(b,y)+.1)**2)continue
        // The body can touch a projecting capital. An outward sightline
        // from that face is clear, but looking back through it is not.
-       if(b===gripped&&u*delta.x+v*delta.z>=0)continue
+       if((b===gripped||b.column)&&
+          (u-t*delta.x)*delta.x+(v-t*delta.z)*delta.z>=0)continue
        return (i-1)/18
      }
    }

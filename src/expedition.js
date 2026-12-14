@@ -217,6 +217,11 @@ export function expedition(scene,heads,space){
          yaw=atan2(-r.dx,-r.dz)
        }
        const q=point(r,.424,v)
+       if(r.rock&&terrain){
+          // In a cleft the normal arm's reach can put the back against
+          // another slab. Keep the approach on this side of that slab.
+          terrain.move(q,l,foot.y,.04)
+       }
        catchFrom={foot:foot.clone(),target:new T.Vector3(room.x*span+q.x,height,room.z*span+q.z),heading:e.heading,leap,duration:max(leap?.485:.343,hypot(l.x-q.x,l.z-q.z)/5.4)}
        entering=0;e.grip=r;e.velocity=e.speed=e.swim=e.jump=fall=0
        lastHand=floorCourse(catchFrom.target.y)
@@ -355,12 +360,12 @@ export function expedition(scene,heads,space){
        }
        if(a.wall)wallFace(a,foot.y)
        const q=point(a,.424+.021*cos(4*PI*foot.y),v)
-       if(terrain&&a.block){
+       if(terrain&&(a.block||a.rock)){
          // Wait for the feet to clear any stone wedged against this pier
          // before moving around it. Do not snap to the far side of a slab.
          const f=min(1,dt*4.5/max(.0001,hypot(q.x-l.x,q.z-l.z)))
          q.x=l.x+(q.x-l.x)*f;q.z=l.z+(q.z-l.z)*f
-         terrain.move(q,l,foot.y)
+         terrain.move(q,l,foot.y,.04)
        }
        foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
        foot.y+=delta;e.stride+=delta*6.283+sideStep*3.1
@@ -396,7 +401,18 @@ export function expedition(scene,heads,space){
           e.turn=clamp(e.turn,-.25,.25)
        }
        foot.x+=vx*dt;foot.z+=vz*dt
-       if((abs(vx)+abs(vz)>.00001)&&collision)collision(foot,last)
+       if((abs(vx)+abs(vz)>.00001)&&collision){
+          // Clip the approach to the rail before sliding around a
+          // column. Otherwise each radial correction can be pushed
+          // back through the shaft by the straight railing.
+          if(foot.y>=23.65){
+             const next=local(foot,room)
+             upperBounds(room,l,next,foot.y)
+             foot.x=next.x+room.x*span
+             foot.z=next.z+room.z*span
+          }
+          collision(foot,last)
+       }
        const next=at(foot.x,foot.z)
        if(next.x!==room.x||next.z!==room.z){change(next);enter(next)}
        l=local(foot,room);constrain(l)
@@ -590,7 +606,7 @@ export function expedition(scene,heads,space){
     // with a little hysteresis so a stone edge cannot flicker the body.
     const horizontal=hypot(cam.position.x-foot.x,cam.position.z-foot.z)
     const above=max(0,cam.position.y-foot.y-1.82)
-    bodyShown=hypot(horizontal,above)>(bodyShown?.87:1.09)
+    bodyShown=hypot(horizontal,above)>(bodyShown?.59:.77)
     p.visible=bodyShown
  }
  function canReach(yaw){

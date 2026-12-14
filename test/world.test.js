@@ -388,3 +388,39 @@ test('hang from either gallery, traverse to a column, return to the rail or let 
    }
  }
 })
+
+test('a falling catch in a cleft leaves room for the climber’s back',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[39],-7.051,-8.461,1.856,14,1/15)
+ walker.foot.y=.603
+ walker.velocity=-7.73
+ for(let i=0;i<30;i++){
+    const p=run(1/15,{action:i===0?'grab':null,forward:1,grapple:true})
+    assert.ok(walker.grip?.rock)
+    assert.ok(space.terrain().height(p.x,p.z)<p.y+.1,'wedged between the slabs')
+ }
+ assert.ok(walker.foot.y>2)
+})
+
+test('sprinting diagonally along a railing cannot squeeze into a gallery column',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[33],-12.1,-4,5.192,14,1/15,24)
+ const posts=space.blocks().filter(b=>b.column&&b.max>24)
+ assert.ok(posts.length)
+ for(let i=0;i<54;i++){
+    const p=run(1/15,{forward:1,sprint:true})
+    for(const b of posts)assert.ok(Math.hypot(b.x-p.x,b.z-p.z)>=b.r+.309)
+ }
+})
+
+test('the camera can keep looking outward through a release under the capital',()=>{
+ const space=world(new T.Scene()),h=atlas[6]
+ space.enter(h)
+ const eye=new T.Vector3(h.x*span-11.09,14.93,h.z*span-16.558)
+ const boom=new T.Vector3(1.32,2.54,.09)
+ const post=space.blocks().find(b=>b.column&&Math.hypot(b.x+11.09,b.z+16.558)<2)
+ assert.ok(post)
+ assert.equal(space.clip(eye,boom,post),1)
+ assert.equal(space.clip(eye,boom),1)
+ assert.ok(space.clip(eye,new T.Vector3(post.x+11.09,2.54,post.z+16.558))<.5)
+})

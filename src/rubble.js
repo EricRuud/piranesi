@@ -55,13 +55,13 @@ export function rubbleField(blocks=[]){
     }
     return true
  }
- function move(p,prev,feet){
+ function move(p,prev,feet,step=.34){
     const dx=p.x-prev.x,dz=p.z-prev.z
     const n=max(1,ceil(hypot(dx,dz)*cells))
     let x=prev.x,z=prev.z
     for(let j=0;j<n;j++){
       const a=x+dx/n,b=z+dz/n
-      const limit=max(feet+.34,height(x,z)+.001)
+      const limit=max(feet+step,height(x,z)+.001)
       if(height(a,b)<=limit){x=a;z=b}
       else if(height(a,z)<=limit)x=a
       else if(height(x,b)<=limit)z=b

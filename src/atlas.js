@@ -104,21 +104,26 @@ function approach(kind){
  return sheltered(kind)||kind==='nest'?5:10
 }
 function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-export function localTide(t,h,pos){
- const here=tide(t,h.kind)
- const width=approach(h.kind)
- if(!width)return here
+// Share one opening for the tide and the bank of mist. The position
+// belongs to the walker, so looking around never changes the weather.
+export function throughArch(h,pos,range){
+ const width=range(h.kind)
+ if(!width)return
  const x=pos.x-h.x*span,z=pos.z-h.z*span
  const across=Math.abs(x)>Math.abs(z)
  const d=Math.min(24,Math.abs(across?x:z)),side=Math.abs(across?z:x)
- if(d<=24-width||side>=8.84)return here
+ if(d<=24-width||side>=8.84)return
  const next=hall(h.x+(across?Math.sign(x):0),h.z+(across?0:Math.sign(z)))
- const there=tide(t,next.kind)
- if(there.height===here.height&&there.surge===here.surge)return here
  // At the threshold the full 6.52 m half-width must agree on both sides.
  // Farther in, taper the influence before the next niche or stair.
  const clear=3.64+2.88*smooth((d-17)/7)
  const aperture=smooth((8.84-side)/(8.84-clear))
- const f=aperture*smooth((d-24+width)/(width+approach(next.kind)))
+ return {next,f:aperture*smooth((d-24+width)/(width+range(next.kind)))}
+}
+export function localTide(t,h,pos){
+ const here=tide(t,h.kind),opening=throughArch(h,pos,approach)
+ if(!opening)return here
+ const {next,f}=opening,there=tide(t,next.kind)
+ if(there.height===here.height&&there.surge===here.surge)return here
  return {...here,height:here.height+(there.height-here.height)*f,surge:here.surge+(there.surge-here.surge)*f}
 }

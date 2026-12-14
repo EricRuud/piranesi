@@ -12,7 +12,7 @@ const [viewName,...args]=process.argv.slice(2)
 if(!dir)throw Error('Use tools/survey/capture.mjs')
 
 const root='file://'+process.cwd()+'/'
-const [T,{loadStone,replacements},{uniforms:U,setupLight,lightField},{world},{sea,needsReflection},{atlas,tide},{life}]=await Promise.all(['vendor/three.module.min','src/load','src/light','src/house','src/sea','src/atlas','src/life'].map(a=>import(root+a+'.js')))
+const [T,{loadStone,replacements},{uniforms:U,setupLight,lightField},{world},{sea,needsReflection},{atlas,tide,hall},{life}]=await Promise.all(['vendor/three.module.min','src/load','src/light','src/house','src/sea','src/atlas','src/life'].map(a=>import(root+a+'.js')))
 global.window={assets:{}}
 global.ProgressEvent=class{}
 for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a))window.assets[a]='data:application/octet-stream;base64,'+fs.readFileSync('assets/'+a).toString('base64')
@@ -59,16 +59,16 @@ if(cast){
 let lastRoom=null,lastHatch
 for(const capture of shots){
  const [n=0,x=-1.25,y=2.25,z=16,pitch=.105,yaw=0,phase=73,t=7.8]=capture.args
- const h=atlas[n]
- let w=tide(phase,h.kind)
- const entered=lastRoom!==h||lastHatch!==!!capture.args[8]
- if(entered){
+ // A live take can cross into an unnumbered hall and back again.
+ let h=capture.resume&&capture.input?.live?lastRoom:Array.isArray(n)?hall(...n):atlas[n]
+ let w=tide(phase,h.kind),entered=false
+ function enter(room){
+   h=room;entered=true
    space.enter(h);lastHatch=!!capture.args[8];l.enter(h,lastHatch);lastRoom=h
  }
+ if(lastRoom!==h||lastHatch!==!!capture.args[8])enter(h)
  cam.position.set(x+h.x*48,y,z+h.z*48)
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
- const air=weather(h,t,!!capture.args[9]||process.env.SURVEY_WINTER==='1')
- space.season(air.cold)
  space.adjust(cam.position,focus[process.env.SURVEY_STOP])
  if(expeditionMode){
     const [opts]=capture.cast||JSON.parse(cast)
@@ -91,8 +91,7 @@ for(const capture of shots){
        const elapsed=(phase-follow.phase+180)%180
        for(let i=1;i<=n;i++){
           const time=t-seconds*(1-i/n)
-          const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,
-             change(){throw Error('Begin a separate take for the next room')}}
+          const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,change:enter}
           if(live){
              follow.yaw+=turn*seconds/n*1.94
              follow.pitch=Math.min(1.07,Math.max(-1.12,follow.pitch+tilt*seconds/n*1.24))
@@ -127,6 +126,8 @@ for(const capture of shots){
      }
    }
  }
+ const air=weather(h,t,!!capture.args[9]||process.env.SURVEY_WINTER==='1',capture.input?.live?expeditionMode.foot:null)
+ space.season(air.cold)
  const refreshShadow=l.update(t,w,air.cold,phase)||entered
  scene.updateMatrixWorld()
  let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}

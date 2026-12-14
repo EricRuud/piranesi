@@ -501,7 +501,7 @@ function room(h,near,adjacent){
  if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
- if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,lake})
+ if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,adjacent,lake})
  if(near){
    if(kind==='bulls')shelter({put,box,round,arc,M,blocks})
    // Plinths continue beneath the pavement and into the open upper galleries.

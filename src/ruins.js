@@ -2,7 +2,7 @@
 // Reuse the same small set of chisel cuts throughout the eastern galleries.
 import * as T from '../vendor/three.module.min.js'
 import {brokenPier} from './grips.js'
-import {foliage} from './orders.js'
+import {foliage,distantFoliage} from './orders.js'
 import {emblem,festoon} from './carvings.js'
 import {wrack} from './wrack.js'
 const {PI,sin,cos}=Math
@@ -28,27 +28,55 @@ const shards=Array.from({length:8},(_,i)=>{
 })
 
 let bladderwrack
-export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,near,lake}){
+
+// A hall becomes solid at its threshold. A tilted shard can project
+// several metres beyond its centre and appear around the walker there.
+// Set each fallen stone and its support together behind the doorway,
+// or fan them out to the nearer jamb. Keep the same seeded chisel cuts.
+const transform=new T.Object3D(),bounds=new T.Box3(),extent=new T.Box3()
+function settle(pieces,ground){
+ const x=pieces[0][2],z=pieces[0][4]
+ if(Math.max(Math.abs(x),Math.abs(z))>15){
+    bounds.makeEmpty()
+    for(const [g,,u,y,v,w,h,d,,ry,rx,rz] of pieces){
+       if(!g.boundingBox)g.computeBoundingBox()
+       transform.position.set(u,y,v);transform.rotation.set(rx,ry,rz,'YXZ')
+       transform.scale.set(w,h,d);transform.updateMatrix()
+       bounds.union(extent.copy(g.boundingBox).applyMatrix4(transform.matrix))
+    }
+    const axis=Math.abs(x)>Math.abs(z)?'x':'z',side=axis==='x'?'z':'x'
+    const out=Math.sign(axis==='x'?x:z),across=Math.sign(side==='x'?x:z)||1
+    const back=out*(out>0?bounds.max:bounds.min)[axis]-20.88
+    const aside=7.06-across*(across>0?bounds.min:bounds.max)[side]
+    if(back>0&&aside>0){
+       const index=(back<aside?axis:side)==='x'?2:4
+       for(const p of pieces)p[index]+=back<aside?-out*back:across*aside
+    }
+ }
+ for(const p of pieces)ground(...p)
+}
+
+export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,near,adjacent,lake}){
  const stair=h.name.includes('Vestibule')
  const collapse=stair?2:h.z===-20?1:h.z===-21?3:Math.abs(h.x*13+h.z*7+2)%4
- let foundation=false
- const chip=(x,y,z,w,h,d,a=0,b=0,c=0,color=stones[Math.floor(rnd()*6)])=>{
-   const place=foundation?ground:put
-   place(shards[Math.floor(rnd()*8)],M.stone,x,y,z,w,h,d,color,a,b,c)
- }
+ const fragment=(x,y,z,w,h,d,a=0,b=0,c=0,color=stones[Math.floor(rnd()*6)])=>
+   [shards[Math.floor(rnd()*8)],M.stone,x,y,z,w,h,d,color,a,b,c]
+ const chip=(...args)=>put(...fragment(...args))
  const floor=lake?-6:0
  function slope(x,z,w,h,d,steps){
-    foundation=true
     for(let i=0;i<steps;i++){
       const a=rnd()*6.28,r=Math.sqrt(rnd())
       const y=(1-r*r)*h
       const size=.19+Math.pow(rnd(),1.78)*2.68
       const blockWidth=size*(1.22+rnd())
       const u=x+r*w*sin(a),v=z+r*d*cos(a)
-      chip(u,floor+y-.13*size,v,blockWidth,size*.89,size*1.46,rnd()*PI,.84*rnd(),rnd()*.88)
-      if(y>1.1&&i%2===0)chip(u,floor+.45*y,v,blockWidth*1.08,y+.42,size*1.55,rnd()*PI,.11)
+      const pieces=[fragment(u,floor+y-.13*size,v,blockWidth,size*.89,size*1.46,rnd()*PI,.84*rnd(),rnd()*.88)]
+      if(y>1.1&&i%2===0)pieces.push(fragment(u,floor+.45*y,v,blockWidth*1.08,y+.42,size*1.55,rnd()*PI,.11))
+      // Draw the collapse through the arch before entering the hall.
+      // Keep the random stream identical even when omitting small chips.
+      if(!near&&size<.46&&pieces.length===1)continue
+      settle(pieces,ground)
     }
-    foundation=false
  }
  if(lake){
    // A girdle of half-fallen vaults shades the lake. Break the spine at
@@ -102,14 +130,14 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    // A narrow cap over the door which the shafts pass through.
    box(0,22.94,-20,18,1.35,8.05,0x9f947f)
  }
- if(!near)return
+ if(!near&&!adjacent)return
  if(lake){
    slope(13.87,-14,9,14.84,8.17,119)
    slope(-17.,-6,6.4,11.91,14.21,116)
    slope(-6.38,-20.61,10.71,8.68,5,102)
    slope(18.25,11.63,6.26,10.82,9.92,96)
    slope(-15.64,18.52,8.45,9.56,5.62,93)
-   ground(models.king[0],M.statue,17.42,.41,-12.64,5.82,5.82,5.82,0xb6b4a6,-1.35,.81,.62)
+   ground(models.king[near?0:1],M.statue,17.42,.41,-12.64,5.82,5.82,5.82,0xb6b4a6,-1.35,.81,.62)
    ground(models.giant[1],M.statue,-12.85,-7.88,-9.63,6.,6.,6.,0x8a8872,1.08,.28,-.21)
  }else{
    slope(-13.42,-7.26,9.4,5.61,12.22,87)
@@ -121,7 +149,7 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    slope(7.42,-19.82,9.01,3.91,3.,81)
    box(-15.5,17.61,-17,15.66,1.5,11.7,0xa59e88,0,.11,.36)
    for(let i=0;i<8;i++)chip(-17.8+1.29*i,17.31+i*.37,-11,2.43,1.4,4.26,.04,.23,.28)
-   ground(models.gardener[0],M.statue,-12.94,4.84,-8.41,3.41,3.41,3.41,0xc8c6b8,1.84,1.39,.32)
+   ground(models.gardener[near?0:1],M.statue,-12.94,4.84,-8.41,3.41,3.41,3.41,0xc8c6b8,1.84,1.39,.32)
    ground(models.sage[1],M.statue,12.93,4.67,6.22,2.98,2.98,2.98,0xada48d,-.65,1.25,.11)
    // A broken arch is still keyed into one pier. Leave successive rings
    // of the facing exposed at its end. The stepped fragments overhang
@@ -137,7 +165,7 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    for(const [y,w,b] of [[.39,2.51,.78],[.96,2.26,.31],[spring-.48,2.07,.44],[spring-.21,2.61,.19]]){
      box(x,y,z,w,b,w+.22,0xe6dbc3)
    }
-   for(const side of [-1,1]){
+   if(near)for(const side of [-1,1]){
      put(festoon(collapse%3),M.statue,x,spring-1.45,z+side*1.039,.823,.91,1.12,0xdfceab,side<0?PI:0)
      put(emblem(collapse),M.statue,x,spring-1.45,z+side*1.097,.73,.73,.67,0xfff3dc,side<0?PI:0)
    }
@@ -157,17 +185,18 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
      }
    }
    // Beach combing scale. Chips shelter colonies in the broken joints.
-   foundation=true
-   bladderwrack??=wrack()
-   for(const side of [-1,1])for(let k=0;k<11;k++){
-     const u=side*(4.42+2.36*rnd()),v=-17.1+k*3.21+rnd()
-     for(let j=0;j<10;j++){
-       const r=.066+.43*rnd()**3
-       chip(u+rnd()-.5,.29*r,v+2*rnd()-1,r*1.51,r,r*.83,rnd()*6.28,rnd(),rnd())
-     }
-     if(k%3===collapse%3)for(let j=0;j<4;j++){
-       const r=.31+.56*rnd()
-       put(bladderwrack,M.kelp,u+rnd()*.38,.012,v+.76*rnd(),r,r,r,0x786637,rnd()*6.28,.39)
+   if(near){
+     bladderwrack??=wrack()
+     for(const side of [-1,1])for(let k=0;k<11;k++){
+       const u=side*(4.42+2.36*rnd()),v=-17.1+k*3.21+rnd()
+       for(let j=0;j<10;j++){
+         const r=.066+.43*rnd()**3
+         ground(...fragment(u+rnd()-.5,.29*r,v+2*rnd()-1,r*1.51,r,r*.83,rnd()*6.28,rnd(),rnd()))
+       }
+       if(k%3===collapse%3)for(let j=0;j<4;j++){
+         const r=.31+.56*rnd()
+         put(bladderwrack,M.kelp,u+rnd()*.38,.012,v+.76*rnd(),r,r,r,0x786637,rnd()*6.28,.39)
+       }
      }
    }
  }
@@ -176,7 +205,7 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    if(!lake&&z>10&&collapse!==0)continue
    ground(column,M.stone,x,y,z,r,8.63,r,0xc8bda7,a,rx)
    const dx=sin(a)*sin(rx),dy=cos(rx),dz=cos(a)*sin(rx)
-   ground(foliage,M.statue,x+dx*4.18,y+dy*4.18,z+dz*4.18,r,r,r,0xebe1c8,a,rx)
+   ground(near?foliage:distantFoliage,M.statue,x+dx*4.18,y+dy*4.18,z+dz*4.18,r,r,r,0xebe1c8,a,rx)
    for(const [d,b,k] of [[4.19,.21,1.17],[5.34,.35,1.4],[-4.17,.32,1.24]]){
      ground(shards[0],M.stone,x+dx*d,y+dy*d,z+dz*d,k*r*2,b,k*r*2,0xb1ac98,a,rx)
    }

@@ -2,12 +2,12 @@
 // with the abacus just over one metre above the foot of the lower leaf ring.
 import {Surface,clamp} from './natural.js'
 const {PI,sin,cos,abs,pow}=Math
-function carving(){
+function carving(distant=false){
  const g=new Surface()
  function acanthus(index,count,second){
    const a=2*PI*(index+(second?.5:0))/count
    const scale=second?1.:.92
-   g.grid(14,12,(u,t)=>{
+   g.grid(distant?4:14,distant?5:12,(u,t)=>{
      const v=2*u-1,h=1.-abs(v)
      const flare=sin(PI*t)
      const lobes=sin(18*t+4*h)
@@ -32,7 +32,7 @@ function carving(){
        let w=s*(1.108+r*cos(a)),y=.863+r*sin(a)-.394*pow(1.-t,8.)
        return [w,y,1.19+.119*t]
     }
-    g.grid(29,7,(u,t)=>{
+    g.grid(distant?11:29,distant?4:7,(u,t)=>{
        const [x,y,z]=point(t),[a,b]=point(t+.0001)
        const l=Math.hypot(x-a,y-b)||1,k=2*PI*u
        const thick=.087-.041*t,dy=(a-x)/l,dx=(y-b)/l
@@ -40,17 +40,19 @@ function carving(){
        const light=.941-.49*pow(t,6)+.033*cos(k*3)
        return [[h*cos(angle)+d*sin(angle),v,d*cos(angle)-h*sin(angle)],[light,light*.958,light*.85]]
     },true,true)
+    if(distant)continue
     const [x,y,z]=point(1.)
     g.oval([x*cos(angle)+z*sin(angle),y,z*cos(angle)-x*sin(angle)],[.077,.077,.077],[.87,.777,.651],8)
  }
  // Carved egg-and-dart band at the neck.
- for(let i=0;i<32;i++){
+ if(!distant)for(let i=0;i<32;i++){
    const a=i*PI/16
    g.oval([1.074*sin(a),.046,1.074*cos(a)],[.092,.115,.092],[.946,.902,.807],7)
  }
  return g.geometry()
 }
 export const foliage=carving()
+export const distantFoliage=carving(true)
 
 // The lantern is mostly seen from underneath. Recessed mouldings cast a
 // sequence of narrow shadows across the soffit, framing an open blue centre.

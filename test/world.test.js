@@ -149,6 +149,30 @@ test('water does not bleed diagonally through the masonry or drain the hive ledg
  }
 })
 
+test('the bank of low cloud extends through an open arch without passing through a wall',()=>{
+ const north=hall(20,-21),south=hall(20,-20)
+ const sill={x:north.x*span+6.52,z:north.z*span+24}
+ for(const winter of [false,true]){
+    const a=weather(north,71,winter,sill),b=weather(south,71,winter,sill)
+    assert.ok(Math.abs(a.low-b.low)<.0001&&Math.abs(a.overcast-b.overcast)<.0001)
+ }
+ assert.equal(weather(north,71,false,sill).low,.5)
+ assert.equal(weather(north,71,false,{...sill,x:sill.x+3}).low,0)
+ assert.equal(weather(south,71,false,{...sill,z:sill.z+8}).low,1)
+})
+
+test('the approaches to the ruins have room to enter before the first fallen block',()=>{
+ const space=world(new T.Scene())
+ for(const h of [...atlas.filter(h=>h.kind==='ruin'||h.kind==='lake'),hall(10,-4),hall(3,1),hall(18,-2)]){
+   space.enter(h)
+   const field=space.terrain()
+   for(let j=-78;j<=78;j++)for(let k=2;k<=34;k++)for(const s of [-1,1]){
+      const across=j/12,d=s*(24-k/12)
+      assert.ok(field.height(across,d)<=0&&field.height(d,across)<=0,h.name)
+   }
+ }
+})
+
 // Use the same sculpts, collision volumes and input path as the game.
 function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60,level=0){
  const path=traversal(walker)
@@ -170,6 +194,19 @@ function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60,level=0){
  run(0)
  return run
 }
+
+test('running through the north door of the Twentieth Hall leads into a climbable heap',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const from=hall(20,-21)
+ for(const fps of [24,60]){
+    const run=walkFrom(space,walker,from,4.01,22.08,Math.PI,14,1/fps)
+    const keys={forward:1,sprint:true}
+    const entrance=run(.62,keys)
+    assert.ok(entrance.z< -22&&entrance.z> -24&&entrance.y===0)
+    const high=run(4.72,{...keys,action:'grab',grapple:true})
+    assert.ok(high.y>3.5&&high.z> -20)
+ }
+})
 
 test('normal play reaches the gallery, broken crown and niche and can climb back down',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)

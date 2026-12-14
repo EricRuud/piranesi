@@ -601,7 +601,7 @@ async function init(){
    if(!tour&&!walker.topic&&!paused&&(!book.open||!$('table').hidden))phase=(phase+dt)%cycle
    const w=tour?visit(dt):update(dt)
    U.mist.value=clamp((p.y-16)/14,0,1)
-   const air=weather(h,time,winter)
+   const air=weather(h,time,winter,walker.active?walker.foot:p)
    U.cold.value=air.cold
    space.season(air.cold)
    U.low.value=air.low;U.overcast.value=air.overcast

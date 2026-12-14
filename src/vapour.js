@@ -1,3 +1,5 @@
+import {throughArch} from './atlas.js'
+
 // The scattering volume is periodic along the two horizontal axes. The lower
 // bank spills into the upper galleries, with taller cumulus behind the arches.
 export const vapour=`
@@ -48,7 +50,7 @@ vec3 vapourAlong(vec3 bg,vec3 origin,vec3 r,float endDistance,float jitter){
 
 // Broken ceilings let part of the cloud bank descend to the pavement.
 // In the sleeping hall the mist rolls through intermittently.
-export function weather(h,t,winter=false){
+function air(h,t,winter){
  if(winter&&!['moon','coral','lake'].includes(h.kind)){
     const front=.5+.5*Math.cos(t*.093+h.x*1.31)
     return {low:.43+.461*front,overcast:.65+.32*front,cold:1}
@@ -59,4 +61,16 @@ export function weather(h,t,winter=false){
  const low=broken?1:passing*.942
  const overcast=broken?.94:sheltered?.43:h.kind==='bulls'||h.kind==='lake'||h.kind==='ruin'?.65:passing*.46
  return {low,overcast,cold:0}
+}
+
+const reach=()=>7
+export function weather(h,t,winter=false,foot){
+ const here=air(h,t,winter)
+ const opening=foot&&throughArch(h,foot,reach)
+ if(opening){
+    const {next,f}=opening,there=air(next,t,winter)
+    here.low+=f*(there.low-here.low)
+    here.overcast+=f*(there.overcast-here.overcast)
+ }
+ return here
 }

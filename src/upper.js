@@ -41,7 +41,7 @@ export function clearOpening(h,old,p,y,dt){
  // The side of the nave is deeper than the floor. Do not drift
  // under the spring of the next arch until the head fits below it.
  const side=x<11.4&&x>9&&z<18.12
- if(y<=21.07){
+ if(y<=20.28){
     if(!side||y+1.94<16.65+Math.sqrt(max(0,4.39**2-(z-(z>6?12:0))**2)))return
     p.x=sign(old.x)*min(abs(p.x),max(10.23,x-dt*2.82))
     return
@@ -51,8 +51,8 @@ export function clearOpening(h,old,p,y,dt){
  if(stair&&y<=.6*(20-old.z)+.16)return
  if(!stair&&!sq&&(x>=11.4||z>=19.8))return
  // Ease away from the lip, including when dropping almost vertically.
- function tuck(u,v,lo,hi,depth=.448){
-    const step=dt*2.82
+ function tuck(u,v,lo,hi,depth=.784){
+    const step=dt*3.14
     const distance=.32+depth*ease((23.95-y)/1.37)
     return max(min(lo+distance,u+step),min(max(hi-distance,u-step),v))
  }
@@ -63,7 +63,7 @@ export function clearOpening(h,old,p,y,dt){
     p.x=sign(old.x)*tuck(x,abs(p.x),slot.inner,slot.outer)
     p.z=sign(old.z)*tuck(z,abs(p.z),slot.first,slot.last)
  }else{
-    p.x=tuck(old.x,p.x,-11.4,11.4,side?.99:.448)
+    p.x=tuck(old.x,p.x,-11.4,11.4,side?1.17:.784)
     p.z=tuck(old.z,p.z,-19.8,19.8)
  }
 }

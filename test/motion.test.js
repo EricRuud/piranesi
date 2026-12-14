@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {boreHeight,changePose,purchase,stepTarget,swimStroke} from '../src/motion.js'
+import {boreHeight,changePose,ease,purchase,stepTarget,swimStroke} from '../src/motion.js'
 import {planStride,transfer} from '../src/scramble.js'
 import {rubbleField} from '../src/rubble.js'
 import {contactSample} from '../src/contacts.js'
@@ -195,5 +195,28 @@ test('the elbows recover outside the shoulders through a partial swim blend',()=
        last[j].copy(finger)
      }
    }
+ }
+})
+
+test('in a long fall the shoulders open, counterbalance the knees and fold before landing',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ for(const leading of [-1,1])for(const speed of [0,6.3]){
+    let previous,wide=0,closing=0
+    for(let i=0;i<=216;i++){
+       const t=i/120
+       const jump=ease(t/.217)*ease((1.8-t)/.237)
+       body.pose({time:t,stride:-leading*Math.PI/2+.016,speed,velocity:-14.5*t,jump,leading})
+       body.root.updateMatrixWorld()
+       const joints=body.sides.flatMap(({fore,foot})=>[
+         new T.Vector3(0,-.394,0).applyMatrix4(fore.matrixWorld),
+         new T.Vector3(0,-.103,.214).applyMatrix4(foot.matrixWorld)
+       ])
+       const span=Math.abs(joints[0].x-joints[2].x)
+       if(t>1.04)wide=Math.max(wide,span)
+       if(t>1.77)closing=Math.max(closing,span)
+       if(previous)joints.forEach((joint,j)=>assert.ok(joint.distanceTo(previous[j])<.091))
+       previous=joints
+    }
+    assert.ok(wide>1.51&&closing<.94)
  }
 })

@@ -182,7 +182,7 @@ export function stepTarget(phase,run){
  return {z,y,roll}
 }
 const pitchAxis=new T.Vector3(1,0,0)
-export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0,stepUp,t,ground){
+export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0,stepUp,t,ground,fall=0,rock=0){
  const {thigh,shin,foot,s}=limb
  const step=stepTarget(phase,run)
  const stride=move*(1-jump),still=(1-move)*(1-jump)
@@ -209,6 +209,12 @@ export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=
    const floor=lift*high+(rise-lift)*ease((t-finish)/(1-finish))
    dest.set(s*(.142+.03*over),floor-up+heel+.13*over,(u-at)*travel+.021*s)
  }else dest.set(s*spread,.103*still+step.y*stride+y*jump,.021*s*still+step.z*stride+z*jump)
+ if(fall){
+   dest.x+=s*(.093*fall+.036*rock)
+   dest.z-=front?.121*fall+.126*rock:.089*fall-.123*rock
+   dest.y+=front?.123*fall+.114*rock:.062*fall-.076*rock
+   roll+=front?.34*fall+.211*rock:.16*fall-.14*rock
+ }
  if(ground&&plant>0){
    const {dx,dz,sole}=ground
    const x=ground.x+dest.x*dz+dest.z*dx,z=ground.z-dest.x*dx+dest.z*dz

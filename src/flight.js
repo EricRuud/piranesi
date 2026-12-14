@@ -64,8 +64,9 @@ export function flight(parent,material,rand){
      const rise=q*tau+time*(.159+.009*ribbon)+ribbon*1.71
      const h=.5+.44*sin(rise)+.088*(u-.5)
      const pitch=1.38*sin(PI*h+time*.48)
-     const twist=time*(.884+ribbon*.112)+rise*1.7+pitch+ribbon*2.391+1.273*v
-     const radius=1.35+u*2.523+1.46*sin(rise+1.57)**2+.393*cos(3.8*rise+v*6.28)
+     const ripple=.22*sin(time*1.92+v*15+rise)+.13*cos(time*2.22+u*43)
+     const twist=ripple+time*(.884+ribbon*.112)+rise*1.7+pitch+ribbon*2.391+1.273*v
+     const radius=.27*sin(time*2.1+u*6.28)+1.35+u*2.523+1.46*sin(rise+1.57)**2+.393*cos(3.8*rise+v*6.28)
      const x=1.31*cos(5*h+time*.51)+cos(twist)*radius
      const z=1.76*sin(7*h+time*.46)+sin(twist)*radius
      return p.set(x,bottom+h*height+.411*cos(twist*2.+v*8.),z)

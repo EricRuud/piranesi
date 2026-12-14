@@ -4,11 +4,25 @@ An explorable Three.js interpretation of Susanna Clarke’s *Piranesi*.
 
 [Enter the House](http://127.0.0.1:3000/) or [open the picture gallery](http://127.0.0.1:3000/views/index.html) on this Mac while the preview is running.
 
-For offline play, double-click **Open The House.html** in Finder. Keep **The House.html** beside it. The second file bundles all the models, textures, code and sound in roughly 85 MiB. Open it in a recent desktop browser with WebGL 2. The editor's 1 MiB source preview cannot show it.
+For offline play, double-click **Open The House.html** in Finder. Keep **The House.html** beside it. The second file bundles all the models, textures, code and sound in roughly 112 MiB. Open it in a recent desktop browser with WebGL 2. The editor's 1 MiB source preview cannot show it.
 
 The [offline gallery](views/index.html) has 60 pictures. Use the thumbnails or arrow keys, click a picture to see it full size, or choose **Explore this view**. You arrive inside the picture at its tide, season and moment in the birds’ flight. The water and birds keep moving. Keep the **views** folder beside **The House.html** for these links to work offline.
 
 ![The first tide in the Ninth Vestibule](views/Ninth.jpg)
+
+## On foot
+
+![Walking into the Ninth Vestibule](The%20Walk.jpg)
+
+Start on foot, just above the water. Drag to look around. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, air, birds, footfalls and splashes.
+
+- At the [north arch](http://127.0.0.1:3000/#Ascent), walk up to the marks, press Space once and hold W. The landing is 24 metres above the middle pavement. To go back down, step near the top edge, press Space and hold S.
+- The [west wall](http://127.0.0.1:3000/#Niche) leads to the woman with the hive. Climb the same way. Look to your left at the top. Use T to watch what happens when the tides join.
+- [Visit the empty plinth](http://127.0.0.1:3000/#Visitor). Walk towards the visitor until the Talk prompt appears. Press F. Use the number keys or click to answer. Esc leaves the conversation.
+- [Read the chalk](http://127.0.0.1:3000/#Chalk) and [look for white stones](http://127.0.0.1:3000/#Stones). Press F near the writing, then return to the plinth. The conversation remembers what you found until you reload the page. Changing the hash within the same tab keeps these observations.
+- G shows a direction and distance. Choose the direction label to open the atlas at the destination. Close studies and pictures use the free camera. C switches back to walking.
+
+The two travellers and their conversations are original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
 
 ## A first visit
 
@@ -16,7 +30,7 @@ Switch on sound, then press **V** or click the play triangle. An 80-second visit
 
 Press **P** at any moment, even during the visit, to hold a wave or a bird in flight. The scene redraws once at higher resolution, up to 8.3 megapixels, with the controls hidden. Tap the picture or press **P** again to carry on. The same command is available under **?**.
 
-The [film of the visit](A%20Walk%20through%20the%20House.mp4) plays independently of WebGL. The [Blender sculpture gallery](Sculptures.png) is also available offline.
+The [film of the earlier visit](A%20Walk%20through%20the%20House.mp4) plays independently of WebGL. The [earlier Blender sculpture gallery](Sculptures.png) is also available offline. The film and gallery render predate the walking mode and updated carvings.
 
 To explore on your own, try these routes.
 
@@ -33,9 +47,14 @@ On another visit, follow the birds through the [southern doorway](http://127.0.0
 | --- | --- |
 | W A S D or touch stick | Move relative to the direction of view |
 | Drag or arrow keys | Look around |
-| Shift | Travel faster |
-| Q / E or touch arrows | Dive or rise freely |
-| F | Resume walking and floating |
+| Shift | Run |
+| C | Change between walking and the free camera |
+| Space | Jump, vault, grip, climb down or let go |
+| W S / A D on a wall | Climb and descend / move sideways |
+| G | Show or hide directions |
+| Q / E or touch arrows | Free camera only, dive or rise |
+| F | Talk or read on foot. Float at the surface with the free camera. |
+| 1–5 | Choose a reply |
 | M | Open the atlas. Pick a room or an adjacent square, choose a view and travel. A view labelled with a tide changes the clock. |
 | T | Open the tide chart. The solid line follows the local water. A dashed line shows the Ninth Vestibule when it differs. Drag the slider, jump to a stage or pause the water level. |
 | [ / ] | Previous or next picture. Use **?** to choose a picture by name. These views set their own season and time. |
@@ -51,9 +70,9 @@ The design draws on [the supplied edition](https://online.fliphtml5.com/cjxpc/ak
 
 The First Vestibule is the origin. East increases x and south increases z. The Ninth Vestibule is two cells north and two west. The Faun stands at the door between the Fourth and Fifth North-Western Halls. The Gorilla is in the Fifth Northern Hall. The Angel and the journals are in the north-east corner of the Second Northern Hall. The high western niche, the three sea stairs, the still eastern lakes and the south-westward turn beyond the Thirty-Eighth Southern Hall are other anchors.
 
-The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 206 views across 49 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
+The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 215 views across 50 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
 
-The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The ordinary camera follows stairs and rises with the sea. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
+The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The explorer walks on the stairs and swims as the water rises. Climbing works at marked faces. Jumping and climbing are selective and some geometry can still intersect your path. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
 
 The catalogue is selective. Repeated figures and architectural motifs help sustain the view into distant rooms. Some changes in detail, water level or weather are visible at thresholds. Birds can clip through stone and free flight can intersect the scenery. The animated sea uses a common water plane with moving waves, bores and foam. The flow between halls is an interpretation. There is no reenactment of the plot.
 
@@ -61,8 +80,15 @@ The catalogue is selective. Repeated figures and architectural motifs help susta
 
 - Run `npm run dev` from this directory to serve **index.html** on the loopback interface. Run `npm run build` to regenerate **The House.html** and the **views/index.html** catalogue after changing code or assets. Both use modern Node.js and the included files. The gallery and the playable pictures share the camera settings in **src/plates.js**.
 - **src/atlas.js** holds the coordinates, room notes and tide curves. **src/arrival.js** sets the atlas views. **src/walk.js** defines the guided visit. **src/house.js** and **src/galleries.js** place the architecture. **src/light.js**, **src/sea.js** and **src/vapour.js** contain the main shaders.
+- [Journal Sculptures.blend](Journal%20Sculptures.blend) is the updated Blender master. The five extra groups sit east of the main gallery in the Journal studies collection.
 - [Sculptures.blend](Sculptures.blend) contains the 26 large sculpture groups and a hidden collection of six smaller memorial studies. The browser uses two resolutions of each carving. The [art and asset notes](ART.md) explain how to edit, export and regenerate them.
 - **vendor/** contains Three.js and its glTF helpers under the [MIT license](vendor/THREE-LICENSE).
+
+## Render static site
+
+[Render Source.zip](Render%20Source.zip) contains the project files for a source repository, including the tests and [Blueprint](render.yaml). Extract the archive before committing it. Keep the Blueprint at the repository root. In Render, connect that repository as a [Blueprint](https://render.com/docs/blueprint-spec). The build runs `npm run build && npm test && node tools/publish.mjs dist` and publishes `dist`. The repository needs no novel, film, Blender master, executable server or secret. The site itself has no login.
+
+To regenerate the archive locally, run `python3 tools/render-source.py`. The extracted source builds with the Node version selected in the Blueprint. The checked copy here was built locally with Node 25.8.2. A successful local build does not establish deployment.
 
 ## Checking a build
 

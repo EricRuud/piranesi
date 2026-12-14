@@ -116,8 +116,8 @@ const studies={
  ],
  pruning:[['The rose bush · low tide',-4.07,3.16,3.57,.126,.926,14]],
  trumpet:[
-   ['A child with a flower · low tide',-7.,5.124,12.94,-.151,1.142,14],
-   ['Grain and mice · low tide',6.424,4.91,13.1,-.396,-1.165,14],
+   ['A child with a flower · eastern tide',-7.,5.124,12.94,-.151,1.142,71],
+   ['Grain and mice · eastern tide',6.424,4.91,13.1,-.396,-1.165,71],
    ['A ship on small waves · low tide',4.61,3.82,-9.87,-.061,-1.135,14]
  ],
  rooks:[['Rooks at my feet',-.384,.55,3.541,-.122,.033],['Marks by the door',5.09,1.596,-18.31,-.329,-.288],['The chalk exchange · low tide',5.88,1.063,-19.47,-1.198,0,14]],
@@ -154,7 +154,7 @@ const studies={
  ape:[['The brow of the Gorilla',-3.481,6.671,2.318,-.093,1.314]],
  faun:[['The Faun’s warning',-18.74,4.89,8.31,.065,1.191]],
  beach:[
-   ['A question in pebbles · low tide',8.48,5.673,-14.39,-1.391,0,10],
+   ['A question in pebbles · low tide',7.56,4.94,-14.44,-1.391,0,10],
    ['Marble shingle · low tide',-.27,1.043,15.74,-.271,.234,8],
    ['Starfish · low tide',-1.345,.332,14.713,-.417,.006,9]
  ],

@@ -22,9 +22,23 @@ function place(points,x,y,z,size,yaw){
 }
 const first=place(gardener,-9,1.82,-12,2.6,1.15)
 const last=place(hive,-21,15,11,2.475,PI*.5)
+// The two flights in the Second North-Eastern Hall read from north
+// to south. Each group of four touches actual points on the six carvings.
+const pairs=[
+ [...place([[-1.012,2.4293,-.3908],[-.8754,2.3651,-.3909],[.9895,2.3088,-.4834],[.8503,2.2569,-.4784]],-9,1.82,-12,2.425,1.15),
+  ...place([[-.1963,1.4614,.091],[-.3279,1.438,.0974],[-.0717,1.4177,.0748],[.3125,1.3809,.0513]],9,1.82,-12,2.425,-1.15)],
+ [...place([[-.0326,1.9618,.0197],[.0032,1.9105,.1399],[-.1956,1.6734,-.0237],[.1568,1.6577,-.0257]],-9,1.82,0,2.425,.87),
+  ...place([[-.0915,1.9627,.0776],[-.0969,1.9299,-.0504],[-.2111,1.8525,.0341],[.0807,1.6694,-.0208]],9,1.82,0,2.425,-.87)],
+ [...place([[-.0349,1.6138,.1785],[-.0123,1.5589,.304],[.088,1.5565,.1483],[-.1307,1.5018,.2612]],-9,1.82,12,2.1,1.15),
+  ...place([[-.3433,1.6654,-.0436],[.3149,1.561,.0004],[.1086,1.5608,-.2876],[.0963,1.5603,.2564]],9,1.82,12,2.1,-1.15)]
+]
 // The sound and the model of each bird use the same landing time.
-export function perchedAt(phase,i){
+export function perchedAt(phase,i,kind='tides'){
  const t=phase-.156*i
+ if(kind==='trumpet'){
+   const j=Math.floor((t-10)/27)
+   return j>=0&&j<3&&t<30+j*27?pairs[j][i]:null
+ }
  if(t>=24&&t<54)return first[i]
  if(t>=63&&t<123)return last[i]
  return null
@@ -122,9 +136,19 @@ export function sparrows(parent,material,rand){
        [-17.3,15.16+spread,4.17],[q.x+1.76,q.y+.49,9.71],q.toArray()]),
     path([q.toArray(),[q.x+1.13,q.y+.51,q.z],[-18.7,21,8],[-15,22.4+spread,1.41],[-9,21.23,-1],[-3,24.2,-1],[0,31,1],[0,42.1,0],[0,66,0]])]
  })
+ const signs=first.map((_,i)=>{
+   const [p,q,r]=pairs.map(pair=>pair[i].toArray()),s=i<4?-1:1,k=i%4
+   return [
+    path([[.44*i-1,6,-34],[s*(3+k*.46),5+k*.7,-18],[s*6,p[1]+1.38,-13],p]),
+    path([p,[s*6,p[1]+.86,-10],[s*(3+k*.39),5.25+k*.57,-6],[s*7,7.4,-1.5],q]),
+    path([q,[s*7,7.34,1.33],[s*(4+k*.36),4+k*.66,6],[s*6,r[1]+.84,11],r]),
+    path([r,[s*6.3,r[1]+1,13.41],[s*(4-k*.64),8.24+k,18],[s*(1+k),6,39]])]
+ })
  const specs=Array.from({length:112},()=>[rand(),rand(),rand(),rand()])
  const obj=new T.Object3D(),a=new T.Vector3(),b=new T.Vector3()
  function move(instance,i,curve,f,size,offset){
+   f=clamp(f)
+   f+=.017*sin(PI*f)*sin(i*2.61+13*f)
    curve.getPoint(clamp(f),a)
    curve.getTangent(clamp(f),b)
    obj.position.copy(a)
@@ -136,9 +160,10 @@ export function sparrows(parent,material,rand){
  }
  const offset=new T.Vector3()
  return function update(kind,t,phase,cold){
-   group.visible=kind==='tides'&&phase<137
+   const split=kind==='trumpet'
+   group.visible=split?phase<95:kind==='tides'&&phase<137
    if(!group.visible)return
-   many.visible=phase<26
+   many.visible=!split&&phase<26
    if(many.visible){
      for(let i=0;i<specs.length;i++){
        const [u,v,j,k]=specs[i]
@@ -151,7 +176,7 @@ export function sparrows(parent,material,rand){
    few.visible=false
    for(let i=0;i<8;i++){
      const m=perched[i],clock=phase-.156*i
-     const station=perchedAt(phase,i)
+     const station=perchedAt(phase,i,kind)
      m.visible=!!station
      if(station){
        m.position.copy(station)
@@ -160,11 +185,19 @@ export function sparrows(parent,material,rand){
        const tilt=sin(t*3.24+i*2.14)
        m.children[0].rotation.set(.138*tilt-.048,.588*Math.tanh(3*sin(t*1.65+i)),.094*cos(t*2+i),'YXZ')
      }
-     if(station||clock<20){
+     if(station||clock<(split?2:20)){
        few.setMatrixAt(i,hidden)
        continue
      }
      few.visible=true
+     if(split){
+       const j=clock<10?0:clock<37?1:clock<64?2:3
+       const f=j?(clock-30-(j-1)*27)/7:(clock-2)/8
+       const flex=Math.sin(clamp(f)*PI)
+       offset.set(.24*flex*cos(i+t*2.1),.185*flex*sin(i*12+t*2.84),.09*flex*cos(i+1.73*t))
+       move(few,i,signs[i][j],f+.026*flex*sin(i*.92+8*f),.684+.04*cos(i),offset)
+       continue
+     }
      const segment=clock<24?0:clock<63?1:2
      const f=segment===0?(clock-20)/4:segment===1?(clock-54)/9:(clock-123)/12
      move(few,i,journeys[i][segment],f,.684+.04*cos(i))

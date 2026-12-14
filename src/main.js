@@ -65,6 +65,7 @@ function enter(room,afterHatching=false){
 }
 function hideSpeech(){
  $('speech').hidden=true
+ $('hud').classList.toggle('reading',false)
  walker.topic=''
  choices=[]
  key.clear()
@@ -112,7 +113,7 @@ function sceneLink(){
    if(name==='Ascent'){yaw=0;onFoot(5.54,-16.2)}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}
    if(name==='Chalk'){yaw=0;onFoot(5.41,-17.43)}
-   if(name==='Stones'){yaw=0;onFoot(8.17,-12.35);pitch=-.55}
+   if(name==='Stones'){yaw=-.801;onFoot(5.02,-12.58);pitch=-.397}
    if(name==='Chalk')pitch=-.575
  }else travel(atlas[0])
 }
@@ -228,6 +229,7 @@ function interaction(topic){
 function perform(interact){
  const a=walker.near()
  if(interact&&['talk','chalk','pebbles'].includes(a)){interaction(a==='talk'?'ask':a);return}
+ if(interact&&!a)return
  yaw=walker.action(yaw)
  if(walker.grip)pitch=.125
 }
@@ -238,7 +240,7 @@ function route(){
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
  const seen=walker.visited
- const [i,x,z,title]=!seen.has('met')?[13,6.15,0,'Find the visitor']:!seen.has('chalk')?[9,5.47,-19.83,'Read the chalk']:!seen.has('pebbles')?[10,8.48,-15.47,'Find the stones']:!seen.has('promise')?[13,6.15,0,'Return to the visitor']:[0,-19.73,8.87,'Reach the western niche']
+ const [i,x,z,title]=!seen.has('met')?[13,6.15,0,'Find the visitor']:!seen.has('chalk')?[9,5.47,-19.83,'Read the chalk']:!seen.has('pebbles')?[10,7.56,-15.34,'Find the stones']:!seen.has('promise')?[13,6.15,0,'Return to the visitor']:[0,-19.73,8.87,'Reach the western niche']
  if(i===0&&seen.has('hive')){$('objective').hidden=true;return}
  const dest=atlas[i]
  let dx=dest.x*span+x-walker.foot.x,dz=dest.z*span+z-walker.foot.z
@@ -261,7 +263,7 @@ function update(dt){
    const held=book.open||!!walker.topic
    const w=walker.tick(held?0:dt,{yaw,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
       right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,sprint:key.has('ShiftLeft')||key.has('ShiftRight'),
-      phase,collision:space.collide,change:enter})
+      phase,time,collision:space.collide,change:enter})
    walker.pose(time,cam,yaw,pitch,space.clip)
    route()
    return w
@@ -430,7 +432,7 @@ function controls(){
  window.onkeyup=e=>key.delete(e.code)
  window.onblur=()=>{key.clear();drag=null}
  $('mode').onclick=switchMode
- $('action').onclick=()=>perform(true)
+ $('action').onclick=()=>perform(['chalk','pebbles','talk'].includes(walker.near()))
  $('objective').onclick=()=>{show('map');const dest=atlas.find(a=>a.name===$('destination').textContent);if(dest)select(dest)}
  $('leave').onclick=hideSpeech
  $('tour').onclick=toggleTour
@@ -516,6 +518,7 @@ async function init(){
      if(shown){walker.display(true);walker.pose(time,cam,yaw,pitch,space.clip)}
      shadowDirty=false
    }
+   if(audio&&walker.active&&walker.impact)audio.step(walker.impact)
    audio?.update(w,p,h,time,yaw,phase)
    lastWater=w
    water.draw(w,h)

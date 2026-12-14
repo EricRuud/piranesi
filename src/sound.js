@@ -118,11 +118,11 @@ export function ambience(){
    if(t-lastTick<.08)return
    lastTick=t
    const below=y<w.height,still=['moon','lake','coral'].includes(kind)
-   if(kind==='tides'&&!below&&t>=nextBird){
-      const i=Math.floor(Math.random()*8),perch=perchedAt(phase,i)
+   if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird){
+      const i=Math.floor(Math.random()*8),perch=perchedAt(phase,i,kind)
       if(perch){
          chirp(t,perch,h,eye,yaw,i)
-         const other=(i+3)%8,reply=perchedAt(phase,other)
+         const other=(i+3)%8,reply=perchedAt(phase,other,kind)
          if(reply&&Math.random()<.61)chirp(t+.189+.33*Math.random(),reply,h,eye,yaw,other)
          nextBird=t+1.77+Math.random()*4.66
       }
@@ -139,5 +139,28 @@ export function ambience(){
      drip(t);next=t+1.8+Math.random()*7.6
    }
  }
- return {update,enable:on=>on?ctx.resume():ctx.suspend()}
+ // Use the same contacts as the heel strike, handhold and wake.
+ const sample=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.36),ctx.sampleRate)
+ const noise=sample.getChannelData(0)
+ for(let j=0;j<noise.length;j++)noise[j]=Math.random()*2-1
+ function step({water,s,force}){
+   if(ctx.state!=='running')return
+   const t=ctx.currentTime,pan=ctx.createStereoPanner()
+   pan.pan.value=.16*s
+   pan.connect(master);pan.connect(echo)
+   for(let i=0;i<2;i++){
+     const src=ctx.createBufferSource(),env=ctx.createGain(),f=ctx.createBiquadFilter()
+     src.buffer=sample;src.playbackRate.value=.92+.16*Math.random()
+     f.type='bandpass';f.Q.value=i?.86:1.87
+     const start=t+i*(water?.018:.035)
+     const peak=water?(i?2850:566):(i?1307:133)
+     f.frequency.setValueAtTime(peak*(1+.092*s),start)
+     f.frequency.exponentialRampToValueAtTime(peak*(water?.39:.62),start+.084)
+     env.gain.setValueAtTime(.0001,start)
+     env.gain.exponentialRampToValueAtTime((i?.047:.34)*force,start+.007)
+     env.gain.exponentialRampToValueAtTime(.0001,start+(water?.273:.151))
+     src.connect(f).connect(env).connect(pan);src.start(start);src.stop(start+.291)
+   }
+ }
+ return {update,step,enable:on=>on?ctx.resume():ctx.suspend()}
 }

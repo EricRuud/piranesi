@@ -52,7 +52,7 @@ if(!frame){console.log('FAIL',els.loading.textContent);process.exit(1)}
 let t=performance.now()
 function tick(){t+=17;frame(t)}
 console.log(els.room.textContent,els.stage.textContent,count)
-window.onkeydown({code:'KeyW'});for(let i=0;i<890;i++)tick()
+window.onkeydown({code:'KeyW'});for(let i=0;i<1160;i++)tick()
 window.onkeyup({code:'KeyW'})
 console.log('walked to',els.room.textContent)
 assert.notEqual(els.room.textContent,'Ninth Vestibule')

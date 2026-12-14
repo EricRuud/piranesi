@@ -94,3 +94,22 @@ test('submerged objects leave the mirror but stay in the direct view',()=>{
   box.add(new T.Mesh())
   assert.equal(outsidePass(box,frustum),false)
 })
+
+test('in the Second North-Eastern Hall the two groups visit all three pairs in order',()=>{
+ const root=new T.Group()
+ const update=sparrows(root,new T.MeshBasicMaterial(),()=>.5)
+ for(const [t,z] of [[15,-12],[46,0],[71,12]]){
+   update('trumpet',t,t,false)
+   for(let i=0;i<8;i++){
+      const p=perchedAt(t,i,'trumpet')
+      assert.ok(p&&Math.abs(p.z-z)<3)
+      assert.equal(p.x<0,i<4)
+      assert.ok(root.children[0].children[i].position.distanceTo(p)<.01)
+   }
+ }
+ for(const t of [6,34,60,87]){
+   update('trumpet',t,t,false)
+   assert.ok(root.children[0].children[9].visible)
+   assert.equal(perchedAt(t,2,'trumpet'),null)
+ }
+})

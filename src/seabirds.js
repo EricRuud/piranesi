@@ -196,7 +196,8 @@ export function seabird(kind){
  group.pose=(t,id,resting,greeting=false,feeding=false)=>{
    // Pivot over the fixed legs. At full reach the tip of the rook's
    // bill meets the pavement, then the tail settles as the head rises.
-   const dip=feeding?Math.pow(.5+.5*cos(t*2.73+id*1.3),6):0
+   const moment=t+.27*sin(t*1.03+id*2.7)+.14*cos(2.2*t+id)
+   const dip=feeding?Math.pow(.5+.5*cos(moment*(2.64+.17*sin(id))+id*1.3),8):0
    torso.rotation.x=.554*dip
    torso.position.y=-.025*dip
    const lift=greeting?greeting.lift:0
@@ -205,8 +206,16 @@ export function seabird(kind){
    const tuck=clamp((lift-.179)*1.41)
    folded.scale.set(1.-.484*tuck,1.-.446*tuck,1.-.483*tuck)
    folded.visible=resting&&tuck<1;feet.visible=resting
-   const a=t*(kind==='gull'?5.4:kind==='rook'?6.5:3.63)+id*.87
-   const effort=Math.max(0,sin(t*.903+id*3.7))
+   // Flapping bouts alternate with glides. A gull drives more quickly
+   // than an albatross, and the wrist folds back on the recovery stroke.
+   const slow=.74*sin(.49*t+2.87*id)+.45*cos(1.69*t+id)
+   const pulse=sin(t*(.96+.121*cos(id))+id*3.7)+slow
+   const u=clamp((pulse+(kind==='rook'?.61:.23))*1.63)
+   const effort=u*u*(3-2*u)
+   const phase=t*(kind==='gull'?13.71:kind==='rook'?17.34:7.52)+id*.87+1.13*slow
+   const a=phase-.276*sin(phase)
+   torso.position.y-=resting?0:.029*effort*sin(a-.68)
+   torso.rotation.x+=resting?0:.028*effort*cos(a-.32)
    for(let i=0;i<2;i++){
      const {arm,hand}=wings[i],s=i?1:-1
      arm.visible=!resting||lift>.026
@@ -219,16 +228,17 @@ export function seabird(kind){
        continue
      }
      arm.scale.setScalar(1)
-     arm.rotation.x=arm.rotation.y=0
-     arm.rotation.z=s*(.11+.065*sin(t+id)+.59*sin(a)*effort)
-     hand.rotation.z=s*(-.14+effort*(.35*sin(a-.98)-.16))
+     arm.rotation.x=.051*effort*cos(a)
+     arm.rotation.y=s*(.033+.094*effort*cos(a-.28))
+     arm.rotation.z=s*(.113+.052*sin(t+id)+.664*sin(a)*effort+s*.069*group.rotation.z)
+     hand.rotation.z=s*(-.14+effort*(.47*sin(a-1.16)-.13))
      hand.rotation.y=s*(.077+effort*.116*(.5+.5*cos(a)))
      hand.rotation.x=.067*effort*cos(a+.5)
    }
    head.position.y=.219+lift*.066
    head.position.z=.339-lift*.047
    if(resting){
-     head.rotation.y=(.46*sin(t*.76+id*2.87)+.21*sin(t*1.1+id))*(1.-.83*dip)
+     head.rotation.y=(.368*Math.tanh(6.2*sin(moment*.76+id*2.87))+.167*Math.tanh(3.7*sin(t*1.61+id)))*(1.-.83*dip)
      head.rotation.x=(.14+.1*sin(t*1.27+id)-.27*Math.pow(.5+.5*cos(t*.61+id*1.1),13)-1.13*lift)*(1.-dip)+.844*dip
      if(greeting){
        const {turn,tap,sing}=greeting

@@ -6,14 +6,14 @@ All runtime assets are already included. The optional production tools below use
 
 The masters in **tools/marble/** use parametric surfaces, splines and local implicit modelling for faces, hands, drapery, wings, horns and animal anatomy. Blender reduces the dense constructions to two mesh resolutions. A C++ ray tracer measures the exposure of the surface to light, including dark creases under feathers, fingers and folds. The browser reads the packed normals, indices, positions and ambient occlusion with **src/load.js**. Real-time shading adds marble, directional light and moving reflections.
 
-The gallery contains 26 sculptural groups. Six small studies of the dead are in a separate hidden collection. In Three.js, the two base Minotaurs yield eight related poses and the Horned Giants are mirrored. Several figures appear more than once. The wall panels use 24 reliefs made by projecting the actual sculpture geometry. Their coarse displacement, surface normals and visibility give depth to the niches.
+The main gallery contains 26 sculptural groups. Five additional carvings in the Journal studies collection are visible in the new Blender file beyond the gallery. Six small studies of the dead are in a separate hidden collection. In Three.js, the two base Minotaurs yield eight related poses and the Horned Giants are mirrored. Several figures appear more than once. The wall panels use 24 reliefs made by projecting the actual sculpture geometry. Their coarse displacement, surface normals and visibility give depth to the niches.
 
 Here is a single-figure build and an independent gallery render. The gallery reads the current meshes in **assets/**. The older **tools/sculpt.py** builds a previous generation of the models and will overwrite files there.
 
 ```sh
 work=$(mktemp -d)
 export BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
-HOUSE_THREADS=4 RAYS=6144 python3 tools/marble/edition.py "$work/models" faun
+GALLERY_DETAIL=1 HOUSE_THREADS=4 RAYS=3072 python3 tools/marble/edition.py "$work/models" faun
 STUDIO_DIR="$work/gallery" STUDIO_WIDTH=4624 STUDIO_SAMPLES=208 \
   "$BLENDER" -b -t 4 --factory-startup -P tools/studio.py
 ```
@@ -26,6 +26,14 @@ The following commands recreate a Blender glTF round trip of the existing angel 
 "$BLENDER" -b --factory-startup -P tools/marble/gltf.py -- assets/angel.gz "$work/angel.glb"
 python3 tools/marble/arcade.py "$work/plates" 512 512
 ```
+
+## The engraved frontispiece and the figures on foot
+
+The title plate is an original architectural capriccio. The reference is Giovanni Battista Piranesi’s [Imaginary Prisons at The Met](https://www.metmuseum.org/art/collection/search/362671). Run `node tools/copperplate.mjs` to recut the arch rings, hatch patterns, hanging chains, steps and figures. The paper grain is a separate tile. The offline builder embeds both SVGs.
+
+Run `python3 tools/marble/travellers.py` to bake the two painted heads. Clothing, baggage and articulated parts are built by **src/travellers.js**. The character controller in **src/expedition.js** drives limb timing, water contacts and sound. The repeated ripples originate at the last five contacts and travel in world space. For a headless shoulder view use `SURVEY_PLAY=1 SURVEY_CAST='[{}]' node tools/survey/capture.mjs "$work/steps" Walking Wall PebbleWalk`.
+
+To save an updated Blender master without spending time on a Cycles still, pass `STUDIO_EDITABLE_ONLY=1` and a fresh `STUDIO_DIR` to the studio command above. It writes Sculptures.blend in that directory. The second master in this workspace is named Journal Sculptures.blend to preserve the earlier file.
 
 ## Light, water and sky
 

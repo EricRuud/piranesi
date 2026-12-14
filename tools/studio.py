@@ -111,6 +111,11 @@ for j,name in enumerate(['rest','worn','monkey','relic','loose','folded']):
     obj.location=(15+.71*j,0,0)
 studies.hide_render=True
 studies.hide_viewport=True
+extra=collection('Journal studies • new carvings')
+for j,(key,title) in enumerate([('digging','The old gardener'),('pruning','Tending the rose'),('flowerchild','Child with a flower'),('mice','Grain and mice'),('waves','Ship on small waves')]):
+    obj=read(base/'assets'/(key+'.gz'),title,extra)
+    obj.location=(15+3.125*j,-4,0)
+extra.hide_render=True
 
 bpy.ops.object.camera_add(location=(0,-45,6.85))
 cam=bpy.context.object
@@ -137,5 +142,6 @@ sc.render.filepath='//Sculptures.png'
 bpy.context.preferences.filepaths.save_version=0
 if not os.getenv('STUDIO_DRAFT'):
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Sculptures.blend'),compress=True)
-sc.render.filepath=str(out/'Sculptures.png')
-bpy.ops.render.render(write_still=True)
+if not os.getenv('STUDIO_EDITABLE_ONLY'):
+    sc.render.filepath=str(out/'Sculptures.png')
+    bpy.ops.render.render(write_still=True)

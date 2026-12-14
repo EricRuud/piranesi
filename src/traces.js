@@ -12,7 +12,9 @@ function strokes(text,cx,cz,w,h,visit){
    }
  }
 }
+let shingle,chalk
 export function beachLetters(put,M,random){
+ if(shingle)return put(shingle,M.botany,0,0,0,1,1,1,0xffffff)
  const g=new Surface()
  function write(a,b){
    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.081)
@@ -22,12 +24,13 @@ export function beachLetters(put,M,random){
      g.oval([x+.026*(random()-.5),.022,z+.032*(random()-.5)],[w,.023+.02*random(),.053],[c,c*.972,c*.87],8,.21*random())
    }
  }
- strokes('ARE YOU',8.48,-16.15,.076,.091,write)
- strokes('MATTHEW ROSE',8.48,-15.10,.076,.091,write)
- strokes('SORENSEN?',8.48,-14.05,.076,.091,write)
- put(g.geometry(),M.botany,0,0,0,1,1,1,0xffffff)
+ strokes('ARE YOU',7.56,-15.92,.057,.076,write)
+ strokes('MATTHEW ROSE',7.56,-15.04,.057,.076,write)
+ strokes('SORENSEN?',7.56,-14.16,.057,.076,write)
+ put(shingle=g.geometry(),M.botany,0,0,0,1,1,1,0xffffff)
 }
 export function messages(put,M,rand){
+ if(chalk)return put(chalk,M.botany,0,0,0,1,1,1,0xffffff)
  const g=new Surface()
  const ivory=[1.37,1.31,1.16],blue=[.173,.417,.704]
  function trace(color,fade=0){
@@ -50,5 +53,5 @@ export function messages(put,M,rand){
    strokes(s,5.43,-20.09+i*.118,.0058,.0104,trace(ivory,.088))
  for(const [i,s] of ['GO BACK','PLEASE','THE FLOOD'].entries())
    strokes(s,6.43,-20.04+i*.225,.009,.016,trace(blue,i===2?.69:.08))
- put(g.geometry(),M.botany,0,0,0,1,1,1,0xffffff)
+ put(chalk=g.geometry(),M.botany,0,0,0,1,1,1,0xffffff)
 }

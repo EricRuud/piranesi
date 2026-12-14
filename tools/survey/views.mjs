@@ -3,8 +3,8 @@ import {atlas} from '../../src/atlas.js'
 import {arrival} from '../../src/arrival.js'
 // Atlas index, local camera position, pitch, yaw, tide phase, elapsed animation time.
 export const views={
-  PebbleWalk:[10,8.17,0,-12.35,-.55,0,14],
-  ShoreText:[10,8.48,5.673,-14.39,-1.391,0,10],
+  PebbleWalk:[10,5.02,0,-12.58,-.397,-.801,14],
+  ShoreText:[10,7.56,4.94,-14.44,-1.391,0,10],
   ChalkText:[9,5.88,1.063,-19.47,-1.198,0,14],
   Walking:[0,-.35,0,14.5,-.055,0,73],
   Talk:[13,4.52,0,.511,-.085,-1.17,73],

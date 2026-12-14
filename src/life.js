@@ -91,6 +91,31 @@ export function life(scene){
     group.add(bird);birds.push(bird)
  }
  const swim=shoal(group,rand)
+ // Evaluate the same path slightly ahead for heading. The lean is
+ // proportional to curvature, so it unwinds when the wings level out.
+ const ahead=new T.Vector3(),later=new T.Vector3()
+ function soar(b,i,t,w,high,narrow){
+    const seed=i*2.413,k=i%4
+    const spread=narrow?.23:high?.46:1
+    const rx=narrow?((style==='rotunda'?4.1:2.26)+.33*k):high?2.032+.401*k:7+k
+    const rz=narrow||high?rx:9+i%5
+    const rate=narrow?.68+.054*k:high?.694-.062*k:.26+.031*k
+    const base=narrow?3.95+i*.28:high?45.28+2.433*k:8.7+i%7*1.67
+    function trace(p,clock){
+       const lift=sin(.73*clock+seed)+.37*cos(1.12*clock-.46*seed)
+       const a=clock*rate+seed+.17*sin(.476*clock+i)+.053*sin(.91*clock+seed)
+       const slip=spread*(1.21*sin(.61*clock+seed*2)+.64*cos(2.61*a+seed))
+       const wind=spread*sin(.373*clock+seed)*1.44
+       const y=base+(high?1.05:narrow?.24:1.41)*sin(a*1.59+seed)+.531*spread*lift
+       const minY=w.height+(narrow?1.34:2.1)+.38*spread*lift
+       p.set((rx+slip)*cos(a)+wind,Math.max(minY,y),(rz-.48*slip)*sin(a)+spread*cos(.72*clock+i))
+    }
+    trace(b.position,t);trace(ahead,t+.083);trace(later,t+.245)
+    later.sub(ahead);ahead.sub(b.position)
+    const bank=Math.atan2(later.x*ahead.z-later.z*ahead.x,ahead.x*later.x+ahead.z*later.z)
+    b.rotation.set(-Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z)),Math.atan2(ahead.x,ahead.z),
+      Math.max(-.69,Math.min(.69,bank*3.37))+.031*sin(t*2.36+i),'YXZ')
+ }
  const flock=flight(group,M.bird,random(15908))
  const smallBirds=sparrows(group,M.bird,random(295))
  const chick=fledgling(random(5443)),shell=new T.Mesh(egg(),M.bird)
@@ -160,21 +185,9 @@ export function life(scene){
      if(!b.visible)return
      const a=t*(.175+.025*(i%4))+i*2.41
      const perched=kind==='nest'&&i<2
-     b.position.set((7+i%4)*Math.cos(a),Math.max(w.height+2,8.7+i%7*1.67+1.7*Math.sin(2*a)),(9+i%5)*Math.sin(a))
-     b.rotation.set(.09*Math.sin(a*2),Math.atan2(-(7+i%4)*Math.sin(a),(9+i%5)*Math.cos(a)),-.17-.072*Math.sin(a*2.),"YXZ")
-     if(high){
-       const v=i-8
-       const angle=t*(.694-.062*v)+i*1.89,radius=2.032+.401*v
-       b.position.set(radius*cos(angle),45.28+2.433*v+1.367*sin(.9*angle+v),radius*sin(angle))
-       b.rotation.set(-.157*cos(.9*angle+v),-angle,-.311+.083*sin(angle*2.),'YXZ')
-     }
-     if(style==='rotunda'||style==='vault'||style==='aisles'||style==='bridges'){
-       // Short orbits avoid the low soffits and the junctions of arcades.
-       const r=(style==='rotunda'?4.1:2.26)+.33*(i%4)
-       b.position.set(r*cos(a),Math.max(w.height+1.34,3.95+i*.28+.32*sin(a*2)),r*sin(a))
-       b.rotation.y=-a
-       b.visible=style==='rotunda'?w.height<4.7:w.height<2.7
-     }
+     const narrow=style==='rotunda'||style==='vault'||style==='aisles'||style==='bridges'
+     if(narrow)b.visible=style==='rotunda'?w.height<4.7:w.height<2.7
+     if(!perched&&kind!=='flock'&&kind!=='swirl')soar(b,i,t,w,high,narrow)
      const feeding=kind==='rooks'&&i>=13&&i<19
      if(kind==='rooks')b.visible=i>=13
      if(kind==='rooks'&&i>=19){

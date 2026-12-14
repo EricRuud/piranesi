@@ -97,3 +97,19 @@ test('the crawl passes the crown and the hip, clears the water, and loops contin
  assert.equal(boreHeight(0,2,110,0),0)
  assert.ok(boreHeight(-96.35,-81.98,102,1)>.06)
 })
+
+test('the elbows recover outside the shoulders through a partial swim blend',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ for(const swim of [.25,.5,.82,1])for(const speed of [1.73,4.35]){
+   const last=body.sides.map(()=>new T.Vector3())
+   for(let i=0;i<=256;i++){
+     body.pose({swim,speed,stride:i*Math.PI/128})
+     body.root.updateMatrixWorld()
+     for(const [j,{fore}] of body.sides.entries()){
+       const finger=new T.Vector3(0,-.365,0).applyMatrix4(fore.matrixWorld)
+       if(i)assert.ok(last[j].distanceTo(finger)<.05,'the arm flipped during recovery')
+       last[j].copy(finger)
+     }
+   }
+ }
+})

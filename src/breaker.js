@@ -1,6 +1,7 @@
 // Three arrivals in the same clock as the journal's tide chart. The last
 // two have a short, steep lip and a long back, like a bore in shallow water.
 import {sheltered} from './atlas.js'
+import {boreHeight} from './motion.js'
 const {min,max,hypot,sin,cos,exp,abs,round}=Math
 const ramp=x=>{x=min(1,max(0,x));return x*x*(3-2*x)}
 const quiet=[0,0,0,0]
@@ -13,7 +14,7 @@ export function arrivalFront(h,t){
  return quiet
 }
 export function frontAt([dx,dz,reach,strength],x,z,level){
- if(!strength)return {rise:0,lift:0,clearance:0,foam:0}
+ if(!strength)return {rise:0,lift:0,clearance:0,foam:0,push:0}
  x-=48*round(x/48);z-=48*round(z/48)
  const side=x*dz-z*dx
  const dist=hypot(24+x*dx+z*dz,max(0,abs(side)-4.2))
@@ -39,7 +40,41 @@ export function frontAt([dx,dz,reach,strength],x,z,level){
  // Allow the camera to rise before crossing the face of a wave. The
  // envelope includes the foam and is smoother than the individual teeth.
  const clearance=dx<0?rise:max(rise,strength*1.153*exp(-d*d*(d<0?.123:.064)))
- return {rise:edge*rise,lift:edge*lift,clearance:edge*clearance,foam:edge*min(1,strength*1.74)*(crest+.46*wake)}
+ // Brief horizontal entrainment in the moving front, then a weaker tail.
+ // The cross-hall velocity fades at a doorway like the wave above it.
+ const push=edge*strength*(.71*heave+.082*wake)
+ return {rise:edge*rise,lift:edge*lift,clearance:edge*clearance,foam:edge*min(1,strength*1.74)*(crest+.46*wake),push}
+}
+
+export function current(front,p,level){
+ const push=frontAt(front,p.x,p.z,level).push
+ const [dx,dz]=front
+ // The front spreads from the nearest point on the open arch.
+ const x=p.x-48*round(p.x/48),z=p.z-48*round(p.z/48)
+ const side=x*dz-z*dx,across=side-min(4.2,max(-4.2,side))
+ const along=24+x*dx+z*dz
+ const speed=push/max(.01,hypot(along,across))
+ return {x:speed*(dx*along+dz*across),z:speed*(dz*along-dx*across)}
+}
+
+// Fit the swimmer to the water under the shoulders, hips and kicking feet.
+// Pressure anticipates the steep front. Shorter waves pass underneath;
+// the stroke follows their slope instead of lifting both feet at once.
+export function swell(front,p,bearing,phase,w){
+ const fx=sin(bearing),fz=cos(bearing)
+ function sample(a,b){
+   const x=p.x+fx*a+fz*b,z=p.z+fz*a-fx*b
+   const {rise,lift}=frontAt(front,x,z,w.height)
+   const long=boreHeight(x,z,phase,w.surge)
+   return {slope:long+.54*rise+.46*lift,water:long+rise}
+ }
+ const head=sample(.57,0),tail=sample(-.83,0)
+ const left=sample(.16,-.34),right=sample(.16,.34)
+ return {
+   pitch:min(.68,max(-.29,Math.atan((head.slope-tail.slope)/1.4))),
+   roll:.26*Math.atan((right.slope-left.slope)/.68),
+   height:w.height+.42*head.water+.29*(left.water+right.water)
+ }
 }
 
 // Only a handful of scalar parameters change per frame. The rest is

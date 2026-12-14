@@ -458,3 +458,17 @@ test('a fall through an opening stays airborne until it reaches the water',async
  }
  assert.fail('missed the well')
 })
+
+test('a rising wave carries a resting swimmer without turning the drift into a crawl',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,60]){
+   const dt=1/fps,run=walkFrom(space,walker,atlas[0],.2,-.6,0,109,dt)
+   for(let i=1;i<=fps*6;i++){
+      const pos=run(dt,{phase:109+i*dt})
+      assert.ok(walker.swim)
+      assert.ok(walker.speed<.01&&Math.abs(pos.x-.2)<.01)
+   }
+   const drift=run(dt,{phase:115}).z+.6
+   assert.ok(drift>.4&&drift<1.3,'current carried swimmer '+drift)
+ }
+})

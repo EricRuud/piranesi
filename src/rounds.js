@@ -13,6 +13,8 @@ const radius=outer+.424,height=outer*scale+.424
 function course(b){
  return spring+((radius+height)*b+(height-radius)*sin(b)*cos(b))*.5
 }
+// Half-metre tiles. Every fifth course ends in a deeper moulding.
+export const firstLip=11.636,courseHeight=.5
 export function shellPoint(distance,proud=0){
  let b=(distance-spring)/height
  for(let i=0;i<3;i++)b-=(course(b)-distance)/(height+(radius-height)*sin(b)**2)

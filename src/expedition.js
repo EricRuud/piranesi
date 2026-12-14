@@ -17,7 +17,7 @@ import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
-import {domeFace,domeGrip} from './rounds.js'
+import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
 import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
@@ -100,8 +100,9 @@ export function expedition(scene,heads,space){
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  let inclination=0,roofHold=null,downward=0,edgeView=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
- function contact(t,water,s,force){
-   e.impact={water,s,force,grip:!!e.grip,swimming:!!e.swim}
+ function contact(t,water,s,force,sound){
+   // Braking on a lip and changing hand can fall in the same tick.
+   if(!e.impact||force>e.impact.force)e.impact={water,s,force,grip:!!e.grip,swimming:!!e.swim,sound}
    if(water){
       const side=s*(e.swim?.34:.116)
       const reach=e.swim?.49:0
@@ -445,7 +446,7 @@ export function expedition(scene,heads,space){
        action(Math.PI/2,true)
     }
     const m=e.mantle,a=e.grip||e.slide
-    if(a?.braked){a.braked=false;contact(time,false,1,.64)}
+    if(a?.braked){a.braked=false;contact(time,false,1,.64,'catch')}
     if(m||a||e.stairs||e.approach||e.swim)pendingJump=0
     if(e.slide){
       // Stay on the meridian and let gravity accelerate the slide.
@@ -453,7 +454,12 @@ export function expedition(scene,heads,space){
       const slope=cos(a.incline)
       a.rate+=dt*(14.5*slope-.53*a.rate*a.rate)
       foot.y=max(a.base,foot.y-a.rate*slope*dt)
+      const joint=Math.floor((a.course-(a.offset||0)-firstLip)/courseHeight)
       domeFace(a,foot.y)
+      if(a.course-(a.offset||0)<firstLip+joint*courseHeight){
+         const pressure=min(1,a.rate/4.8)*(joint%5?.38:.63)
+         contact(time,false,joint%2?1:-1,pressure,'scrape')
+      }
       const q=point(a,.424,0)
       foot.x=room.x*span+q.x;foot.z=room.z*span+q.z
       if(foot.y===a.base){
@@ -493,7 +499,14 @@ export function expedition(scene,heads,space){
       const rise=m.end.y-m.start.y
       const parapet=m.scramble?.rail||m.r&&crest(m.r)>m.r.height
       const duration=parapet?1.43:m.r?.rail?.open?1.107:m.scramble?m.duration:m.r?max(.932,m.start.distanceTo(m.end)/3.07):.757
+      const before=m.t
       m.t=min(1,m.t+dt/duration)
+      // Let the palms speak once as they take the weight, before
+      // the boots land on the far side of a high scramble.
+      if(m.down||m.scramble&&rise>.92&&!m.scramble.shore&&!m.stride?.plant){
+         const catchAt=m.down?.61:.235
+         if(before<catchAt&&m.t>=catchAt)contact(time,false,1,.43,'catch')
+      }
       const t=m.t,u=m.down?1-t:t
       const start=m.advance??(m.r?.rail?.open?.533:.39)
       const finish=1-(m.settle??(m.scramble?.01:.03))
@@ -591,7 +604,7 @@ export function expedition(scene,heads,space){
          const turn=catchFrom.brake?.68:a.dome?(catchFrom.wet?.66:.429):1
          e.heading=target(catchFrom.heading,atan2(a.dx,a.dz),ease(entering/turn))
          if(entering>=1){
-            contact(time,false,1,catchFrom.brake?.85:catchFrom.leap?.92:.44)
+            contact(time,false,1,catchFrom.brake?.85:catchFrom.leap?.92:.44,'catch')
             catchFrom=null
          }
        }else{
@@ -655,7 +668,7 @@ export function expedition(scene,heads,space){
        foot.y+=delta;e.stride+=delta*6.283+sideStep*3.1
        e.speed=0;e.swim=0
        let hand=floorCourse(a.course??foot.y)
-       if(hand!==lastHand){contact(time,false,hand%2?1:-1,.26);lastHand=hand}
+       if(hand!==lastHand){contact(time,false,(hand%2?1:-1)*(delta<0?-1:1),.26);lastHand=hand}
        if(delta>0&&foot.y>=(a.transfer??crest(a)-1.51)){
          const end=a.end||point(a,-.87,v*.83)
          pull(a,end,a.height)

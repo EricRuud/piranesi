@@ -1,6 +1,7 @@
 // Exercise the offline bundle with simulated input, DOM and WebGL. The
 // generated shader strings include Three's WebGL2 headers and defines.
 import fs from 'node:fs'
+import {listen} from './sound.mjs'
 import {pathToFileURL} from 'node:url'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -39,7 +40,10 @@ class Element{
  constructor(){this.width=1;this.height=1;this.style={};this.classList={toggle(){}};this.children=[];this.dataset={};this.value='';this.hidden=true}
  addEventListener(k,handler){if(k==='load')setTimeout(()=>handler.call(this),1)}
  setPointerCapture(){} removeEventListener(){} getContext(n){return n==='2d'?{createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}:gl}
- setAttribute(){} querySelector(){return this} querySelectorAll(){return []} remove(){} append(a){this.children.push(a)} scrollIntoView(){}showModal(){this.open=true}close(){this.open=false}
+ attributes=new Map()
+ setAttribute(k,v){this.attributes.set(k,String(v))}
+ getAttribute(k){return this.attributes.get(k)??null}
+ querySelector(){return this} querySelectorAll(){return []} remove(){} append(a){this.children.push(a)} scrollIntoView(){}showModal(){this.open=true}close(){this.open=false}
 }
 const els=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]))
 global.document={getElementById:n=>els[n],createElement:()=>new Element(),createElementNS:()=>new Element()}
@@ -221,12 +225,22 @@ land('')
 assert.match(els.action.textContent,/Listen/)
 assert.equal(els.hand.hidden,false)
 assert.equal(height(),0)
+const heard=listen(()=>t/1000)
+els.sound.onclick()
+assert.equal(els.sound.getAttribute('aria-pressed'),'true')
 press('KeyE',126)
 assert.match(els.action.textContent,/Drop/)
 assert.ok(height()>2)
 advance(35)
+const palms=()=>heard.filter(b=>b.duration===.53)
+const ascent=palms()
+assert.ok(ascent.length>4&&ascent.length<16)
+for(let i=1;i<ascent.length;i++)assert.ok(ascent[i].at-ascent[i-1].at>.12)
 const hang=height()
 advance(52)
+assert.equal(palms().length,ascent.length)
+els.sound.onclick()
+assert.equal(els.sound.getAttribute('aria-pressed'),'false')
 assert.ok(Math.abs(height()-hang)<.002)
 const facing=els.bearing.textContent
 for(const centre of [()=>press('KeyQ'),()=>els.centre.onclick()]){
@@ -396,6 +410,8 @@ for(const touch of [false,true]){
  assert.equal(height(),24)
 }
 console.log('keyboard and touch catch the open lip above high water, traverse and return to the gallery')
+assert.equal(palms().length,ascent.length)
+els.sound.onclick()
 land('HighWater')
 assert.equal(height(),24)
 const {uniforms:{plunge}}=await import(url+'src/light.js')
@@ -408,7 +424,10 @@ assert.ok(plunge.value.w>.84)
 assert.ok(height()<3&&height()>1.2)
 up('KeyW','ShiftLeft')
 advance(32,40)
-console.log('gallery entry into water, spray and return to swimming checked')
+assert.equal(heard.filter(b=>b.duration===1.16).length,1)
+assert.ok(palms().length>ascent.length)
+els.sound.onclick()
+console.log('hand contacts, quiet hanging, mute, a single plunge and swimming checked')
 for(const [key,pattern] of [['Chalk',/White and blue/],['Stones',/Marble letters/]]){
  land(key);press('KeyF');assert.equal(els.speech.hidden,false,key)
  assert.equal(plunge.value.w,0)

@@ -1,5 +1,5 @@
 import {arrivalFront,frontAt} from './breaker.js'
-import {contactSample} from './contacts.js'
+import {contactSample,contactVoice} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
 import {perchedAt} from './sparrows.js'
 import {span,sheltered} from './atlas.js'
@@ -146,14 +146,18 @@ export function ambience(){
       }
    }
    if(kind==='bed'&&!below&&t>=rustleTime)rustle()
-   const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:1
+   // Keep the great wash down in the flooded halls. Up among
+   // the cornices only the wind and the lowest notes carry.
+   const height=Math.max(0,y-w.height-1.5)
+   const distance=1/(1+.123*height)
+   const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:.81
    const hush=below?.18:1
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
    const front=arrivalFront(h,phase)
    const impact=frontAt(front,eye.x,eye.z,w.height).foam
    const side=front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
-   boom(122+75*w.surge,power*(.245+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
-   surf(370+550*pulse+1810*w.surge,power*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
+   boom(122+75*w.surge,power*(.46+.54*distance)*(.245+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
+   surf(370+550*pulse+1810*w.surge,power*(.18+.82*distance)*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
    const gust=kind==='nest'?Math.min(1,Math.max(0,(-w.height-5)/3))*Math.min(1,Math.max(0,-y/6)):0
    wind(488+133*Math.sin(t*.32)+gust*(143+86*Math.cos(t*1.7)),
       (.049+.037*Math.cos(t*.45)+.002*Math.max(0,y)+gust*(.112+.058*Math.sin(t*1.29)))*hush)
@@ -166,9 +170,12 @@ export function ambience(){
  const noise=feather.getChannelData(0)
  for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
  const bank=new Map(),previousTake={}
- function step({water,s,force,grip,swimming,plunge=0}){
+ const choose=contactVoice()
+ function step(hit,bearing=Math.PI){
    if(ctx.state!=='running')return
-   const kind=plunge?'plunge':grip?'grip':swimming?'swim':water?'wade':'walk'
+   const t=ctx.currentTime,kind=choose(t,hit)
+   if(!kind)return
+   const {s,force,plunge=0}=hit
    const last=previousTake[kind]??0
    const take=(last+1+Math.floor(Math.random()*9))%10
    previousTake[kind]=take
@@ -179,13 +186,15 @@ export function ambience(){
      buf.getChannelData(0).set(data)
      bank.set(key,buf)
    }
-   const t=ctx.currentTime,pan=ctx.createStereoPanner()
-   pan.pan.value=.117*s+.041*(Math.random()-.5)
+   const pan=ctx.createStereoPanner()
+   pan.pan.value=(kind==='swim'?.28:.145)*s*Math.cos(bearing)+.041*(Math.random()-.5)
    const src=ctx.createBufferSource(),env=ctx.createGain(),send=ctx.createGain()
    send.gain.value=.33+.31*plunge
    src.buffer=bank.get(key)
    src.playbackRate.value=.96+.091*Math.random()+s*.017+(plunge?.19-.31*plunge:0)
-   env.gain.value=(plunge?.269+.96*plunge:Math.min(1.27,force))*(.78+.24*Math.random())
+   const level=plunge?.33+1.04*plunge:kind==='catch'?.61+.59*force:kind==='grip'?force*1.48:kind==='scrape'?force*1.52:
+      kind==='swim'?Math.min(1.46,.33+1.2*force):Math.min(1.27,force)
+   env.gain.value=level*(.78+.24*Math.random())
    src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
    src.start(t)
  }

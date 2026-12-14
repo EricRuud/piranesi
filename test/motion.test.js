@@ -4,7 +4,7 @@ import * as T from '../vendor/three.module.min.js'
 import {boreHeight,changePose,ease,purchase,stepTarget,swimStroke} from '../src/motion.js'
 import {planStride,transfer} from '../src/scramble.js'
 import {rubbleField} from '../src/rubble.js'
-import {contactSample} from '../src/contacts.js'
+import {contactSample,contactVoice} from '../src/contacts.js'
 import {traveller} from '../src/travellers.js'
 import {columnFace} from '../src/grips.js'
 
@@ -27,6 +27,41 @@ test('heel contacts are quiet, low in treble, varied and fade cleanly',()=>{
  assert.equal(signatures.size,10)
  for(const kind of ['grip','wade','swim']){
    assert.ok(contactSample(48000,kind,3).every(Number.isFinite))
+ }
+})
+
+test('a catch carries over fast hand changes and the next audible grips alternate',()=>{
+ const voice=contactVoice()
+ const impact={grip:true,s:1}
+ assert.equal(voice(0,{...impact,sound:'catch'}),'catch')
+ assert.equal(voice(.066,impact),undefined)
+ const heard=[]
+ for(let i=1;i<50;i++){
+    const s=i%2?-1:1
+    if(voice(i*.106,{...impact,s}))heard.push(s)
+ }
+ assert.ok(heard.length>=15&&heard.length<=19)
+ for(let j=1;j<heard.length;j++)assert.equal(heard[j],-heard[j-1])
+ assert.equal(voice(6,{sound:'scrape'}),'scrape')
+ assert.equal(voice(6.02,{...impact,sound:'catch'}),'catch')
+ assert.equal(voice(7,{water:true,swimming:true,plunge:.8}),'plunge')
+ assert.equal(voice(7.06,{water:true,swimming:true}),undefined)
+ assert.equal(voice(7.32,{water:true,swimming:true}),'swim')
+})
+
+test('the weight of a catch is distinct from the lighter grip and sliding contacts',()=>{
+ for(const rate of [44100,48000])for(let i=0;i<10;i++){
+    function energy(kind){
+       const a=contactSample(rate,kind,i)
+       assert.ok(a.every(v=>Math.abs(v)<.14))
+       assert.equal(Math.abs(a[0])+Math.abs(a.at(-1)),0)
+       return a.reduce((sum,v)=>sum+v*v,0)
+    }
+    const weight=energy('catch')
+    for(const kind of ['grip','scrape']){
+       const light=energy(kind)
+       assert.ok(light>0&&light<weight*.6)
+    }
  }
 })
 

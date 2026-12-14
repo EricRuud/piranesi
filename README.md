@@ -14,7 +14,7 @@ The [ink gallery](views/ink.html) has one view of each of the 50 named halls. Th
 
 ![At the sleeping place](views/Bedside.jpg)
 
-You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn on sound and press **F** to listen. **R** brings you back here. Drag to look around. Press **Q** on foot or tap the compass arrow beside Sprint to return the view to your direction of travel or your handhold. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, air, birds, footfalls and splashes.
+You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn on sound and press **F** to listen. **R** brings you back here. Drag to look around. Press **Q** on foot or tap the compass arrow beside Sprint to return the view to your direction of travel or your handhold. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, wind, birds, footfalls and splashes. Listen for the weight of a catch and the scrape of each tile as you slide down the dome.
 
 **First climb** — From the starting spot, hold **E** or press and hold **Climb**. You will catch the column by the bed and climb to the upper walk. Release to hang. Hold **Shift** to climb faster. Once you pull yourself up, release movement before walking on. Space at the edge followed by S takes you down. Space while hanging lets go.
 

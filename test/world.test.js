@@ -282,7 +282,9 @@ test('slipping off the upper rim turns into a slide that can be caught before la
     const go={forward:1,sprint:true}
     const run=start(3.87)
     assert.equal(run(.99,go).near,'sliding')
-    const held=run(.74,{action:'grab'})
+    run(1/fps,{action:'grab'})
+    assert.equal(walker.impact?.sound,'catch')
+    const held=run(.74)
     assert.ok(held.y>12&&held.y<16)
     assert.equal(held.near,'climbing')
     assert.equal(run(.28).y,held.y)

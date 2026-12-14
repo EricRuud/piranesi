@@ -619,7 +619,7 @@ async function init(){
      if(shown){walker.display(true);walker.pose(time,cam,yaw,pitch,space.clip,phase)}
      shadowDirty=false
    }
-   if(audio&&walker.active&&walker.impact)audio.step(walker.impact)
+   if(audio&&walker.active&&walker.impact)audio.step(walker.impact,walker.heading-yaw)
    audio?.update(w,p,h,time,yaw,phase)
    lastWater=w
    water.draw(w,h)

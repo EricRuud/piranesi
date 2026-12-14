@@ -5,7 +5,7 @@ import {fountain} from './springs.js'
 import * as T from '../vendor/three.module.min.js'
 import {foliage} from './orders.js'
 import {landing} from './arcades.js'
-import {shellPoint} from './rounds.js'
+import {shellPoint,firstLip,courseHeight} from './rounds.js'
 import {Surface} from './natural.js'
 import {emblem} from './carvings.js'
 const {PI,sin,cos}=Math
@@ -60,7 +60,7 @@ function scales(){
  if(pieces.has('scales'))return pieces.get('scales')
  const g=new Surface()
  for(let k=0;k<19;k++){
-   const n=k<10?48:36,lip=11.636+k*.5
+   const n=k<10?48:36,lip=firstLip+k*courseHeight
    for(let i=0;i<n;i++){
      const t=i+17*k,wear=.5+.5*sin(176.25*t)
      const moulding=k%5===0

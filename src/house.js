@@ -676,6 +676,12 @@ export function world(scene){
  function collide(pos,previous){
    const r=loaded.get(current.x+','+current.z+'true')
    let x=pos.x-r.group.position.x,z=pos.z-r.group.position.z
+   const px=previous?previous.x-r.group.position.x:0
+   const pz=previous?previous.z-r.group.position.z:0
+   const crowd=current.kind==='moon'&&pos.y<4.3
+   const front=Math.min(px,-12.61)
+   if(crowd&&Math.abs(pz)>=18.66&&x< -12.61&&Math.abs(z)<18.66)z=Math.sign(pz)*18.66
+   if(crowd&&Math.abs(z)<18.66)x=Math.max(front,x)
    for(const b of r.blocks){
      if(pos.y<b.min||pos.y>=b.max||current.kind==='meeting'&&b.x===9&&b.z===0&&pos.y>1.14)continue
      const d=Math.hypot(b.x-x,b.z-z)
@@ -683,14 +689,22 @@ export function world(scene){
      if(d<reach&&d>.001){
        // A close study can start within the walking margin. Let the visitor
        // step away naturally without being thrown out on the first input.
-       const prior=previous?Math.hypot(b.x-previous.x+r.group.position.x,b.z-previous.z+r.group.position.z):Infinity
+       const prior=previous?Math.hypot(b.x-px,b.z-pz):Infinity
        const radius=Math.min(reach,prior)
-       if(d<radius){x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d}
+       if(d<radius){
+          x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d
+          // In the moonlit hall the press of figures reaches the west
+          // shafts. Slide to the intersection of the two boundaries.
+          // Pushing back along x alone erodes the shaft on every step.
+          if(crowd&&x<front&&Math.abs(z)<18.66){
+             x=front
+             const chord=Math.sqrt(Math.max(0,radius**2-(x-b.x)**2))
+             z=b.z+Math.sign(pz-b.z||z-b.z||1)*chord
+          }
+       }
      }
    }
    const edge=pos.y>=23.56?22.24:21.22
-   const px=previous?previous.x-r.group.position.x:0
-   const pz=previous?previous.z-r.group.position.z:0
    // From inside a doorway slide along its jamb. Local coordinates may
    // differ by a few ulps after returning from distant world positions.
    if(Math.abs(px)>edge&&Math.abs(pz)<=6.52001&&Math.abs(x)>edge)z=Math.max(-6.52,Math.min(6.52,z))
@@ -700,7 +714,6 @@ export function world(scene){
    function boundary(q,prior){
      return Math.sign(q)*Math.min(Math.abs(q),Math.max(edge,Math.abs(prior)))
    }
-   if(current.kind==='moon'&&pos.y<4.3&&Math.abs(z)<18.66)x=Math.max(Math.min(px,-12.61),x)
    if(Math.abs(z)>edge&&(Math.abs(x)>6.52||current.kind==='moon'))z=boundary(z,pz)
    if(Math.abs(x)>edge&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=boundary(x,px)
    pos.x=r.group.position.x+x;pos.z=r.group.position.z+z

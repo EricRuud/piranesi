@@ -275,6 +275,27 @@ test('a sideways step beside a jamb slides along it without losing forward progr
  }
 })
 
+test('the crowd cannot push a walker through a column in the moonlit hall',()=>{
+ const space=world(new T.Scene()),h=atlas.find(h=>h.kind==='moon')
+ space.enter(h)
+ for(const z of [-6,6])for(const approach of [-1,1]){
+    const post=space.blocks().find(b=>b.column&&b.x===-12&&b.z===z)
+    const p=new T.Vector3(h.x*span-12.61,0,h.z*span+z+approach*3)
+    const before=p.clone()
+    for(let i=0;i<80;i++){
+       before.copy(p);p.x-=.12;p.z-=approach*.21
+       space.collide(p,before)
+       assert.ok(p.x-h.x*span>=-12.61001)
+       assert.ok(Math.hypot(p.x-h.x*span-post.x,p.z-h.z*span-post.z)>=post.r+.3099)
+       assert.ok(p.distanceTo(before)<.26)
+    }
+    assert.ok((p.z-h.z*span-post.z)*approach>1)
+    const stuck=p.x
+    for(let i=0;i<24;i++){before.copy(p);p.x+=.16;space.collide(p,before)}
+    assert.ok(p.x>stuck+3)
+ }
+})
+
 test('landings clear the railing and stepping off a wall does not snap to the walking margin',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[5],camera=new T.PerspectiveCamera(52,16/9,.065,245)

@@ -198,6 +198,19 @@ test('normal play reaches the gallery, broken crown and niche and can climb back
  }
 })
 
+test('approaching the ruined pier before grabbing still leads to the broken crown',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,24,60,90])for(const turn of [-.075,0,.075]){
+    for(const delay of [0,.42,1.2]){
+       const run=walkFrom(space,walker,atlas[16],-1.17,-2.4,Math.PI/2+turn,14,1/fps)
+       if(delay)run(delay,{forward:1})
+       const top=run(13.5,{forward:+!!delay,action:'grab',grapple:true})
+       assert.equal(top.near,'descend','lost route at '+fps+' Hz, '+delay+'s, '+turn)
+       assert.ok(Math.abs(top.y-13.53)<.01)
+    }
+ }
+})
+
 test('the northern wave can wash over a grip without breaking an ascent or swamping the lens',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const cam=new T.PerspectiveCamera(52,16/9,.065,245)

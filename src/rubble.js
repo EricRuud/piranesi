@@ -2,6 +2,7 @@
 // Only fallen masonry is solid all the way down. Exclude the suspended
 // arches, ceilings and their decoration so you can still pass beneath them.
 import {radiusAt} from './grips.js'
+import {ease} from './motion.js'
 import * as T from '../vendor/three.module.min.js'
 const {min,max,floor,ceil,hypot,cos,sin}=Math
 const cells=12,edge=24*cells,N=2*edge+1
@@ -91,27 +92,46 @@ export function rubbleField(blocks=[]){
     }
  }
  function ledge(p,y,facing,climb=false){
+   // If the walker is reaching towards a broken arch, favour steps
+   // that keep its pier within reach. A side approach or an ordinary
+   // sprint across the rubble keeps its original line.
+   const jumping=climb&&y>=0
+   const pier=jumping&&blocks.find(b=>b.arch)
+   if(pier&&pier.max>y+.5){
+      const x=pier.x-p.x,z=pier.z-p.z,d=hypot(x,z)
+      const ahead=sin(facing)*x+cos(facing)*z
+      const bias=ease((ahead/max(.001,d)-.34)/.16)*ease((8.6-d)/1.15)
+      facing+=.35*bias*Math.atan2(cos(facing)*x-sin(facing)*z,ahead)
+   }
    // Find a landing beyond the obstruction, biased towards the line
    // of travel. Never vault over a higher intervening block.
    let best=null,score=Infinity
    for(const angle of climb?[0,-.22,.22,-.48,.48,-.8,.8]:[0,-.24,.24,-.49,.49]){
      const heading=facing+angle,dx=sin(heading),dz=cos(heading)
      let lip=0,peak=-Infinity
-     for(let i=1;i<=24;i++){
+     for(let i=1;i<=(jumping?27:24);i++){
         const d=i/cells,x=p.x+dx*d,z=p.z+dz*d
         const h=height(x,z)
         peak=max(peak,h)
         if((!climb&&peak-y>2.6)||Math.abs(x)>21.2||Math.abs(z)>21.2)break
         if(peak<y+.34)continue
         if(!lip)lip=d
-        if(lip>(climb?1.64:1.18))break
+        if(lip>(jumping?1.95:climb?1.64:1.18))break
         if(d-lip<(climb?.15:.21)||h<peak-.23||h<y+.34)continue
         if(height(x+.16*dz,z-.16*dx)>h+.27||height(x-.16*dz,z+.16*dx)>h+.27)continue
-        // A stone buried in the foot of a pier can look like a flat
-        // landing in the height field. Leave space for both shoulders.
-        if(blocks.some(b=>h>=b.min&&h<b.max&&(x-b.x)**2+(z-b.z)**2<(radiusAt(b,h)+.31)**2))continue
         const rank=Math.abs(angle)*1.25+d-.23*min(h-y,2.6)
-        if(rank<score&&summit(p,{x,z})<=h+.23){score=rank;best={x,z,height:h,heading,lip}}
+        if(rank>=score||summit(p,{x,z})>h+.23)continue
+        // A clear landing can still put a shaft across the path of
+        // the swing. Test the nearest point as well as the final step.
+        if(blocks.some(b=>{
+           if(h<b.min||h>=b.max)return false
+           const a=b.x-p.x,c=b.z-p.z
+           const reach=radiusAt(b,h)+.31
+           const t=max(0,min(d,a*dx+c*dz))
+           return (a-d*dx)**2+(c-d*dz)**2<reach**2||
+             (a-t*dx)**2+(c-t*dz)**2<min(reach**2,a*a+c*c)-.0001
+        }))continue
+        score=rank;best={x,z,height:h,heading,lip}
      }
    }
    return best

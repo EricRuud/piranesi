@@ -177,13 +177,16 @@ export function expedition(scene,heads,space){
     if(marked)return marked
     const over=stairVault(room,l,foot.y,facing)
     if(over)return {step:over,plinth:true}
+    // Given a clear line to a pier, take its vertical face before
+    // another short foothold can send the climber sideways past it.
+    const r=masonry(room,blocks,l,foot.y,facing,terrain)
+    if(r?.block?.arch||terrain&&r?.block?.column&&sin(facing)*r.dx+cos(facing)*r.dz>.71)return r
     const rock=terrain?.ledge(l,foot.y,facing,true)
     if(rock){
       if(rock.height-foot.y<=2.6)return {step:rock}
       const dx=sin(rock.heading),dz=cos(rock.heading)
       return {x:l.x+rock.lip*dx,z:l.z+rock.lip*dz,dx,dz,width:0,height:rock.height,end:rock,rock:true}
     }
-    const r=masonry(room,blocks,l,foot.y,facing,terrain)
     if(r?.block?.plinth){
        if(room.kind==='meeting'&&r.block.x===9&&r.block.z===0)return null
        // On the sea stairs the pier is a full climbing face. Use the
@@ -208,6 +211,9 @@ export function expedition(scene,heads,space){
     e.grip=null;e.velocity=e.speed=e.jump=e.swim=0
  }
  function scramble(step){
+    // A fragment projecting into the sea stair can finish below the
+    // neighbouring pavement. Land on whichever surface is higher.
+    if(terrain&&step.height<0)step.height=max(step.height,pavement(room,step.x,step.z,step.height))
     pull(null,step,step.height)
     const m=e.mantle
     m.scramble=step

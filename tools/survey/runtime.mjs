@@ -264,6 +264,23 @@ for(const step of [17,43,80]){
  up('KeyE','KeyW')
  assert.ok(height()>2.2,'ruin at '+step+' ms · '+height())
 }
+// Approach first, then start holding E. The broken stones should lead
+// onto the arch even after walking up to the first obstruction.
+land('Ruins')
+down('KeyW')
+advance(28,40)
+assert.equal(els.hand.hidden,false)
+down('KeyE')
+advance(311,40)
+up('KeyE','KeyW')
+assert.ok(Math.abs(height()-13.53)<.01)
+assert.match(els.action.textContent,/Descend/)
+land('Ruins')
+els.grapple.onpointerdown({pointerId:2})
+advance(302,40)
+els.grapple.onlostpointercapture()
+assert.ok(Math.abs(height()-13.53)<.01)
+assert.match(els.action.textContent,/Descend/)
 land('Ascent')
 down('Space','KeyW')
 advance(58,41)

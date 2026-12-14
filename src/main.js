@@ -291,7 +291,7 @@ function route(){
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse','rim'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','wall','climbing','traverse','rim','rubble','step'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return

@@ -6,7 +6,7 @@ import {vapour} from './vapour.js'
 import * as T from '../vendor/three.module.min.js'
 import {image,volume,surfaceMap} from './load.js'
 export const uniforms={
-  engraved:{value:2},
+  engraved:{value:2},front:{value:new T.Vector4()},
   ripples:{value:Array.from({length:5},()=>new T.Vector4(0,0,-10,0))},
   walker:{value:new T.Vector4(0,0,0,-1)},cold:{value:0},
   sun:{value:new T.Vector3(.51,1.,-.38).normalize()}, shade:{value:null},lightMatrix:{value:new T.Matrix4()},
@@ -892,16 +892,40 @@ void main(){
  if(P.y<5.54&&P.x>15.5&&P.z>15.5&&max(P.x,P.z)<23.99)
    color=betweenGuardians(color,ray);
  #endif
+ // A narrow pool of skylight catches the cut treads. The far
+ // turns disappear before the bottom even in rooms without seawater.
+ if(level<=-8.&&P.y<.21){
+    float r=length(mod(P.xz+24.,48.)-24.);
+    float well=(1.-smoothstep(6.4,8.1,r))*smoothstep(-.21,.05,-P.y);
+    float ledge=max(n.y,0.)*(1.-smoothstep(0.,9.,-P.y));
+    float dim=1.-.986*smoothstep(1.,20.,-P.y);
+    // The pupil opens as the observer descends. Close stone takes
+    // reflected light, the bottom remains nearly black from the rim.
+    float adapt=smoothstep(1.,12.,-cameraPosition.y)*(1.-smoothstep(2.,16.,dist));
+    float sideLight=.16+.84*max(0.,dot(n,normalize(vec3(-.46,.81,.35))));
+    float nearLight=adapt*(.094+.31*sideLight);
+    vec3 shaft=(color+.241*ledge*albedo)*dim+nearLight*(.34+.66*albedo);
+    #ifdef TRAVELLER
+      shaft+=adapt*color*.53;
+    #endif
+    color=mix(color,shaft,well);
+ }
  // Smooth the shoulder before the colour buffer clips to white.
  vec3 shoulder=max(color-.71,vec3(0.));
  color=min(color,vec3(.71))+.316*shoulder/(shoulder+.316);
  float mark=cutPlate(color,n,stone,fog);
+ if(level<=-8.&&P.y<-.07)mark=mix(mark,.53,.66*smoothstep(1.,21.,-P.y));
  #ifdef BOTANY
  if(st.x< -10.&&st.x>= -19.){
     if(engraved<1.5)mark=0.;
     else if(st.x<-15.)mark=.5+.36*ruling(platePoint.z+.029*sin(18.*platePoint.x+time*3.1),.31,4.3,.13*sin(time*6.+P.x*5.));
     else if(st.x<-12.)mark=.38;
     else mark=.405+.19*ruling(st.x*11.+.029*sin(st.y*19.-time*13.),.18,3.89,0.);
+    if(engraved>1.5){
+       float lightness=clamp(dot(color,vec3(.257,.655,.088))+.42-mark,0.,1.);
+       color=mix(vec3(.012,.113,.293),vec3(.982,.974,.918),lightness);
+       mark=0.;
+    }
  }
  #endif
  if(night>.5){

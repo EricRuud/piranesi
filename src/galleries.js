@@ -1,3 +1,4 @@
+import {well} from './wells.js'
 import {fountain} from './springs.js'
 // The connective galleries are conjectural. Stay inside the same outer
 // envelope and preserve all four thresholds and the open axis of a stair.
@@ -147,7 +148,7 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
          const a=tau*i/76
          box(9.217*sin(a),10.489,9.217*cos(a),.336,.654,1.487,limestone,a)
        }
-       for(const r of [2.52,5.87,6.14,7.69])roundel(r,r-.096,.024,.001,porphyry)
+       for(const r of [2.52,5.87,6.14,7.69])if(r>(well(h)?.r??0))roundel(r,r-.096,.024,.001,porphyry)
     }
  }else if(style==='vault'){
     stone(coffers(false,near),0,16.668,0,1,1,1,pearl)

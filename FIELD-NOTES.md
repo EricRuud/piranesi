@@ -32,3 +32,9 @@ The paired albatrosses and the wind-exposed lower pavement are associated with t
 In the Sixth North-Western Hall there is a yellow mark at a door, white chalk, blue writing and a fading warning. The words on the floor are abbreviated interpretations. In the Twenty-Fourth Vestibule a hollow in the marble shingle leads to a question written in stones on the north-east pavement. The messages can be discovered together. The later destruction of the writing is not simulated.
 
 Daylight, broken roofs, winter, passing mist and the moonlit western hall are location or weather states. There is no continuous day and night clock. The album, the tide clock and the guided journey can take the visitor to different moments independently.
+
+## IV. Broken floors
+
+The great wave at the northern doors (PDF page 226) inspired the strongest front. The three fronts share the compressed tide clock. Their speed, cross-section and timing within each hall are inventions.
+
+The circular wells and winding steps are architectural variations on the openings between levels. Their locations, depths and figures are imagined. A dry well runs beneath the open court in the Eighteenth South-Eastern Hall and another in the Coral Halls. Smaller tidal openings occur in the First North-Western, First Southern, First South-Eastern, First South-Western, Thirty-Seventh South-Western and Eighth Northern Halls and in some connecting galleries. The original sea stairs remain in the Vestibules.

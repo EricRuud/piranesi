@@ -132,3 +132,13 @@ ffmpeg -framerate 24 -i "$work/motion/%04d.jpg" -f f32le -ar 48000 -ac 1 -i "$wo
 ```
 
 The movement study isolates contacts and boosts them by 12 dB for comparison. The game mixes quieter contacts with hall reverberation, wind, birds and the sea.
+
+## Broken masonry and waves at the doors
+
+**src/rubble.js** projects transformed triangles of fallen masonry onto a grid with twelve samples per metre. The walker samples the highest face beneath each shoe. A short sweep prevents skipping a block while sprinting. The landing search checks the width of the next ledge and the height of each intervening sample. There is a single solid height per sample, so a gap beneath a loose slab cannot be crawled through. Suspended arches stay outside this grid.
+
+**src/wells.js** cuts a circular opening into the slab. Wedge-shaped treads descend eight metres in 48 steps. The walking path and the steps share the same radius, angular origin and pitch. On the lower flights the camera adapts to the light on nearby stone.
+
+**src/breaker.js** measures distance from a doorway segment, giving a straight central crest that curves around the jambs. The front has a narrow leading face, a wider back and a decaying wake. The shader tests for the nearest crossing even when a ray ends on dry stone behind the wave. Blue pigment gathers in the engraved lines, and the strongest foam returns to the colour of the paper. The same front controls the swimmer’s height, foot contacts and the direction of the surf sound. This is an animated surface model. It does not solve for water moving around individual obstacles.
+
+Render the three arrivals at 24 frames per second with `SURVEY_BREAKERS=1 SURVEY_WIDTH=960 node tools/survey/impressions.mjs "$work/arrivals"`. The local motion study uses 48 frames for each arrival.

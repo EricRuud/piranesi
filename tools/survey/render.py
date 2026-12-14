@@ -112,6 +112,7 @@ def ptr(i,n,stride,o,div=0):
  call('VertexAttribDivisor',i,div)
 def common():
  u('engraved',float(os.getenv('SURVEY_ENGRAVED','2')))
+ u('front',data.get('front',[0,0,0,0]))
  u('walker',data.get('walker',[0,0,0,-1]))
  for i,ring in enumerate(data.get('ripples',[])):u(f'ripples[{i}]',ring)
  for i,k in enumerate(['marble','relief','sky','shade','reflected','viewTex','depthTex']):u(k,i)

@@ -1,3 +1,5 @@
+import {well,buildWell} from './wells.js'
+import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
 import {perchedFlock} from './seabirds.js'
 import {shelter} from './shelter.js'
@@ -96,6 +98,7 @@ function room(h,near,adjacent){
  const ball=(x,y,z,w,a,d,c,r,rx,rz)=>put(sphere,M.stone,x,y,z,w,a,d,c,r,rx,rz)
  const blocks=[],figures=[]
  const lake=kind==='lake',ruin=lake||kind==='ruin',moon=kind==='moon'
+ const rubble=ruin&&near?rubbleField():null
  const stairCount=kind==='tides'?3:h.name.includes('Vestibule')?1:0
  const stairs=stairCount===3?[-8,0,8]:stairCount?[0]:[]
  const style=order(h)
@@ -113,8 +116,10 @@ function room(h,near,adjacent){
  }
  const start=stairCount===3?-11:stairCount?-3:0
 
- tile(0,-8.4,0,48,.8,48,0x857f68)
- if(!lake){
+ const wellPlan=well(h)
+ if(!wellPlan||wellPlan.depth===8)tile(0,-8.4,0,48,.8,48,0x857f68)
+ if(wellPlan)buildWell({w:wellPlan,near,M,put,box,round,column,arc,models})
+ else if(!lake){
    tile(0,-.39,17,48,.78,14)
    tile(0,-.39,-17,48,.78,14)
    for(const s of [-1,1])tile(s*(24-start)/2,-.39,0,24+start,.78,20)
@@ -354,7 +359,9 @@ function room(h,near,adjacent){
        continue
      }
      if(lake?(z===s*6||x>0&&z===-18):ruin&&rand()<.46){
-       round(x,rand()*1.7,z,1.28,4)
+       const stump=rand()*1.7
+       round(x,stump,z,1.28,4)
+       rubble?.add(disk,M.stone,x,stump,z,1.28,4,1.28)
        continue
      }
      blocks.push({x,z,r:1.68,min:-8,max:50})
@@ -462,7 +469,7 @@ function room(h,near,adjacent){
  if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
- if(ruin)ruins({h,put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,lake})
+ if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,lake})
  if(near){
    if(kind==='bulls')shelter({put,box,round,arc,M,blocks})
    // Plinths continue beneath the pavement and into the open upper galleries.
@@ -587,7 +594,7 @@ function room(h,near,adjacent){
    }
  }
  finish()
- return {group,blocks,figures,h,near}
+ return {group,blocks,figures,h,near,rubble}
 }
 export function world(scene){
  const loaded=new Map()
@@ -628,6 +635,9 @@ export function world(scene){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      if(Math.abs(z)>21.56&&Math.abs(x)>6.37||Math.abs(x)>21.56&&Math.abs(z)>6.37)return (i-1)/18
      if(y<24.03&&y>22.84&&(Math.abs(z)>19.89||Math.abs(x)>11.4)&&!['lake','ruin'].includes(current.kind))return (i-1)/18
+     const shaft=well(current)
+     if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
+     if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
      if(r.blocks.some(b=>y>=b.min&&y<=b.max&&(x-b.x)**2+(z-b.z)**2<(b.r+.1)**2))return (i-1)/18
    }
    return 1
@@ -657,5 +667,6 @@ export function world(scene){
    if(cold&&!room.snow)room.snow=snowdrifts(room,materials.botany,models,batch,random)
    if(room.snow)room.snow.visible=!!cold
  }
- return {enter,adjust,collide,season,clip}
+ function terrain(){return loaded.get(current.x+','+current.z+'true').rubble}
+ return {enter,adjust,collide,season,clip,terrain}
 }

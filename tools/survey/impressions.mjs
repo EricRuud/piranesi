@@ -11,7 +11,11 @@ if(!dest)throw Error('Provide a directory for the 24 fps sequence')
 const dir=mkdtempSync(join(tmpdir(),'house-ink-'))
 const shots=[],fps=24
 const env={...process.env,SURVEY_WIDTH:process.env.SURVEY_WIDTH||'1056',SURVEY_TMP:dir}
-const paths=[
+const paths=process.env.SURVEY_BREAKERS?[
+  t=>[0,-.35,2.14,14.5,-.242,0,58.48+t,7.1+t],
+  t=>[0,8.14,2.6,12.56,-.178,.921,87.46+t,6.2+t],
+  t=>[0,-.35,tide(110.65+t,'tides').height+1.07,14.5,-.119,0,110.65+t,7.8+t]
+]:[
   t=>[plates.Guardians[1][0],-.22+.22*t,2.12+.024*Math.sin(t*2),6.13+t*.295,.245+.016*t,Math.PI,72+t,7.8+t],
   t=>[plates.Overflow[1][0],-.59+.34*t,5.23+.23*t,4.51-.26*t,.012-.035*t,-.13+.086*t,21+t,7.8+t],
   t=>[plates.Surge[1][0],-.35+.09*t,tide(114.2+t,'tides').height+1.06+.045*Math.sin(t*2.38),14.5-.18*t,.055,0,114.2+t,6.3+t]

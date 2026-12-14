@@ -194,7 +194,12 @@ const studies={
    ['By the bucket · low tide',-2.418,.221,12.158,-.279,1.034,11],
    ['The shoal',-.57,-3.56,-8.33,.055,3.27]],
  water:[['The falling water',-.02,5.68,3.751,-.038,.031]],
- court:[['The oculus',1.12,3.19,1.55,1.361,.463]],
+ court:[
+   ['The oculus',1.12,3.19,1.55,1.361,.463],
+   ['The well below the oculus',1.13,3.62,2.83,-1.27,.31],
+   ['From the first flight',-3,-6.75,1.22,.65,-1.25]
+ ],
+ nw:[['The flooded stair · low tide',0,2.3,6.36,-.79,0,14]],
  nw2:[['The open vault',.218,4.266,6.32,1.06,.067]],
  child:[['Coral beads',-15.48,1.674,-19.41,-.276,-.698]],
  alcove:[['The offerings',-15.83,3.81,-16.61,-.538,.043]],

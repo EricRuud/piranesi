@@ -202,7 +202,10 @@ vec3 inkSea(vec3 rgb,vec2 q,vec2 slope,float clock,float chop,float crest,float 
  white+=stretch*(.4+.29*filament);
  white=mix(white,1.,.74*smoothstep(.72,1.21,y));
  vec3 paper=vec3(.958,.946,.897);
- vec3 wash=mix(vec3(.051,.045,.039),paper,clamp(white,.015,1.));
- return wash;
+ // Prussian blue in the grooves, a weaker blue wash in the half
+ // tones. Reserve the original cream paper for broken crests and foam.
+ float dye=clamp(.21+.9*max(layer,0.)+.27*ink-.166*stretch,0.,1.);
+ vec3 pigment=mix(vec3(.034,.058,.086),vec3(.005,.205,.535),dye);
+ return mix(pigment,paper,clamp(white,.015,1.));
 }
 `

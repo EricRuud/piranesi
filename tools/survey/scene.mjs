@@ -1,3 +1,4 @@
+import {arrivalFront} from '../../src/breaker.js'
 import {weather} from '../../src/vapour.js'
 import {focus} from '../../src/walk.js'
 import {outsidePass} from '../../src/sea.js'
@@ -45,7 +46,7 @@ if(cast){
  const heads=await faces()
  if(process.env.SURVEY_PLAY){
    const {expedition}=await import('../../src/expedition.js')
-   expeditionMode=expedition(scene,heads)
+   expeditionMode=expedition(scene,heads,space)
    cam.fov=52;cam.updateProjectionMatrix()
  }else{
  actor=traveller(scene,heads[0])
@@ -103,7 +104,7 @@ for(const capture of shots){
  }
  const refreshShadow=l.update(t,w,air.cold,phase)||entered
  scene.updateMatrixWorld()
- let data={reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
  if(expeditionMode){
    data.walker=U.walker.value.toArray()
    data.ripples=U.ripples.value.map(v=>v.toArray())

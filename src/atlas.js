@@ -77,6 +77,7 @@ export const cycle=180
 const highGround=new Set(['bed','child','alcove','tin','meeting','catalogue','rooks','fox','hierophant','water','court'])
 export const sheltered=kind=>highGround.has(kind)
 export function tide(t,kind){
+  if(kind==='court')return {height:-9,name:'Dry well',surge:0}
   if(kind==='lake'||kind==='coral')return {height:kind==='lake'?1.45:-9,name:kind==='lake'?'Still water':'Dry hall',surge:0}
   t=((t%cycle)+cycle)%cycle
   const rise=(a,b)=>{let u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)}
@@ -105,7 +106,7 @@ export function localTide(t,h,pos){
  if(d<=19)return here
  const next=hall(h.x+(across?Math.sign(x):0),h.z+(across?0:Math.sign(z)))
  if(next.kind==='lake'||next.kind==='coral')return here
- if(sheltered(h.kind)===sheltered(next.kind)&&h.kind!=='nest'&&next.kind!=='nest')return here
+ if(h.kind!=='court'&&next.kind!=='court'&&sheltered(h.kind)===sheltered(next.kind)&&h.kind!=='nest'&&next.kind!=='nest')return here
  const there=tide(t,next.kind)
  const u=Math.min(.5,(d-19)/10)
  const f=u*u*(3-2*u)

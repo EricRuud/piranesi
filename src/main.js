@@ -1,3 +1,4 @@
+import {well} from './wells.js'
 import {faces} from './travellers.js'
 import {expedition,visitor} from './expedition.js'
 import {exchange,reading} from './voices.js'
@@ -125,10 +126,16 @@ function home(){
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
- const index={Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
+   if(name==='Shaft'){yaw=0;onFoot(0,7.22);pitch=-.974}
+   if(['EastWash','Breaker','Blast'].includes(name)&&paused)$('pause').onclick()
+   if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
+   if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
+   if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
+   if(name==='Ruins'){yaw=Math.PI/2;onFoot(-1.17,-2.4);pitch=-.11}
    if(name==='Ascent'){yaw=0;onFoot(3.52,-16.2)}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}
    if(name==='Chalk'){yaw=0;onFoot(5.41,-17.43)}
@@ -255,7 +262,7 @@ function perform(interact){
 }
 function route(){
  const a=walker.near()
- $('action').textContent=({home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',step:'Space  ·  Vault',vault:'Pulling up'})[a]||'Space  ·  Jump'
+ $('action').textContent=({home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'})[a]||'Space  ·  Jump'
  $('action').hidden=!!walker.topic||!a&&(!!walker.swim||innerWidth>820&&!window.matchMedia?.('(pointer:coarse)').matches)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
@@ -293,6 +300,12 @@ function update(dt){
    const w=walker.tick(held?0:dt,{yaw,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
       right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,sprint:key.has('ShiftLeft')||key.has('ShiftRight'),
       phase,time,collision:space.collide,change:enter})
+   if(walker.stairs&&!held&&Math.abs(walker.stairs.rate)>.05){
+      const target=walker.heading-Math.PI+.446*walker.stairs.direction
+      const k=1-Math.exp(-5*dt)
+      yaw+=k*Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
+      pitch+=k*((walker.stairs.direction>0?-.45:.015)-pitch)
+   }
    walker.pose(time,cam,yaw,pitch,space.clip,phase)
    route()
    return w
@@ -311,7 +324,7 @@ function update(dt){
  p.x+=speed*(right*Math.cos(yaw)-forward*Math.sin(yaw))
  p.z-=speed*(right*Math.sin(yaw)+forward*Math.cos(yaw))
  if(up)afloat=false
- p.y=clamp(p.y+speed*up,-6.83,39)
+ p.y=clamp(p.y+speed*up,1.17-(well(h)?.depth??8),39)
  if(right||forward||up)space.collide(p,previous)
  const next=at(p.x,p.z)
  if(next.x!==h.x||next.z!==h.z)enter(next)
@@ -518,8 +531,8 @@ async function init(){
  renderer.debug.onShaderError=(gl,program,vs,fs)=>{throw Error(gl.getProgramInfoLog(program)+gl.getShaderInfoLog(vs)+gl.getShaderInfoLog(fs))}
  const [drawShadow,,heads]=await Promise.all([setupLight(scene),loadStone().then(replacements),faces()])
  shadow=drawShadow
- walker=expedition(scene,heads)
  space=world(scene);animals=life(scene);water=sea(renderer,scene,cam)
+ walker=expedition(scene,heads,space)
  window.onresize=resize;resize();controls()
  sceneLink()
  window.onhashchange=()=>{

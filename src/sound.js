@@ -1,3 +1,4 @@
+import {arrivalFront,frontAt} from './breaker.js'
 import {contactSample} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
 import {perchedAt} from './sparrows.js'
@@ -24,7 +25,8 @@ export function ambience(){
    stereo.pan.value=pan;src.buffer=buffer;src.loop=true
    filter.type=type;volume.gain.value=0
    src.connect(filter).connect(volume).connect(stereo).connect(master);src.start()
-   return (freq,gain)=>{
+   return (freq,gain,bearing)=>{
+     if(bearing!==undefined)stereo.pan.setTargetAtTime(bearing,ctx.currentTime,.23)
      filter.frequency.setTargetAtTime(freq,ctx.currentTime,.22)
      volume.gain.setTargetAtTime(gain,ctx.currentTime,.23)
    }
@@ -133,7 +135,7 @@ export function ambience(){
    }else previous=null
    if(t-lastTick<.08)return
    lastTick=t
-   const below=y<w.height,still=['moon','lake','coral'].includes(kind)
+   const below=w.height>-8&&y<w.height,still=['moon','lake','coral'].includes(kind)
    if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird){
       const i=Math.floor(Math.random()*8),perch=perchedAt(phase,i,kind)
       if(perch){
@@ -147,8 +149,11 @@ export function ambience(){
    const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:1
    const hush=below?.18:1
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
-   boom(122+75*w.surge,power*(.245+.28*w.surge+.052*Math.cos(t)))
-   surf(370+550*pulse+1810*w.surge,power*(.052+pulse*.108+.125*w.surge)*hush)
+   const front=arrivalFront(h,phase)
+   const impact=frontAt(front,eye.x,eye.z,w.height).foam
+   const side=front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
+   boom(122+75*w.surge,power*(.245+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
+   surf(370+550*pulse+1810*w.surge,power*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
    const gust=kind==='nest'?Math.min(1,Math.max(0,(-w.height-5)/3))*Math.min(1,Math.max(0,-y/6)):0
    wind(488+133*Math.sin(t*.32)+gust*(143+86*Math.cos(t*1.7)),
       (.049+.037*Math.cos(t*.45)+.002*Math.max(0,y)+gust*(.112+.058*Math.sin(t*1.29)))*hush)

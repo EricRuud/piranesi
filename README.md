@@ -24,6 +24,12 @@ You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn
 
 The costumes and the setting of the meeting draw on the journal entry just after the gift of the shoes. The dialogue is original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
 
+## Broken stone and incoming water
+
+- [The Derelict Halls](http://127.0.0.1:3000/#Ruins) open at a mound of fallen masonry. Walk into the slope and use **Space** when a handhold is offered. Hold **Shift** while moving to scramble automatically. Turn towards another face if the next block is too high.
+- [The well beneath the oculus](http://127.0.0.1:3000/#Shaft) opens on the south lip. Press **Space**, then hold **W** to descend. **S** reverses direction. Release the keys to stop and **Space** to leave the stair. At the far landing press **Space** again to start back up. In tidal wells, swim to the rim and press **Space** to climb out.
+- Start in the Ninth Vestibule just before [the eastern wash](http://127.0.0.1:3000/#EastWash), [the western breaker](http://127.0.0.1:3000/#Breaker) or [the northern blast](http://127.0.0.1:3000/#Blast). The extra row under **T** also selects these times. The chart shows the mean waterline. A crest may be higher than the chart indicates.
+
 ## A first visit
 
 Press **I** to change impressions. The sky keeps its colour. Try **P** and then **I** at [the falling water](http://127.0.0.1:3000/#Overflow) to compare the same instant in all three styles.
@@ -73,9 +79,9 @@ The design draws on [the supplied edition](https://online.fliphtml5.com/cjxpc/ak
 
 The First Vestibule is the origin. East increases x and south increases z. The Ninth Vestibule is two cells north and two west. The Faun stands at the door between the Fourth and Fifth North-Western Halls. The Gorilla is in the Fifth Northern Hall. The Angel and the journals are in the north-east corner of the Second Northern Hall. The high western niche, the three sea stairs, the still eastern lakes and the south-westward turn beyond the Thirty-Eighth Southern Hall are other anchors.
 
-The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 215 views across 50 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
+The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 218 views across 50 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
 
-The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The explorer walks on the stairs and swims as the water rises. Climbing works at marked faces. Jumping and climbing are selective and some geometry can still intersect your path. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
+The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The explorer walks on the stairs and swims as the water rises. Climbing works at marked faces and on rubble with a landing within reach. Jumping and climbing are selective and some geometry can still intersect your path. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
 
 The catalogue is selective. Repeated figures and architectural motifs help sustain the view into distant rooms. Some changes in detail, water level or weather are visible at thresholds. Birds can clip through stone and free flight can intersect the scenery. The animated sea uses a common water plane with moving waves, bores and foam. The flow between halls is an interpretation. There is no reenactment of the plot.
 

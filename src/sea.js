@@ -1,3 +1,4 @@
+import {arrivalFront,frontGLSL} from './breaker.js'
 import {impression,runningInk} from './etching.js'
 import {span,sheltered} from './atlas.js'
 import {vapour} from './vapour.js'
@@ -27,6 +28,7 @@ float noise(vec2 p){
 }
 ${impression}
 ${runningInk}
+${frontGLSL}
 // Gravity waves. The caustic patterns in the stone shader are ray traced
 // from this same height field. The shorter wave train travels obliquely.
 vec4 water(vec2 q,float clock){
@@ -43,6 +45,7 @@ vec3 train(vec2 q,float clock){
  return vec3(.138*(a.x+.174*b.x),n*.659);
 }
 float bore(vec2 q){
+ if(surge<=.01)return influx(q).x;
  float west=sin((q.x-3.9*phase+1.2*sin(.47*q.y))*.72);
  float north=sin((q.y-6.4*phase+sin(.33*q.x))*.58);
  float crossing=smoothstep(107.,112.,phase);
@@ -51,7 +54,7 @@ float bore(vec2 q){
  peak*=.85+.145*packet;
  peak+=.15*sin(.46*q.x+.71*q.y+2.76*phase+packet);
  float chop=sin(dot(q,vec2(1.82,.61))-phase*5.4);
- return surge*(.165+.235*smoothstep(108.,115.,phase))*(peak+.41*peak*peak+.14*chop);
+ return surge*(.165+.235*smoothstep(108.,115.,phase))*(peak+.41*peak*peak+.14*chop)+influx(q).x;
 }
 float sunlit(vec3 p){
  vec3 sc=(lightMatrix*vec4(p,1.)).xyz*.5+.5;
@@ -190,16 +193,43 @@ void main(){
  float pixelAngle=length(dFdy(r));
  float depth=level-p.y;
  float amplitude=mix(.94+surge*1.24,.23,lake);
- float cameraHeight=eye.y-level;
+ float cameraHeight=level<=-8.?99.:eye.y-level;
  vec3 plane=cross(dFdx(p),dFdy(p));
  if(distToScene<39.&&dot(plane,plane)>1.e-15&&p.y>level-.015){
    color*=contact(p,normalize(plane),uv,distToScene);
  }
  float wet=depth;
  bool waterInk=false;
- if(abs(depth)<.97&&level>-8.){
+ if(abs(depth)<.97+front.w+.84*step(.001,front.w)&&level>-8.){
    wet+=water(p.xz,clock).r*amplitude*.138-.069*amplitude;
-   if(surge>.01)wet+=bore(p.xz);
+   if(surge>.01||front.w>0.)wet+=bore(p.xz);
+ }
+ // The first wave can hide still-dry paving behind it. Search for
+ // the first hit before masking by the water depth at the back of the ray.
+ float first=-1.;
+ if(front.w>0.&&cameraHeight>0.&&level>-8.){
+    float bound=1.21*front.w+(front.x<0.?max(.0,.16-level):.0)+.93*surge+.035;
+    // A tall crest may be above the viewer. Include rays on either
+    // side of the horizon, bounded by the maximum possible crest.
+    float start=r.y<-.0001?max(.035,(cameraHeight-bound)/-r.y):.035;
+    float limit=r.y<-.0001?(cameraHeight+.93*surge+.41)/-r.y:(bound-cameraHeight)/max(r.y,.0001);
+    float end=min(min(distToScene,limit),start+49.);
+    if(end>start){
+       float a=start;
+       for(int i=1;i<=28;i++){
+          float b=mix(start,end,float(i)/28.);
+          if(cameraHeight+r.y*b<=bore(eye.xz+r.xz*b)){
+             for(int j=0;j<9;j++){
+                float mid=.5*(a+b);
+                if(cameraHeight+r.y*mid>bore(eye.xz+r.xz*mid))a=mid;else b=mid;
+             }
+             first=.5*(a+b);
+             wet=max(wet,min(distToScene-first,.31));
+             break;
+          }
+          a=b;
+       }
+    }
  }
  if(cameraHeight<0.){
    float d=min(distToScene,-cameraHeight/max(.0001,r.y));
@@ -237,11 +267,11 @@ void main(){
       color+=.067*(hash(gl_FragCoord.xy)-.5);
       waterInk=true;
    }
- }else if(r.y<-.0001&&wet>0.&&level>-8.){
-   float dist=cameraHeight/-r.y;
+ }else if(first>0.||(r.y<-.0001&&wet>0.&&level>-8.)){
+   float dist=first>0.?first:cameraHeight/-r.y;
    vec3 sea=eye+r*dist;
    // Start at the crest bound and search towards the first crossing.
-   if(surge>.01){
+   if(first<0.&&surge>.01){
      float top=surge*.89;
      float nearD=max(.025,(cameraHeight-top)/-r.y);
      float farD=(cameraHeight+top)/-r.y;
@@ -259,10 +289,12 @@ void main(){
      sea=eye+r*dist;
    }
    vec2 q=sea.xz;
-   vec3 w=train(q,clock)*amplitude;
+   float breaker=influx(q).y;
+   vec2 sweep=front.xy*breaker;
+   vec3 w=train(q-sweep*.48,clock)*amplitude;
    float chop=bore(q);
    vec2 slope=w.yz;
-   if(surge>.01)slope+=vec2(bore(q+vec2(.078,0.))-chop,bore(q+vec2(0.,.078))-chop)/.078;
+   if(surge>.01||front.w>0.)slope+=vec2(bore(q+vec2(.078,0.))-chop,bore(q+vec2(0.,.078))-chop)/.078;
    // A footprint stays where the foot landed. Its expanding wave
    // changes reflection and refraction, then dies away independently.
    float trail=0.;
@@ -280,7 +312,8 @@ void main(){
         trail+=amp*smoothstep(.38,1.,sin(ring));
      }
    }
-   float footprint=dist/(max(.036,-r.y)*22.);
+   float incidence=max(abs(r.y),breaker*.65);
+   float footprint=dist/(max(.036,incidence)*22.);
    slope*=1./(1.+.59*footprint);
    vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
    vec2 offset=-vec2(dot(right,n-vec3(0,1,0)),dot(up,n-vec3(0,1,0)));
@@ -331,6 +364,14 @@ void main(){
        air+=filaments*(.377*wash+surge*(.19+.25*north+crest*.74))*(.51+foam*1.11);
      }
      air+=surge*foam*foam*(.22+.28*north)*fringe;
+     if(breaker>.001){
+        float laceEdge=noise(q*3.41-sweep*1.91+clock*.71);
+        float fray=noise(q*14.79-front.xy*phase*6.);
+        float roll=noise(vec2(dot(q,front.xy)*3.1-phase*4.,dot(q,front.yx)*1.89+clock));
+       air+=breaker*(.076+.71*foam+.37*fray+.29*laceEdge+.72*roll*roll);
+       air+=smoothstep(.67,.93,breaker)*smoothstep(.4,.91,fray+.21*roll)*.65;
+        crest=max(crest,breaker);
+     }
      vec3 pearl=mix(vec3(.61,.738,.719),vec3(1.,.976,.86),lit);
      pearl=mix(pearl,vec3(.944,1.,1.),.47*surge*north);
      whiteWater=clamp(air,0.,1.);spray=crest;
@@ -339,8 +380,8 @@ void main(){
    color+=vec3(.165,.188,.18)*trail*(1.-.7*night);
    color=mix(color,ref,smoothstep(37.,102.,dist));
    if(engraved>1.5){
-     float foot=dist*pixelAngle/max(.069,-r.y);
-     color=inkSea(color,q,slope,clock,chop,spray,whiteWater,trail,amplitude,foot,hash(gl_FragCoord.xy));
+     float foot=dist*pixelAngle/max(.069,incidence);
+     color=inkSea(color,q-sweep*.48,slope,clock,chop,spray,whiteWater,trail,amplitude,foot,hash(gl_FragCoord.xy));
      waterInk=true;
    }
  }
@@ -419,6 +460,7 @@ export function sea(renderer,scene,cam){
    hidden.length=0
  }
  function draw(tide,h){
+   U.front.value.fromArray(arrivalFront(h,U.phase.value))
    U.level.value=tide.height;uniforms.surge.value=tide.surge
    scene.updateMatrixWorld()
    if(needsReflection(cam,tide,h)){

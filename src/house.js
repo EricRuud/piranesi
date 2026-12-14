@@ -749,7 +749,7 @@ export function world(scene){
    }
    return limit
  }
- function collide(pos,previous,swimTime=0){
+ function collide(pos,previous,freeTime=0){
    const r=loaded.get(current.x+','+current.z+'true')
    let x=pos.x-r.group.position.x,z=pos.z-r.group.position.z
    const px=previous?previous.x-r.group.position.x:0
@@ -774,10 +774,9 @@ export function world(scene){
      }
      const d=Math.hypot(b.x-x,b.z-z)
      let reach=radiusAt(b,pos.y)+.31
-     // The water rises under a square capital wider than the shaft.
-     // Follow that overhang outwards before the swimmer's head meets
-     // its underside. Even treading water needs the extra clearance.
-     const crown=b.column&&swimTime>0&&pos.y>11.72&&pos.y<16.83
+     // Keep the head clear of the square capital on a rising tide
+     // and when a released climber falls back past its underside.
+     const crown=b.column&&freeTime>0&&pos.y>11.72&&pos.y<16.83
      if(crown){
         const corner=1.73*d/Math.max(.001,Math.abs(x-b.x),Math.abs(z-b.z))
         const f=Math.min(1,(pos.y-11.72)/2.57)
@@ -787,7 +786,7 @@ export function world(scene){
        // A close study can start within the walking margin. Let the visitor
        // step away naturally without being thrown out on the first input.
        const prior=previous?Math.hypot(b.x-px,b.z-pz):Infinity
-       const radius=Math.min(reach,prior+(crown?swimTime*3.81:0))
+       const radius=Math.min(reach,prior+(crown?freeTime*3.81:0))
        if(d<radius){
           x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d
           // In the moonlit hall the press of figures reaches the west

@@ -787,7 +787,7 @@ export function expedition(scene,heads,space){
           foot.x=p.x+room.x*span
           foot.z=p.z+room.z*span
        }
-       if((foot.x!==last.x||foot.z!==last.z||e.swim&&foot.y>11.72)&&collision){
+       if((foot.x!==last.x||foot.z!==last.z||(e.swim||e.jump)&&foot.y>11.72)&&collision){
           // Clip the approach to the rail before sliding around a
           // column. Otherwise each radial correction can be pushed
           // back through the shaft by the straight railing.
@@ -797,7 +797,7 @@ export function expedition(scene,heads,space){
              foot.x=next.x+room.x*span
              foot.z=next.z+room.z*span
           }
-          collision(foot,last,e.swim?dt:0)
+          collision(foot,last,e.swim||e.jump?dt:0)
        }
        const next=at(foot.x,foot.z)
        if(next.x!==room.x||next.z!==room.z){change(next);enter(next)}

@@ -1215,6 +1215,25 @@ test('the camera can keep looking outward through a release under the capital',(
  assert.ok(space.clip(eye,new T.Vector3(post.x+11.09,2.54,post.z+16.558))<.5)
 })
 
+test('a forward push after dropping from a ruined shaft clears the square capital',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const camera=new T.PerspectiveCamera(52,16/9,.065,245)
+ const h=atlas[16]
+ for(const dt of [1/15,1/60])for(const side of [-1,1]){
+   const run=walkFrom(space,walker,h,-12,-6+side*2.81,side>0?0:Math.PI,14,dt)
+   walker.foot.y=12.13
+   for(let i=0;i<3/dt&&walker.foot.y<14.46;i++)run(dt,{grapple:true,forward:1,sprint:true})
+   assert.ok(walker.grip?.block?.column&&walker.foot.y>=14.46)
+   for(let i=0;i<.96/dt;i++){
+      const p=run(dt,{action:i===0?'press':null,forward:1,right:-.31,sprint:true})
+      walker.pose(i*dt,camera,p.yaw,p.pitch,space.clip,14)
+      if(i*dt>.133&&p.y>14.25)assert.ok(Math.max(Math.abs(p.x+12),Math.abs(p.z+6))>1.94)
+      assert.ok(Math.hypot(camera.position.x-walker.foot.x,camera.position.z-walker.foot.z)>.67)
+   }
+   assert.ok(walker.foot.y<12)
+ }
+})
+
 test('a steep look past the leaves keeps the climber in view around the end bay',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[1],torso=new T.Vector3()

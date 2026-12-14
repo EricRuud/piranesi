@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {archFace,archPassage,brokenPier,columnFace,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace,wedgeGap} from '../src/grips.js'
+import {archFace,archPassage,brokenPier,columnFace,columnRoute,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace,wedgeGap} from '../src/grips.js'
 import {rubbleField} from '../src/rubble.js'
 import {atlas} from '../src/atlas.js'
 import {bedside} from '../src/arrival.js'
@@ -257,6 +257,18 @@ test('catching a column from a fallen shaft starts on the near face',()=>{
  assert.ok(Math.abs(grip.z-start.z)<.01)
  assert.ok(grip.x>b.x+1)
  columnFace(grip,10)
+ assert.ok(Math.abs(grip.x-b.x)<.01)
+})
+
+test('a slab against the far side of the shaft delays the turn until the feet clear it',()=>{
+ const b={...column,climb:16.68},start={x:b.x+2.15,z:b.z}
+ const field=rubbleField()
+ field.add(new T.BoxGeometry(),null,b.x+.9,3,b.z-1.2,1.4,6,.6)
+ const grip=masonry({kind:'ruin'},[b],start,3.4,-Math.PI/2,field)
+ columnRoute(grip,field)
+ columnFace(grip,5.91)
+ assert.ok(Math.abs(grip.z-b.z)<.01)
+ columnFace(grip,9)
  assert.ok(Math.abs(grip.x-b.x)<.01)
 })
 

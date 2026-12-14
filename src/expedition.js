@@ -3,7 +3,7 @@ import {
   stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
   stairReach,stairVault,stairWash,upperBounds,upperFloor
 } from './upper.js'
-import {wallFace,archFace,archPassage,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
+import {wallFace,archFace,archPassage,crest,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving} from './lower.js'
@@ -297,8 +297,11 @@ export function expedition(scene,heads,space){
          wallFace(r,height)
        }
        if(r.block?.column||r.block?.arch){
-         if(r.block.column){stairGrip(room,r);columnFace(r,height)}
-         else archFace(r,height)
+         if(r.block.column){
+           stairGrip(room,r)
+           if(terrain)columnRoute(r,terrain)
+           columnFace(r,height)
+         }else archFace(r,height)
          yaw=atan2(-r.dx,-r.dz)
        }
        const q=point(r,.424,v)

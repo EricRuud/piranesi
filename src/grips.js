@@ -222,12 +222,29 @@ function columnLanding({block,exit}){
  return {x:block.x+sign(block.x)*.84,z:block.z+2.26*exit}
 }
 
+function turnToExit(r){
+ const delta=atan2(0,-r.exit)-r.angle
+ return atan2(sin(delta),cos(delta))
+}
+
+// In a cleft, climb straight until there is room to round the shaft.
+// Sliding one coordinate along the debris while turning the other cuts
+// across the inside of the column. Sample the intended arc at boot level.
+export function columnRoute(r,terrain){
+ const arc=turnToExit(r),b=r.block
+ const samples=Math.ceil(abs(arc)*14)
+ for(let n=1;n<=samples;n++){
+   const t=r.angle+arc*n/samples
+   const height=terrain.height(b.x-1.52*sin(t),b.z-1.52*cos(t))
+   r.turnFrom=max(r.turnFrom,min(10.04,height+.08))
+ }
+}
+
 // Follow the taper of the shaft and the projecting cornice. Keep a
 // constant reach to the surface as the character moves around the column.
 export function columnFace(r,y){
  const b=r.block
- const end=atan2(0,-r.exit),arc=atan2(sin(end-r.angle),cos(end-r.angle))
- const turn=r.angle+arc*ease((y-(r.turnFrom??.1))/2.77)
+ const turn=r.angle+turnToExit(r)*ease((y-(r.turnFrom??.1))/2.77)
  const foot=ease((y-.65)/.97),cap=ease((y-12.12)/1.6)
  r.curve=foot*(1-cap)
  const radius=1.17+.29*(1-foot)+.54*ease((y-13.9)/1.32)+r.curve*(fluting(y)-1.17)

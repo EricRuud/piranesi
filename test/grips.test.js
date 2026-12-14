@@ -5,6 +5,9 @@ import {archFace,brokenPier,columnFace,crest,galleryOpening,masonry,outerGallery
 import {rubbleField} from '../src/rubble.js'
 import {atlas} from '../src/atlas.js'
 import {bedside} from '../src/arrival.js'
+import {projection,springing} from '../src/springing.js'
+import {traveller} from '../src/travellers.js'
+import {purchase} from '../src/motion.js'
 
 const home=atlas.find(h=>h.kind==='bed')
 const column={x:-12,z:18,r:1.68,min:-8,max:50,column:true,climb:24}
@@ -22,11 +25,40 @@ test('one grip at the sleeping place leads around the arch and over the rail in 
     const foot={x:grip.x-.424*grip.dx,z:grip.z-.424*grip.dz}
     assert.ok(Math.abs(Math.hypot(grip.dx,grip.dz)-1)<1e-6)
     if(previous)assert.ok(Math.hypot(previous.x-foot.x,previous.z-foot.z)<.05)
-    if(u>15.2&&u<23.1)assert.ok(Math.abs(foot.x)<10.4)
+    if(u>15.2)assert.ok(Math.abs(foot.x+12-projection(u+.93)-.424)<1e-6)
     previous=foot
  }
  const down=masonry(home,[column],grip.end,24,0)
  assert.ok(Math.hypot(grip.x-down.x,grip.z-down.z)<.001)
+})
+
+test('the upper climb clears the capital and finds stone all the way to the rail',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const point=new T.Vector3()
+ for(const s of [-1,1])for(const exit of [-1,1]){
+    const x=s*12,z=18
+    const r={block:{x,z,column:true},angle:exit>0?Math.PI:0,exit,height:24}
+    const blocks=[]
+    springing((x,y,z,w,h,d)=>blocks.push(new T.Box3().setFromCenterAndSize(
+       new T.Vector3(x,y,z),new T.Vector3(w,h,d))),x,z)
+    const capital=new T.Box3().setFromCenterAndSize(new T.Vector3(x,16.48,z),new T.Vector3(3.46,.4,3.46))
+    for(let i=0;i<=245;i++){
+       const y=14.25+.04*i,gap=.424+.021*Math.cos(4*Math.PI*y)
+       columnFace(r,y)
+       body.root.position.set(r.x-gap*r.dx,y,r.z-gap*r.dz)
+       body.root.rotation.y=Math.atan2(r.dx,r.dz)
+       body.pose({time:i*.04,wallY:y,climb:1,gap,top:crest(r)})
+       body.neck.localToWorld(point.set(0,.15,.024))
+       assert.ok(capital.distanceToPoint(point)>.14)
+       assert.ok(blocks.every(b=>b.distanceToPoint(point)>.14))
+       if(y<15.32)continue
+       for(const {s,fore} of body.sides){
+          if(purchase(y,s,true).lift)continue
+          fore.localToWorld(point.set(-s*.016,-.401,0))
+          assert.ok(blocks.some(b=>b.distanceToPoint(point)<.07),'no purchase at '+y)
+       }
+    }
+ }
 })
 
 test('a leap to a pillar cannot pass through intervening debris',()=>{

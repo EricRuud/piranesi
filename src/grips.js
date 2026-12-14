@@ -1,6 +1,7 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
 import {ease,fluting} from './motion.js'
+import {projection} from './springing.js'
 const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
 
 // The parapet is a second handhold above the pavement. A climb finishes
@@ -185,15 +186,15 @@ export function columnFace(r,y){
  const angle=turn+(r.around||0)/(radius+.424)
  r.dx=sin(angle);r.dz=cos(angle)
  r.x=b.x-radius*r.dx;r.z=b.z-radius*r.dz
- if(r.height===24&&y>12.85){
+ if(r.height===24&&y>12.6){
    // The arch spans the entire depth of the column above the capital.
    // Traverse its inner corner before reaching the underside of the vault.
-   const u=ease((y-12.85)/2.34),s=sign(b.x)
+   const u=ease((y-12.6)/2.19),s=sign(b.x)
    const bend=atan2(s*u,-r.exit*(1-u))
    r.dx=sin(bend);r.dz=cos(bend)
-   const overhang=1.7-.42*ease((y-16)/1.4)+.29*ease((y-19.9)/1.52)
-   r.x=b.x-s*u*(overhang-.92*ease((y-23.19)/.92))
-   const offset=radius+.38*u*(1-u)+u*.55*ease((y-19)/3)
+   const overhang=projection(y+.93)
+   r.x=b.x-s*u*overhang
+   const offset=radius-.4*u*(1-u)+u*.55*ease((y-19)/3)
    // The end bays meet the transverse gallery. Pass inside its corner
    // before turning onto the railing, with room for a shoulder on either side.
    const outer=abs(b.z)===18&&sign(b.z)===r.exit

@@ -1,5 +1,6 @@
 import {sidePaving,stairStone,upperFloor} from './upper.js'
 import {outerGallery,radiusAt} from './grips.js'
+import {springing} from './springing.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
@@ -376,6 +377,7 @@ function room(h,near,adjacent){
      box(x,16.48,z,3.46,.4,3.46)
      if(!ruin){
        put(disk,M.stone,x,32,z,.94,18,.94)
+       if(near)springing(box,x,z)
        if(near&&!['bulls','moon','giants','lake'].includes(kind))for(let j=0;j<4;j++){
          const y=3+j*3.08
          box(x-s*1.04,y,z,1.51,.24,1.93)
@@ -410,8 +412,8 @@ function room(h,near,adjacent){
      }
    }
    if(!ruin){
-     box(12*s,22.32,0,2.67,1.2,48)
-     box(12*s,23.06,0,3.11,.31,48,grey)
+     box(12.24*s,22.32,0,2.16,1.2,48)
+     box(12.4*s,23.06,0,2.31,.31,48,grey)
    }
    if(kind==='bulls'){
      for(const t of [-1,1])for(let [k,[x,z]] of [[s<0&&t>0?20.125:19.15,12],[8.5,18]].entries()){

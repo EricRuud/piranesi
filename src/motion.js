@@ -2,6 +2,7 @@
 // before bearing and world translation. Each elbow or knee moves in the
 // plane defined by its socket, end target and preferred bend direction.
 import * as T from '../vendor/three.module.min.js'
+import {projection} from './springing.js'
 const {sin,cos,PI,min,max,sqrt,floor}=Math
 const tau=2*PI
 export function ease(x){x=min(1,max(0,x));return x*x*(3-2*x)}
@@ -83,6 +84,7 @@ export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0,
  const high=rail?top-.006+.04*hand.lift:min(hand.height,top-.025)
  const radius=fluting(y)
  const bendAt=(x,h)=>{
+    if(top>25&&!rail&&y>14.64)return (projection(y+.93)-projection(h))*ease((y-14.64)/.78)
     const level=fluting(h-1)
     return curve*(radius-sqrt(max(.001,level*level-x*x)))
  }
@@ -91,14 +93,22 @@ export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0,
  const x=s*(.264+.042*hand.lift)+fingers.shift
  dest.set(x,high-y,distance-.012+bendAt(x,high)-.118*hand.lift)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
+ // A reaching shoulder lifts with the upper arm, especially when a
+ // course recedes from the one underfoot.
+ arm.position.y+=weight*.067*ease((dest.distanceTo(arm.position)-.636)/.13)
  axis.set(s*.64,-1.36,-.21)
  solve(arm,fore,dest,axis,.398,weight)
  inverse.copy(hip.quaternion).invert()
  const plant=s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
  const base=rail?top-1.35+.064*boot.lift:boot.height
  const ankle=base+(top+.109-base)*plant
+ const undercut=top>25&&!rail?ease((y-13.73)/.86)*ease((16.25-y)/.72):0
  const shoe=s*(.164+.072*boot.lift)+toe.shift*.68
- dest.set(shoe,ankle-y,distance-.214+bendAt(shoe,ankle)-.079*boot.lift+.37*plant)
+ // Under the projecting stone there is no vertical face to step on.
+ // Brace one leg inward, let the other swing, then catch the next lip.
+ const drop=s>0?.322:.118
+ const depth=distance-.214+bendAt(shoe,ankle-.074)-.079*boot.lift+.37*plant
+ dest.set(shoe,ankle-y+(drop-ankle+y)*undercut,depth+undercut*(s>0?.26:-.27))
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(s*.93,.05,.98)
  solve(thigh,shin,dest,axis,.427,weight)

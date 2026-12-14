@@ -324,12 +324,18 @@ export function expedition(scene,heads,space){
           delta/=hypot(1,6*t*(1-t)*(exit-start)/(19.9-from))
        }
        const sideStep=shimmy*dt
-       const cornerBay=a.block?.column&&a.height===24&&abs(a.block.z)===18&&Math.sign(a.block.z)===a.exit
-       const width=cornerBay?a.width-.42*ease((foot.y-17)/2.22):a.width
+       // The route narrows at the capital and the newel. Bring a lateral
+       // traverse back to the face before turning onto the round shaft.
+       let width=a.width
+       if(a.block?.column&&a.height===24){
+          const end=abs(a.block.z)===18&&Math.sign(a.block.z)===a.exit
+          const middle=ease((foot.y-14.9)/1.09)*ease((21.81-foot.y)/1.29)
+          width=ease((foot.y-12.6)/1.83)*((end?.095:.19)+(end?.025:.12)*middle)
+       }
        let v=clamp(side(l,a)+sideStep,-width,width)
-       if(a.block?.column&&foot.y<12.85){
+       if(a.block?.column&&foot.y<12.6){
           // Travel round the shaft instead of sliding off its tangent.
-          const extent=.77*ease((12.85-foot.y)/1.22)
+          const extent=.77*ease((12.6-foot.y)/1.22)
           a.around=clamp((a.around??0)+sideStep,-extent,extent)
           v=0
        }else a.around=0

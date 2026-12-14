@@ -244,6 +244,7 @@ export function traveller(scene,face,guest=false){
       thigh.rotation.set(-knee*.5-a*(.486+.316*run)*gait-jump*(s===1?.81:-.32)+swim*(.146*sin(kick)*drive+.232*a*(1-drive)),0,s*(.047+(.284-.247*drive)*swim))
       shin.rotation.set(knee,0,0)
       foot.rotation.set(-knee*.62+.32*a*gait+swim*(.33+.81*drive+.095*sin(kick-1.4)),0,0)
+      arm.position.y=.405
       arm.rotation.set(0,0,s*(.132+.036*breath+.185*jump+.091*climb+guest*.041))
       arm.rotation.x=.143+a*(.438+.34*run)*gait+run*.363*gait-climb*(2.16+.69*a)-.97*reach-.44*jump+s*jump*.69+swim*(.163+1.6*cos(step+s*PI*.5))
       fore.rotation.set(-.247-.21*gait-.81*run*gait-.433*climb-.324*jump,0,0)
@@ -267,5 +268,5 @@ export function traveller(scene,face,guest=false){
    }
  }
  pose()
- return {root,pose,sides}
+ return {root,pose,sides,neck}
 }

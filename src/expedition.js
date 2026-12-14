@@ -318,7 +318,9 @@ export function expedition(scene,heads,space){
    const stair=!grabOnly&&flightAt(l,yaw,edge)
    if(stair){
      resetMotion()
-     e.stairs={...stair,from:foot.clone(),t:0,rate:0}
+     const q=tread(stair)
+     const approach=hypot(l.x-q.x,foot.y-q.y,l.z-q.z)
+     e.stairs={...stair,from:foot.clone(),t:0,rate:0,duration:max(.35,approach/2.14)}
      e.velocity=e.speed=0
      return yaw
    }
@@ -462,16 +464,22 @@ export function expedition(scene,heads,space){
       }
     }else if(e.stairs){
       const flight=e.stairs
-      flight.t=min(1,flight.t+dt/.36)
-      flight.rate+=(clamp(forward,-1,1)*flight.direction*(sprint?4.66:2.33)-flight.rate)*(1-Math.exp(-12*dt))
+      // Step across to the first tread before taking a full stride
+      // along the spiral. The two motions share a single pace.
+      flight.t=min(1,flight.t+dt/flight.duration)
+      const join=ease(flight.t)
+      const strideRate=clamp(forward,-1,1)*flight.direction*(sprint?4.66:2.33)
+      flight.rate+=(strideRate*join-flight.rate)*(1-Math.exp(-12*dt))
       const advance=flight.rate*dt
       flight.d=clamp(flight.d+advance,-2.22,flight.length+1.47)
       const q=tread(flight),ahead=tread({...flight,d:flight.d+.49*flight.direction})
       const pos=new T.Vector3(room.x*span+q.x,q.y,room.z*span+q.z)
-      foot.lerpVectors(flight.from,pos,ease(flight.t))
+      last.copy(foot)
+      foot.lerpVectors(flight.from,pos,join)
       e.heading=target(e.heading,atan2(ahead.x-q.x,ahead.z-q.z),1-Math.exp(-10*dt))
-      e.speed=abs(flight.rate)
-      e.stride+=abs(advance)*3.29
+      const distance=foot.distanceTo(last)
+      e.speed=dt?distance/dt:0
+      e.stride+=distance*3.29
       const step=Math.floor(e.stride/PI+.5)
       if(previousStep!==step)contact(time,w.height>foot.y&&w.height>-8,step%2?-1:1,.73)
       previousStep=step

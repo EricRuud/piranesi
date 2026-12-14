@@ -387,6 +387,22 @@ test('a swimmer meets the spiral at the inner lip and can climb all the way out'
  }
 })
 
+test('joining the spiral from the side takes one stride at a time',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,60,120])for(const [x,y,z] of [[1.12,-32,5.93],[-1.17,0,7.37]]){
+    const run=walkFrom(space,walker,atlas[40],x,z,.87,14,1/fps,y)
+    assert.equal(run(0).near,'stairs')
+    let previous=run(0,{action:'press'})
+    for(let i=0;i<fps*1.6;i++){
+       const next=run(1/fps,{forward:1,sprint:true})
+       const speed=fps*Math.hypot(next.x-previous.x,next.y-previous.y,next.z-previous.z)
+       assert.ok(speed<=6.35, speed)
+       previous=next
+    }
+    assert.ok(y===0?previous.y<-.45:previous.y>y+.45)
+ }
+})
+
 test('the spiral waits at both landings until a held direction is released',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const fps of [15,60]){

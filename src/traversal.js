@@ -45,7 +45,7 @@ export function traversal(walker){
      miss=buffer=0
      if(walker.approach){manual=false;landing=null}
      if(walker.grip||walker.mantle?.r){
-       face(turn(facing-yaw),pitch)
+       face(turn(facing-yaw),pitch,walker.grip?.rail?.open?-.237:.125)
      }
    }else if(mode==='press'&&walker.velocity>0){
      // Leave the hands open through the apex of a jump, even on a tap.
@@ -74,7 +74,7 @@ export function traversal(walker){
       // As the weight passes onto the upper foot, look down over the
       // coping. Otherwise the rail can completely hide the landing.
       const level=mantle.r.block?.column&&mantle.r.height===24
-      const target=level?-.37:mantle.r.block?.arch?-.31:-.11
+      const target=mantle.r.rail?.open?-.18:level?-.37:mantle.r.block?.arch?-.31:-.11
       mantle.firstPitch??=pitch
       pitch=mantle.firstPitch+(target-mantle.firstPitch)*ease((mantle.t-.23)/.77)
       align=null

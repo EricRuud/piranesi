@@ -232,6 +232,23 @@ function handrail(blocks,p){
    rail:{low,high,centre,start:p.z,rate:0,lateral:0,lip:1.62}}
 }
 
+// On the open span over a doorway the hands catch the paving itself.
+// There is no continuous post below it. Keep both shoulders clear of
+// the stepped corbels and leave room for the marked north ascent.
+export function galleryLip(h,p,y,marked){
+ if(h.kind==='lake'||h.kind==='ruin'||y>23.89||y<22.35)return
+ const dz=sign(p.z),d=19.8-abs(p.z)
+ if(d<0||d>1.65||abs(p.x)>5.76)return
+ let left=-5.76,right=5.76
+ if(dz<0&&marked){
+    if(p.x<marked.x)right=marked.x-marked.width-.74
+    else left=marked.x+marked.width+.74
+    if(p.x<left||p.x>right)return
+ }
+ return {x:p.x,z:dz*19.8,dx:0,dz,width:0,height:24,transfer:22.035,end:{x:p.x,z:dz*21.21},
+    rail:{open:true,low:{x:left},high:{x:right},centre:(left+right)/2,start:p.x,rate:0,lateral:0,lip:0}}
+}
+
 export function traverseRail(grip,dt,right,down,sprint){
  const rail=grip.rail
  const {low,high,centre,start}=rail
@@ -240,7 +257,7 @@ export function traverseRail(grip,dt,right,down,sprint){
  const target=last<=centre?low:high
  // S follows the rail towards a column. Lateral input always takes
  // priority, including when the player changes their mind halfway.
- const follow=down&&abs(right)<.15
+ const follow=down&&!rail.open&&abs(right)<.15
  const direction=follow?sign(target[axis]-last):right*side
  rail.rate+=(direction*(sprint?2.02:1.13)-rail.rate)*(1-Math.exp(-12*dt))
  grip[axis]=grip.end[axis]=min(high[axis],max(low[axis],last+dt*rail.rate))

@@ -147,22 +147,28 @@ export function onStone(limb,hip,chest,scale,hold){
  axis.set(s*.64,-1.36,-.21)
  solve(arm,fore,dest,axis,.398,weight,s,true,hold.dome)
  inverse.copy(hip.quaternion).invert()
- const plant=s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
- const base=rail?top-1.35+.064*boot.lift:boot.height
- const tuck=s>0?ease((mantle-.056)/.413):ease((mantle-.19)/.466)
- const ankle=max(y+.085,base+(top+.109-base)*tuck+.51*tuck*(1-tuck))
+ const plant=rail?.open?ease((mantle-(s>0?.42:.58))/.18):s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
+ // On a bare edge the legs hang free below the stone. Let one
+ // knee fold and the trailing heel swing as the hands move along it.
+ const hang=rail?.open
+ const sway=hang?.071*sin(v*5.31)*rail.rate:0
+ const base=hang?top-(s>0?1.58:1.834)+s*sway:rail?top-1.35+.064*boot.lift:boot.height
+ const tuck=hang?ease((mantle-(s>0?.023:.18))/(s>0?.353:.36)):s>0?ease((mantle-.056)/.413):ease((mantle-.19)/.466)
+ const crown=hang?.192-.077*ease((mantle-.583)/.1):.109
+ const ankle=max(y+.085,base+(top+crown-base)*tuck+.51*tuck*(1-tuck))
  const undercut=top>25&&!rail?ease((y-13.73)/.86)*ease((16.25-y)/.72):0
  const shoe=s*(.164+.072*boot.lift)+toe.shift*.68
  // Under the projecting stone there is no vertical face to step on.
  // Brace one leg inward, let the other swing, then catch the next lip.
  const drop=s>0?.322:.118
- const depth=distance-.214+bendAt(shoe,ankle-.074)-.079*boot.lift+.37*plant
+ const trail=hang?(s>0?.292:.455)*(1-tuck)+.241*tuck*(1-plant):0
+ const depth=distance-.214-trail+bendAt(shoe,ankle-.074)-.079*boot.lift+.37*plant
  dest.set(shoe,ankle-y+(drop-ankle+y)*undercut,depth+undercut*(s>0?.26:-.27))
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(s*.93,.05,.98)
  solve(thigh,shin,dest,axis,.427,weight)
  inverse.copy(hip.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert()
- rotation.setFromAxisAngle(pitchAxis,.043+.223*boot.lift)
+ rotation.setFromAxisAngle(pitchAxis,.043+.223*boot.lift+trail*1.18)
  foot.quaternion.slerp(inverse.multiply(rotation),weight)
 }
 

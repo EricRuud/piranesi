@@ -717,6 +717,37 @@ test('reversing after a missed edge clears the opening without snapping back ont
  }
 })
 
+test('catch the open gallery in a fall, traverse, pull up or let go',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,60,120])for(const s of [-1,1]){
+    const start=()=>walkFrom(space,walker,atlas[0],.13,20.045*s,s>0?0:Math.PI,103,1/fps,24)
+    const run=start()
+    const falling=run(.44,{forward:1})
+    assert.equal(falling.near,'catch')
+    const hanging=run(.96,{action:s>0?'grab':'press'})
+    assert.equal(hanging.near,'hanging')
+    assert.ok(hanging.y>22&&hanging.y<22.2)
+    const across=run(1.29,{right:1})
+    assert.ok((hanging.x-across.x)*s>1.22)
+    assert.equal(across.y,hanging.y)
+    const over=run(1.5,{forward:1})
+    assert.equal(over.y,24)
+    assert.ok(Math.abs(across.x-over.x)<.1&&s*over.z>20)
+    assert.ok(s*Math.cos(over.yaw)<-.98)
+
+    const sprint=start()
+    sprint(.31,{forward:1,sprint:true})
+    const saved=sprint(2.31,{action:'grab',grapple:true})
+    assert.equal(saved.y,24)
+    assert.ok(saved.z*s>20)
+    const drop=start()
+    drop(.44,{forward:1})
+    drop(.32,{action:'grab',grapple:true})
+    const below=drop(1.55,{action:'press',grapple:true})
+    assert.ok(below.y<14&&!walker.grip&&!walker.mantle)
+ }
+})
+
 test('a gallery fall disturbs the water only at entry and leaves the wake behind',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[0]

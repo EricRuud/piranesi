@@ -74,9 +74,11 @@ for(const capture of shots){
     if(!capture.resume){
        path.reset()
        follow={yaw,pitch,phase}
-       expeditionMode.start(h,x,z,yaw,y)
+       // Live inputs begin where the game would actually place the feet,
+       // including a flooded landing. Staged poses can use any altitude.
+       expeditionMode.start(h,x,z,yaw,y,capture.input?.live?phase:undefined)
        Object.assign(expeditionMode,opts)
-       expeditionMode.foot.y=y
+       if(!capture.input?.live)expeditionMode.foot.y=y
     }
     if(capture.input){
        const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,turn=0,tilt=0,live=false}=capture.input

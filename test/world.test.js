@@ -12,6 +12,7 @@ import {expedition} from '../src/expedition.js'
 import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
+import {stairStone} from '../src/upper.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
 import {boreHeight} from '../src/motion.js'
@@ -470,5 +471,24 @@ test('a rising wave carries a resting swimmer without turning the drift into a c
    }
    const drift=run(dt,{phase:115}).z+.6
    assert.ok(drift>.4&&drift<1.3,'current carried swimmer '+drift)
+ }
+})
+
+test('a swimmer under the grand stair clears the stone as the water rises',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),h=atlas[0]
+ for(const [x,z,yaw] of [[16,5,-Math.PI/2],[-16,5,Math.PI/2],[-15.63,8.87,0],[16.94,-5,0]]){
+   for(const fps of [15,60]){
+     const dt=1/fps,run=walkFrom(space,walker,h,x,z,yaw,103,dt)
+     for(let i=0;i<=fps*17;i++){
+       const t=i/fps,phase=103+t
+       const p=run(i?dt:0,{phase})
+       walker.pose(t,cam,p.yaw,p.pitch,space.clip,phase)
+       assert.ok(!stairStone(h,p.x,p.y+1.44,p.z))
+       const eye=cam.position
+       assert.ok(!stairStone(h,eye.x-h.x*span,eye.y,eye.z-h.z*span))
+       assert.ok(walker.speed<.01)
+     }
+   }
  }
 })

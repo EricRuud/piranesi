@@ -40,6 +40,56 @@ export function stairStone(h,x,y,z){
  return across<2.12&&above> -1.08&&above<.09
 }
 
+// As the gap under a stair gets shallower, a swimmer can still turn
+// toward either bank. Clear the soffit before the tide reaches head
+// height. Coming from above, stay on the clear side of the handrail.
+export function stairPassage(h,p,y,crest=y){
+ const x=abs(p.x)-16
+ if(abs(x)>=2.51||abs(p.z)>20||!sideStair(h,p.x))return
+ const gap=.6*(20-p.z)-y
+ if(gap<=-1.32)return
+ let offset=abs(x)
+ if(gap>.44){
+    const headroom=.6*(20-p.z)-max(y,crest)
+    offset=max(offset,2.51*min(1,(5.1-headroom)/2.31))
+ }else if(offset>1.64){
+    offset=offset<2.035?1.64:2.51
+ }
+ p.x=sign(p.x)*(16+(sign(x)||1)*offset)
+}
+
+// When looking along a flight from the water, the shoulder can be just
+// over the stone while the swimmer is clear. Tuck in parallel to the rail.
+export function stairLens(h,p,ray,y){
+ const side=sign(p.x),bank=abs(p.x)-16
+ if(abs(bank)<2.37||abs(bank)>3.5||!sideStair(h,p.x))return
+ const z=p.z+ray.z
+ if(abs(z)>20.4||abs(y-.6*(20-z))>4.5)return
+ const normal=side*sign(bank)
+ const push=2.42-abs(bank)-ray.x*normal
+ if(push>0&&push<1.15)ray.x+=normal*push*min(1,(1.15-push)/.55)
+}
+
+// A retracted lens still has to clear the local waterline. Its path
+// through a rising crest is curved, even with a straight camera boom.
+// Leave a gradually shrinking margin below the soffit and above the rail.
+export function stairReach(h,p,y,ray,limit,minimum){
+ if(abs(abs(p.x)-16)>2.5+abs(ray.x)||abs(p.z)>20+abs(ray.z)||!sideStair(h,p.x))return limit
+ if(abs(y-.6*(20-p.z))>6+abs(ray.y)+.6*abs(ray.z))return limit
+ for(let i=1;i<=18;i++){
+   const t=i/18
+   if(t-1/18>=limit)break
+   const x=p.x+t*ray.x,z=p.z+t*ray.z,across=abs(abs(x)-16)
+   if(across>=2.39||abs(z)>20)continue
+   const high=max(y+t*ray.y,minimum(x,z))
+   const above=high-.6*(20-z)
+   const lo=across>2.17?-.41:-1.13,hi=across>1.73?1.27:.14
+   const gap=max(0,lo-above,above-hi)
+   limit=min(limit,(i-1)/18+gap*.8)
+ }
+ return limit
+}
+
 // The long transverse arches are hollow underneath. A solid rectangle
 // here would obscure a whole bay. Include the carved soffit and the
 // projecting trim at both edges of each curved band.

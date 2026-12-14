@@ -1,5 +1,5 @@
 import {doorway,previewBoom,shoulder} from './shoulder.js'
-import {stairHeight,stairVault,upperBounds,upperFloor} from './upper.js'
+import {stairHeight,stairLens,stairPassage,stairReach,stairVault,upperBounds,upperFloor} from './upper.js'
 import {wallFace,archFace,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
@@ -121,7 +121,12 @@ export function expedition(scene,heads,space){
     if(phase!==undefined){
        const w=localTide(phase,h,foot)
        const line=w.height+frontAt(arrivalFront(h,phase),foot.x,foot.z,w.height).lift-draft
-       if(w.height> -8&&line>floor){foot.y=line;e.swim=1}
+       if(w.height> -8&&line>floor){
+          const p={x,z}
+          stairPassage(h,p,line,w.height+arrivalFront(h,phase)[3]*1.19-draft)
+          foot.set(h.x*span+p.x,line,h.z*span+p.z)
+          e.swim=1
+       }
     }
     fall=0
  }
@@ -415,7 +420,12 @@ export function expedition(scene,heads,space){
        const drift=incoming&&incoming[3]?current(incoming,foot,w.height):null
        const ux=vx+(drift?.x||0),uz=vz+(drift?.z||0)
        foot.x+=ux*dt;foot.z+=uz*dt
-       if((abs(ux)+abs(uz)>.00001)&&collision){
+       if(e.swim){
+          const p=local(foot,room)
+          stairPassage(room,p,foot.y,w.height+incoming[3]*1.19-draft)
+          foot.x=p.x+room.x*span
+       }
+       if((foot.x!==last.x||foot.z!==last.z)&&collision){
           // Clip the approach to the rail before sliding around a
           // column. Otherwise each radial correction can be pushed
           // back through the shaft by the straight railing.
@@ -478,7 +488,7 @@ export function expedition(scene,heads,space){
        e.swim=+(swimming&&foot.y<=support+.01)
        e.jump=+(fall>.066)
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
-       const through=drift?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-drift.x*dt,foot.z-last.z-drift.z*dt)):travelled
+       const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))
        const run=clamp((e.speed-3)/3.6,0,1)
        if(!e.jump)e.stride+=e.swim?dt*(2.14+1.57*e.speed):travelled*(3.29-run*1.27)
@@ -605,10 +615,24 @@ export function expedition(scene,heads,space){
        offset+=.016*weight*sin(e.stride)
     }
     const rails=ledges(room)
+    const water=phase!==undefined&&stepped?localTide(phase,room,foot):null
+    const front=water&&arrivalFront(room,phase)
+    function eyeHeight(x,z){
+       const base=foot.y+(afloat?1.56:.32)
+       if(!water||water.height<=-8||base>water.height+5)return base
+       const wash=frontAt(front,x,z,water.height)
+       const crest=boreHeight(x,z,phase,water.surge)
+       return max(base,water.height+wash.clearance+.24+max(0,crest))
+    }
+    const clearance=(x,z)=>eyeHeight(x+room.x*span,z+room.z*span)
     function probe(tilt,final,reach){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
        doorway(l,lens)
+       // Test the elevated sightline as well as the natural boom.
+       // The tide may have raised the camera into the stair railing.
+       if(afloat)stairLens(room,l,lens,aim.y+lens.y)
        let limit=clip?clip(aim,lens,wall?.block):1
+       if(water&&aim.y<water.height+4)limit=stairReach(room,l,aim.y,lens,limit,clearance)
        for(const r of rails){
          if(foot.y>r.height-1.46)continue
          for(let i=1;i<=12;i++){
@@ -620,16 +644,7 @@ export function expedition(scene,heads,space){
     }
     const {tilt,fraction}=cameraArm.sample(t,bearing,probe)
     cam.position.copy(aim).addScaledVector(lens,fraction)
-    cam.position.y=max(foot.y+(afloat?1.56:.32),cam.position.y)
-    if(phase!==undefined&&stepped){
-       const water=localTide(phase,room,foot),level=water.height
-       if(level>-8){
-          const {x,z}=cam.position
-          const wash=frontAt(arrivalFront(room,phase),x,z,level)
-          const crest=boreHeight(x,z,phase,water.surge)
-          cam.position.y=max(cam.position.y,level+wash.clearance+.24+max(0,crest))
-       }
-    }
+    cam.position.y=max(eyeHeight(cam.position.x,cam.position.z),cam.position.y)
     cam.rotation.set(tilt,yaw,0,'YXZ')
     // Behind a tight handhold the eye can be almost level with a
     // shoulder even when the pitched boom is long. Use head clearance,

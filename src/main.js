@@ -129,6 +129,19 @@ function home(){
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
+ const walks={
+   BridgeWalk:[30,6.48,3.12,0],
+   TwoStoreys:[12,-6.2,-6,Math.PI/2],
+   ArcadeWalk:[33,2.8,8.81,-Math.PI/2],
+   NarrowWalk:[25,3.6,4.14,-Math.PI/2]
+ }
+ if(Object.hasOwn(walks,name)){
+    const [i,x,z,bearing]=walks[name]
+    walking=true;phase=14
+    travel(atlas[i])
+    yaw=bearing;onFoot(x,z);pitch=-.1
+    return
+ }
  const index={EastWash:0,Breaker:0,Blast:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14

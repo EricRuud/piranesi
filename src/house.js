@@ -724,7 +724,10 @@ export function world(scene){
        // The body can touch a projecting capital. An outward sightline
        // from that face is clear, but looking back through it is not.
        let away=0
-       if(b===gripped||b.column){
+       // A climber can find a foothold on rubble beside an arch
+       // before clearing its pier. Releasing the hands must not
+       // change which side of the pier can see the shoulder.
+       if(b===gripped||b.column||b.arch){
           const a=u-t*delta.x,c=v-t*delta.z
           const outward=a*delta.x+c*delta.z
           if(outward>=0&&(!crown||delta.y<=0||eye.y>=15.85)){

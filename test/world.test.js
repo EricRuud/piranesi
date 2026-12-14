@@ -1059,6 +1059,22 @@ test('the lens clears the square footing and balustrade above the narrowing shaf
  }
 })
 
+test('the view stays clear when a boot finds rubble beside a broken pier',()=>{
+ const space=world(new T.Scene())
+ // Two approaches from opposite faces, at different heights above the floor.
+ for(const [id,x,y,z] of [[48,7.445,2.126,3.089],[39,8.604,5.354,-11.273]]){
+    const h=atlas[id]
+    space.enter(h)
+    const pier=space.blocks().find(b=>b.arch)
+    const eye=new T.Vector3(h.x*span+x,y+1.33,h.z*span+z)
+    const away=new T.Vector3(x-pier.x,.07,z-pier.z).normalize().multiplyScalar(2.5)
+    const free=space.clip(eye,away,pier)
+    assert.ok(free>.8)
+    assert.equal(space.clip(eye,away),free)
+    assert.ok(space.clip(eye,away.negate())<.2)
+ }
+})
+
 test('the camera can keep looking outward through a release under the capital',()=>{
  const space=world(new T.Scene()),h=atlas[6]
  space.enter(h)

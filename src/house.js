@@ -13,6 +13,7 @@ import {snowdrifts} from './winter.js'
 import {cacheOfBooks} from './journals.js'
 import {strand,belongings,trail} from './tideline.js'
 import {galleryParts,order} from './galleries.js'
+import {deckGap} from './arcades.js'
 import {shellfish} from './littoral.js'
 import {remembrance,chess} from './keepsakes.js'
 import {nest} from './nest.js'
@@ -100,7 +101,7 @@ function room(h,near,adjacent){
  const tile=(x,y,z,w,a,d,c)=>put(cube,M.pavement,x,y,z,w,a,d,c)
  const round=(x,y,z,r,a,c)=>put(disk,M.stone,x,y,z,r,a,r,c)
  const ball=(x,y,z,w,a,d,c,r,rx,rz)=>put(sphere,M.stone,x,y,z,w,a,d,c,r,rx,rz)
- const blocks=[],figures=[]
+ const blocks=[],figures=[],decks=[]
  const lake=kind==='lake',ruin=lake||kind==='ruin',moon=kind==='moon'
  const rubble=ruin&&near?rubbleField(blocks):null
  const stairs=seaStairs(h),stairCount=stairs.length
@@ -497,7 +498,7 @@ function room(h,near,adjacent){
      }
    }
  }
- if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks})
+ if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
  if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,lake})
@@ -626,7 +627,7 @@ function room(h,near,adjacent){
    }
  }
  finish()
- return {group,blocks,figures,h,near,rubble}
+ return {group,blocks,figures,h,near,rubble,decks}
 }
 export function world(scene){
  const loaded=new Map()
@@ -683,6 +684,11 @@ export function world(scene){
         if(gap<.31)limit=Math.min(limit,(i-1)/18+gap/.31)
      }
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
+     for(const deck of r.decks){
+        const gap=deckGap(deck,x,y,z)-.155
+        if(gap<=0)return (i-1)/18
+        if(gap<.38)limit=Math.min(limit,(i-1)/18+gap/.38)
+     }
      for(const b of r.blocks){
        if(b.arch){
           const gap=wedgeGap(b,x,y,z)-.058
@@ -709,7 +715,7 @@ export function world(scene){
    }
    return limit
  }
- function collide(pos,previous){
+ function collide(pos,previous,swimTime=0){
    const r=loaded.get(current.x+','+current.z+'true')
    let x=pos.x-r.group.position.x,z=pos.z-r.group.position.z
    const px=previous?previous.x-r.group.position.x:0
@@ -723,12 +729,21 @@ export function world(scene){
    for(const b of r.blocks){
      if(pos.y<b.min||pos.y>=b.max||visitor&&b.x===9&&b.z===0)continue
      const d=Math.hypot(b.x-x,b.z-z)
-     const reach=radiusAt(b,pos.y)+.31
+     let reach=radiusAt(b,pos.y)+.31
+     // The water rises under a square capital wider than the shaft.
+     // Follow that overhang outwards before the swimmer's head meets
+     // its underside. Even treading water needs the extra clearance.
+     const crown=b.column&&swimTime>0&&pos.y>11.72&&pos.y<16.83
+     if(crown){
+        const corner=1.73*d/Math.max(.001,Math.abs(x-b.x),Math.abs(z-b.z))
+        const f=Math.min(1,(pos.y-11.72)/2.57)
+        reach=Math.max(reach,1.37+(corner+.26-1.37)*f)
+     }
      if(d<reach&&d>.001){
        // A close study can start within the walking margin. Let the visitor
        // step away naturally without being thrown out on the first input.
        const prior=previous?Math.hypot(b.x-px,b.z-pz):Infinity
-       const radius=Math.min(reach,prior)
+       const radius=Math.min(reach,prior+(crown?swimTime*3.81:0))
        if(d<radius){
           x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d
           // In the moonlit hall the press of figures reaches the west
@@ -789,5 +804,6 @@ export function world(scene){
  }
  function terrain(){return loaded.get(current.x+','+current.z+'true').rubble}
  function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
- return {enter,adjust,collide,season,clip,terrain,blocks}
+ function decks(){return loaded.get(current.x+','+current.z+'true').decks}
+ return {enter,adjust,collide,season,clip,terrain,blocks,decks}
 }

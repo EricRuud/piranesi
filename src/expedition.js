@@ -16,6 +16,7 @@ import {batch} from './house.js'
 import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
+import {deckFloor,arcadeFace,deckPassage,deckExit} from './arcades.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
@@ -91,7 +92,7 @@ export function expedition(scene,heads,space){
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
  const e={foot,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
- let blocks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
+ let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
@@ -113,6 +114,7 @@ export function expedition(scene,heads,space){
    room=h
    terrain=space?.terrain()
    blocks=space?.blocks?.()??[]
+   decks=space?.decks?.()??[]
     broken=terrain&&blocks.find(b=>b.arch)
    for(const [r,obj] of walls)obj.position.set(h.x*span+r.x,0,h.z*span+r.z)
    guide.root.position.set(h.x*span+visitor.x,0,h.z*span+visitor.z)
@@ -126,7 +128,7 @@ export function expedition(scene,heads,space){
     balance.lift=balance.pitch=balance.roll=0
     for(const v of uniforms.ripples.value)v.w=0
     Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:''})
-    floor=max(stoneFloor(blocks,{x,z},level),pavement(h,x,z,level),terrain?.height(x,z)??-Infinity)
+    floor=max(stoneFloor(blocks,{x,z},level),deckFloor(decks,x,level,z),pavement(h,x,z,level),terrain?.height(x,z)??-Infinity)
     const landing={x,z}
     floor=stairLanding(h,landing,floor)
     x=landing.x
@@ -136,7 +138,9 @@ export function expedition(scene,heads,space){
        const line=w.height+frontAt(arrivalFront(h,phase),foot.x,foot.z,w.height).lift-draft
        if(w.height> -8&&line>floor){
           const p={x,z}
-          stairPassage(h,p,line,w.height+arrivalFront(h,phase)[3]*1.19-draft)
+          const crest=w.height+arrivalFront(h,phase)[3]*1.19-draft
+          stairPassage(h,p,line,crest)
+          deckPassage(decks,p,p,line,crest,0)
           foot.set(h.x*span+p.x,line,h.z*span+p.z)
           e.swim=1
        }
@@ -176,6 +180,10 @@ export function expedition(scene,heads,space){
  }
  function reach(l,yaw){
     const facing=yaw===undefined||e.speed>.35?e.heading:yaw+PI
+    if(e.swim&&decks.length){
+       const step=deckExit(decks,blocks,l,foot.y,facing)
+       if(step)return {plinth:true,step}
+    }
     const marked=ledges(room).find(r=>{
       const d=gap(l,r)
       if(abs(side(l,r))>=r.width+.68||d< -1.22||foot.y<-.54)return false
@@ -185,7 +193,15 @@ export function expedition(scene,heads,space){
       if(flooded&&d<1.65&&foot.y>=r.height-.1)return true
       return d>=0&&(d<1.65||d<3.55&&sin(facing)*r.dx+cos(facing)*r.dz>.48)
     })
-    if(marked)return marked
+    if(marked){
+       // At the end of an aisle the north pier and an arcade can
+       // both be at arm's length. Honour a turn toward the arcade.
+       if(marked===north&&decks.length&&foot.y<marked.height-.1&&cos(facing)>-.35){
+          const post=masonry(room,blocks,l,foot.y,facing,terrain)
+          if(post?.block?.landing&&sin(facing)*post.dx+cos(facing)*post.dz>.75)return post
+       }
+       return marked
+    }
     const over=stairVault(room,l,foot.y,facing)
     if(over)return {step:over,plinth:true}
     // Given a clear line to a pier, take its vertical face before
@@ -212,6 +228,7 @@ export function expedition(scene,heads,space){
  function pull(r,end,height,down=false){
     resetMotion()
     e.mantle={start:foot.clone(),end:new T.Vector3(room.x*span+end.x,height,room.z*span+end.z),t:0,r,down}
+    if(r?.block?.landing&&!down){e.mantle.lip=height;e.mantle.settle=.09}
     if(terrain&&!down){
        const over=terrain.summit(local(foot,room),end)
        if(over>height-.25){
@@ -305,12 +322,13 @@ export function expedition(scene,heads,space){
          r.wall.from=max(r.wall.from,min(18.5,height))
          wallFace(r,height)
        }
-       if(r.block?.column||r.block?.arch){
+       if(r.block?.column||r.block?.arch||r.block?.landing){
          if(r.block.column){
            stairGrip(room,r)
            if(terrain)columnRoute(r,terrain)
            columnFace(r,height)
-         }else archFace(r,height)
+         }else if(r.block.landing)arcadeFace(r,height)
+         else archFace(r,height)
          yaw=atan2(-r.dx,-r.dz)
        }
        const q=point(r,.424,v)
@@ -514,9 +532,21 @@ export function expedition(scene,heads,space){
           a.around=clamp((a.around??0)+sideStep,-extent,extent)
           v=0
        }else a.around=0
-       if(a.block?.column||a.block?.arch){
+       if(a.block?.column||a.block?.arch||a.block?.landing){
          if(a.block.column)columnFace(a,foot.y)
+         else if(a.block.landing)arcadeFace(a,foot.y)
          else archFace(a,foot.y)
+         // Moving round an engaged column costs time as well as height.
+         // Measure the tangent of this particular route, including turns
+         // where a short pier merges into the flutes of the tall one.
+         if(a.block.deckTop||a.block.landing){
+            const next={...a}
+            if(a.block.column)columnFace(next,foot.y+.02)
+            else arcadeFace(next,foot.y+.02)
+            const x=next.x-a.x-.424*(next.dx-a.dx)
+            const z=next.z-a.z-.424*(next.dz-a.dz)
+            delta/=hypot(1,hypot(x,z)*.72/.02)
+         }
          e.heading=atan2(a.dx,a.dz)
        }
        if(a.wall)wallFace(a,foot.y)
@@ -579,6 +609,12 @@ export function expedition(scene,heads,space){
        const drift=incoming&&incoming[3]?current(incoming,foot,w.height):null
        const ux=vx+(drift?.x||0),uz=vz+(drift?.z||0)
        foot.x+=ux*dt;foot.z+=uz*dt
+       if(decks.length){
+          const p=local(foot,room)
+          deckPassage(decks,p,l,foot.y,e.swim?w.height+incoming[3]*1.19-draft:-Infinity,dt)
+          foot.x=p.x+room.x*span
+          foot.z=p.z+room.z*span
+       }
        if((e.swim||w.height>.1)&&abs(abs(foot.x-room.x*span)-16)<2.52){
           const p=local(foot,room)
           if(e.swim)stairPassage(room,p,foot.y,w.height+incoming[3]*1.19-draft,l,dt)
@@ -588,7 +624,7 @@ export function expedition(scene,heads,space){
           foot.x=p.x+room.x*span
           foot.z=p.z+room.z*span
        }
-       if((foot.x!==last.x||foot.z!==last.z)&&collision){
+       if((foot.x!==last.x||foot.z!==last.z||e.swim&&foot.y>11.72)&&collision){
           // Clip the approach to the rail before sliding around a
           // column. Otherwise each radial correction can be pushed
           // back through the shaft by the straight railing.
@@ -598,7 +634,7 @@ export function expedition(scene,heads,space){
              foot.x=next.x+room.x*span
              foot.z=next.z+room.z*span
           }
-          collision(foot,last)
+          collision(foot,last,e.swim?dt:0)
        }
        const next=at(foot.x,foot.z)
        if(next.x!==room.x||next.z!==room.z){change(next);enter(next)}
@@ -622,7 +658,7 @@ export function expedition(scene,heads,space){
        const bank=foot.y<-.095&&lowerBounds(room,local(last,room),l,foot.y)
        foot.x=l.x+room.x*span;foot.z=l.z+room.z*span
        w=localTide(phase,room,foot)
-       floor=max(stepY,stoneFloor(blocks,l,foot.y),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
+       floor=max(stepY,stoneFloor(blocks,l,foot.y),deckFloor(decks,l.x,foot.y,l.z),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
        if(pit&&dt&&floor<=0&&floor>foot.y-.26&&hypot(l.x,l.z)<pit.r+.5){
           floor=clamp(floor,foot.y-maxRise,foot.y+maxRise)
        }

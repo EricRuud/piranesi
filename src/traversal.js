@@ -44,7 +44,7 @@ export function traversal(walker){
    buffer=max(0,buffer-dt)
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
    const grip=walker.grip,mantle=walker.mantle,approach=walker.approach
-   const face=grip?.block?.column||grip?.block?.arch?atan2(grip.dx,grip.dz):null
+   const face=grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
    const falling=walker.velocity<0
    const water=walker.tick(dt,{...input,forward})
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52

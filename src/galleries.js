@@ -4,6 +4,7 @@ import {fountain} from './springs.js'
 // envelope and preserve all four thresholds and the open axis of a stair.
 import * as T from '../vendor/three.module.min.js'
 import {foliage} from './orders.js'
+import {landing} from './arcades.js'
 const {PI,sin,cos}=Math
 const tau=PI*2
 const profiles={
@@ -105,7 +106,7 @@ function coffers(spherical,detailed){
  pieces.set(key,g)
  return g
 }
-export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks}){
+export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks}){
  const style=order(h)
  if(!style)return
  const stone=(g,...args)=>put(g,M.stone,...args)
@@ -118,7 +119,9 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
          round(x,y+dy,z,r*w,d,accent)
       if(r>.39)put(foliage,M.statue,x,y+height-r*1.435,z,r*.939,r*.924,r*.939,accent)
    }
-   if(y<5)blocks.push({x,z,r:1.27*r,min:y-.12,max:y+height,climb:y+height})
+   const pier={x,z,r:1.27*r,min:y-.12,max:y+height,climb:y+height}
+   if(y<5)blocks.push(pier)
+   return pier
  }
  const roundel=(o,i,b,y,c)=>stone(annulus(o,i,b),0,y,0,1,1,1,c)
  function arcade(x,y,z,r,angle=0,shade=vein){
@@ -194,26 +197,42 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
        }
     }
  }else if(style==='aisles'){
+    for(const b of blocks)if(b.column)b.deckTop=8.1075
     for(let s of [-1,1])for(let t of [-1,1]){
        const x=s*5.53
+       const deck={x:8.69*s,z:11.38*t,w:3.735,d:8.045,bottom:7.405,top:8.1075}
+       decks.push(deck)
        for(let j=0;j<4;j++){
          const z=t*(3.64+j*5.17)
-         pillar(x,z,0,4.937,.481,0x797b73)
+         const post=pillar(x,z,0,4.937,.481,0x797b73)
+         const side=t*(j===0?1:-1),flank=z+side*1.03
+         landing(post,deck,4.875*s,flank,s,0)
+         // A fluted corbel carries the edge beside the transverse arch.
+         // Each course projects farther than the last, making a diagonal
+         // purchase from the capital to the small shaft under the deck.
+         for(let n=0;n<8;n++){
+            const width=.49+n*.153
+            box(5.47*s,3.834+n*.145,z+side*width*.5,1.138,.15,width,n%3?pearl:vein)
+         }
+         stone(column,5.321*s,6.139,flank,.441,2.572,.441,limestone)
+         for(const y of [4.965,5.1,6.203,7.085,7.222])round(5.321*s,y,flank,.462,.103,pearl)
+         box(5.321*s,7.341,flank,.97,.159,1.04,pearl)
          if(j<3)arcade(x,4.937,z+t*2.585,2.071,PI/2)
          if(j>0&&s>0)arcade(0,4.937,z,5.069)
        }
-       box(8.69*s,7.817,11.38*t,7.47,.581,16.09,pearl)
-       box(8.69*s,7.489,11.38*t,7.63,.168,16.25,vein)
+       box(deck.x,deck.top-.2905,deck.z,2*deck.w,.581,2*deck.d,pearl)
+       box(deck.x,deck.bottom+.084,deck.z,2*deck.w+.16,.168,2*deck.d+.16,vein)
        // The return arches carry each gallery onto the outer piers.
        for(let j=0;j<4;j++){
           const z=t*(3.64+5.17*j)
-          pillar(11.88*s,z,0,4.937,.486,0x797b73)
+          const post=pillar(11.88*s,z,0,4.937,.486,0x797b73)
           if(j===3){
              // The last pier is engaged in the shaft. A climber going
              // round the end of the aisle must step over its capital.
              const shaft=blocks.find(b=>b.column&&b.x===12*s&&b.z===18*t)
-             if(shaft)shaft.engaged=blocks.at(-1)
-          }
+             if(shaft)shaft.engaged=post
+             landing(post,deck,9.96*s,19.505*t,0,-t)
+          }else landing(post,deck,12.505*s,z,-s,0)
           stone(arc(2.762,.494),8.708*s,4.937,z,1,.812,.914,pearl)
           if(near)stone(arc(2.819,.106),8.708*s,4.937,z,1,.812,1.098,vein)
        }

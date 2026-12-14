@@ -13,6 +13,7 @@ import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
 import {bedside} from '../src/arrival.js'
 import {archStone,stairStone} from '../src/upper.js'
+import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
 import {boreHeight} from '../src/motion.js'
@@ -411,11 +412,53 @@ test('a climb rounds the engaged pier in the Second Southern Hall without crossi
  const move={forward:1,sprint:true,right:.22}
  run(.06,move)
  const post=space.blocks().find(b=>b.column&&b.x===-12&&b.z===18).engaged
- for(let i=0;i<240;i++){
+ for(let i=0;i<420;i++){
     const {x,y,z}=run(dt,{...move,grapple:true})
     if(y<post.max)assert.ok(Math.hypot(x-post.x,z-post.z)>post.r+.21)
+    for(const deck of space.decks()){
+       for(let h=.12;h<1.75;h+=.2)assert.ok(deckGap(deck,x,y+h,z)>0)
+    }
  }
- assert.ok(walker.grip?.block.column&&walker.foot.y>7)
+ assert.ok(walker.grip?.block.column&&walker.foot.y>8.12)
+})
+
+test('the small piers of the aisles lead onto the side galleries and back to the floor',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='s2')
+ for(const [x,z,facing] of [[2.8,8.81,-1],[14.6,13.98,1],[3.353,-19.15,-1]]){
+   const run=walkFrom(space,walker,hall,x,z,facing*Math.PI/2)
+   run(.09,{action:'grab',grapple:true})
+   const deck=walker.grip?.block?.landing?.deck
+   assert.ok(deck)
+   const top=run(5.9,{grapple:true,sprint:true})
+   assert.equal(top.near,'descend')
+   assert.equal(top.y,deck.top)
+   assert.equal(deckGap(deck,top.x,top.y,top.z),0)
+   const bottom=run(6.2,{action:'press',forward:-1,sprint:true})
+   assert.equal(bottom.y,0)
+ }
+ const stroll=walkFrom(space,walker,hall,5.7,5,Math.PI,14,1/60,8.108)
+ const walk=stroll(3,{forward:1})
+ assert.ok(walk.z>12&&walk.y>8)
+})
+
+test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='s2')
+ const run=walkFrom(space,walker,hall,-8.69,-4.25,0,105)
+ const edge=run(0)
+ const path=traversal(walker),deck=space.decks()[0]
+ let yaw=edge.yaw,pitch=edge.pitch,caught=false
+ for(let i=1;i<=480;i++){
+    const t=i/60
+    const f=path.move(1/60,{yaw,pitch,forward:0,right:0,grapple:t>5.3,phase:105+t,time:t,collision:space.collide})
+    yaw=f.yaw;pitch=f.pitch
+    const {x,y,z}=walker.foot
+    for(let j=.09;j<1.77;j+=.22)assert.ok(deckGap(deck,x-hall.x*span,y+j,z-hall.z*span)>0)
+    if(walker.mantle?.scramble?.height===deck.top)caught=true
+ }
+ assert.ok(caught)
+ assert.equal(walker.foot.y,deck.top)
 })
 
 test('letting go during a catch at the top of the north pier clears the face without a sideways shove',async()=>{

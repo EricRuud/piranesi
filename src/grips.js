@@ -1,6 +1,7 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
 import {ease,fluting} from './motion.js'
+import {arcadeHold,arcadeFace,arcadeReturn,outsideDeck} from './arcades.js'
 import {jamb,projection,corbelFace} from './springing.js'
 const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
 
@@ -77,6 +78,10 @@ export function masonry(h,blocks,p,y,heading,terrain){
  for(const b of blocks){
    if(!b.climb||y<b.min-.35)continue
    const x=b.x-p.x,z=b.z-p.z
+   if(b.landing){
+      const edge=arcadeReturn(b,p,y)
+      if(edge)return edge
+   }
    if(b.arch&&abs(y-b.climb)<.36&&abs(p.x-b.arch.tip)<.58&&abs(z)<1.11){
      const exit=sign(-z||1)
      const r={block:b,height:b.climb,width:.12,angle:atan2(0,-exit),exit,
@@ -97,6 +102,13 @@ export function masonry(h,blocks,p,y,heading,terrain){
    const d=hypot(x,z)
    if(d<.01||d>b.r+3.55)continue
    const dx=x/d,dz=z/d
+   if(b.landing){
+     const r=arcadeHold(b,dx,dz)
+     r.from=min(b.max-3.94,max(y,b.min)+.9)
+     arcadeFace(r,y)
+     offer(r,d-b.r)
+     continue
+   }
    const radius=b.column?1.46:b.r
    const r={x:b.x-radius*dx,z:b.z-radius*dz,dx,dz,height:b.climb,width:min(.55,radius*.4),block:b}
    if(b.column){
@@ -105,7 +117,7 @@ export function masonry(h,blocks,p,y,heading,terrain){
      r.angle=atan2(dx,dz)
      // A catch from water or a pile of debris starts on the near face
      // too. Otherwise the first arm movement can cross a whole shaft.
-     r.turnFrom=min(10.04,max(.1,y))
+     r.turnFrom=min(10.04,max(.1,y+(b.deckTop?.89:0)))
      r.exit=sign(-dz||-b.z)
      if(b.climb===24)r.end=columnLanding(r)
    }
@@ -248,7 +260,8 @@ export function columnFace(r,y){
  const foot=ease((y-.65)/.97),cap=ease((y-12.12)/1.6)
  r.curve=foot*(1-cap)
  const radius=1.17+.29*(1-foot)+.54*ease((y-13.9)/1.32)+r.curve*(fluting(y)-1.17)
- const angle=turn+(r.around||0)/(radius+.424)
+ let angle=turn+(r.around||0)/(radius+.424)
+ if(b.deckTop)angle=outsideDeck(b,angle,y,r.turnFrom)
  r.dx=sin(angle);r.dz=cos(angle)
  // Follow the square corners of the pedestal and the little pier built
  // into the aisle's end column. Round the join so the shoulders can slide
@@ -394,9 +407,9 @@ export function stoneFloor(blocks,p,y){
    }
    // Landing on the crown of a carving or a low stone table from a
    // gallery should not permit the next frame to pass through its core.
-   if(b.top&&y>=b.max-.01&&(p.x-b.x)**2+(p.z-b.z)**2<(radiusAt(b,b.max)+.04)**2)
+   if((b.top||b.landing)&&y>=b.max-.01&&(p.x-b.x)**2+(p.z-b.z)**2<(radiusAt(b,b.max)+.04)**2)
       floor=max(floor,b.max)
-   if(!b.climb||b.climb===24||y<b.climb-.31)continue
+   if(!b.climb||b.landing||b.climb===24||y<b.climb-.31)continue
    if((p.x-b.x)**2+(p.z-b.z)**2<(b.r+.04)**2)floor=max(floor,b.climb)
  }
  return floor

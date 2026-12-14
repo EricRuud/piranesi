@@ -1,0 +1,147 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from '../vendor/three.module.min.js'
+import {archFace,brokenPier,columnFace,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace} from '../src/grips.js'
+import {rubbleField} from '../src/rubble.js'
+import {atlas} from '../src/atlas.js'
+import {bedside} from '../src/arrival.js'
+
+const home=atlas.find(h=>h.kind==='bed')
+const column={x:-12,z:18,r:1.68,min:-8,max:50,column:true,climb:24}
+
+test('one grip at the sleeping place leads around the arch and over the rail in both directions',()=>{
+ const [x,y,z,,yaw]=bedside
+ const grip=masonry(home,[column],{x,z},y,yaw+Math.PI)
+ assert.equal(grip.block,column)
+ assert.equal(crest(grip),25.62)
+ const height=crest(grip)-1.51
+ let previous
+ for(let i=0;i<=900;i++){
+    const u=i*height/900
+    columnFace(grip,u)
+    const foot={x:grip.x-.424*grip.dx,z:grip.z-.424*grip.dz}
+    assert.ok(Math.abs(Math.hypot(grip.dx,grip.dz)-1)<1e-6)
+    if(previous)assert.ok(Math.hypot(previous.x-foot.x,previous.z-foot.z)<.05)
+    if(u>15.2&&u<23.1)assert.ok(Math.abs(foot.x)<10.4)
+    previous=foot
+ }
+ const down=masonry(home,[column],grip.end,24,0)
+ assert.ok(Math.hypot(grip.x-down.x,grip.z-down.z)<.001)
+})
+
+test('a leap to a pillar cannot pass through intervening debris',()=>{
+ const field=rubbleField()
+ const p={x:-8,z:18},facing=-Math.PI/2
+ assert.ok(masonry(home,[column],p,0,facing,field))
+ field.add(new T.BoxGeometry(),null,-9,1.8,18,.48,3.6,2)
+ assert.equal(masonry(home,[column],p,0,facing,field),null)
+ const landing=field.ledge(p,0,facing,true)
+ assert.ok(Math.abs(landing.height-3.6)<.01)
+ assert.ok(field.clear(p,p.x-landing.lip+.4,18,0))
+})
+
+test('gallery openings agree with the upper slabs and leave headroom at each wall exit',()=>{
+ const boxes=[]
+ for(const side of [-1,1])outerGallery((x,y,z,w,h,d)=>boxes.push({x,z,w,d}),side)
+ for(let x=18.31;x<24;x+=.117)for(let z=-23;z<23;z+=.129){
+   const tiled=boxes.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2)
+   assert.equal(tiled,!galleryOpening(x,z))
+ }
+ for(const s of [-1,1])for(const t of [-1,1])for(const along of [6.55,10,15,20.6]){
+   for(const [x,z,heading] of [[s*21,t*along,s*Math.PI/2],[s*along,t*21,t<0?Math.PI:0]]){
+      const hold=masonry(home,[],{x,z},0,heading)
+      assert.ok(hold.wall)
+      wallFace(hold,22.49)
+      const foot={x:hold.x-.424*hold.dx,z:hold.z-.424*hold.dz}
+      if(hold.dx)assert.ok(galleryOpening(foot.x,foot.z))
+      else assert.ok(Math.abs(foot.z)<19.9&&Math.abs(foot.x)<11.4)
+      assert.ok(!galleryOpening(hold.end.x,hold.end.z))
+      assert.ok(masonry(home,[],hold.end,24,heading)?.wall)
+   }
+ }
+})
+
+test('the crown of each broken arch supports the player without closing the passage below',()=>{
+ for(const [x,y,n] of [[-7.43,7.26,5],[8.1,13.13,9],[-7.23,5.78,7],[7.34,8.86,4]]){
+   const b=brokenPier(x,0,y,Math.abs(x),n)
+   for(const side of [-1,1]){
+     const r=masonry({kind:'ruin'},[b],{x,z:side*2},0,side>0?Math.PI:0)
+     assert.ok(r.height>y+4)
+     archFace(r,r.height-1.51)
+     assert.ok(Math.abs(r.x-r.end.x)<.001)
+     assert.equal(stoneFloor([b],r.end,b.climb),b.climb)
+     assert.equal(stoneFloor([b],r.end,0),-Infinity)
+   }
+ }
+})
+
+test('a held grab tries again on approach, hangs on release and never drops by itself',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ let time=0,height=0,calls=0
+ const walker={
+   action(yaw,automatic){
+      calls++
+      if(this.grip){this.grip=null;return yaw}
+      if(time>=.43)this.grip={dx:0,dz:-1}
+      else if(!automatic)this.velocity=5
+      return yaw
+   },
+   tick(dt,{forward}){
+     time+=dt
+     if(this.grip)height+=dt*forward
+   }
+ }
+ const path=traversal(walker)
+ const frame=(grapple,forward=0)=>path.move(1/60,{yaw:0,pitch:0,forward,right:0,grapple})
+ path.act(0,0,'grab')
+ assert.ok(path.seeking())
+ for(let i=0;i<58;i++)frame(true)
+ assert.ok(walker.grip&&height>.5)
+ const at=height,tries=calls
+ for(let i=0;i<41;i++)frame(false)
+ assert.equal(height,at)
+ assert.equal(calls,tries)
+ frame(true,-1)
+ assert.ok(height<at)
+ path.act(0,0)
+ for(let i=0;i<50;i++)frame(false)
+ assert.ok(!walker.grip)
+ assert.equal(calls,tries+1)
+})
+
+test('a short jump press still catches a handhold just before the apex',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ for(const opens of [.41,.71]){
+    let time=0
+    const walker={
+      action(yaw,automatic){
+        if(!automatic)this.velocity=5.35
+        if(time>=opens)this.grip={}
+        return yaw
+      },
+      tick(dt){time+=dt}
+    }
+    const path=traversal(walker)
+    path.act(0,0)
+    for(let i=0;i<60;i++)path.move(.016,{yaw:0,pitch:0,forward:1,right:0})
+    assert.equal(!!walker.grip,opens<.52)
+ }
+})
+
+test('the shoulder camera looks over a low obstacle and recovers smoothly after a close wall',async()=>{
+ const {shoulder}=await import('../src/shoulder.js')
+ const arm=shoulder(),clear=()=>1,blocked=()=>.25,low=tilt=>tilt<-.5?1:.28
+ assert.equal(arm.sample(0,0,clear).fraction,1)
+ let sample
+ for(let i=1;i<=60;i++)sample=arm.sample(i/60,0,low)
+ assert.ok(sample.tilt<-.5&&sample.fraction>.97)
+ const close=arm.sample(1.1,0,blocked)
+ assert.ok(close.fraction<=.25)
+ const eased=arm.sample(1.12,0,clear)
+ assert.ok(eased.fraction<.4)
+ assert.deepEqual(arm.sample(1.12,0,clear),eased)
+ for(let j=0;j<120;j++)sample=arm.sample(1.13+j/60,0,clear)
+ assert.ok(sample.fraction>.999&&Math.abs(sample.tilt)<.001)
+ arm.reset()
+ assert.equal(arm.sample(0,0,clear).fraction,1)
+})

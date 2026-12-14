@@ -16,17 +16,19 @@ The [ink gallery](views/ink.html) has one view of each of the 50 named halls. Th
 
 You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn on sound and press **F** to listen. **R** brings you back here. Drag to look around. W walks towards the centre of the view. The camera draws in when there is stone behind you. The headings fade after a few seconds. H hides the remaining controls. The sound button turns on water, air, birds, footfalls and splashes.
 
+**First climb** — From the starting spot, hold **E** or press and hold **Climb**. You will catch the column by the bed and climb to the upper walk. Release to hang. Hold **Shift** to climb faster. Once you pull yourself up, release movement before walking on. Space at the edge followed by S takes you down. Space while hanging lets go.
+
 - At the [north arch](http://127.0.0.1:3000/#Ascent), hold W and tap Space when you see **Leap and catch**. You can also stop next to the wall and press Space to climb from rest. Use W and S vertically, A and D sideways, Shift to climb faster and Space to let go. The landing is 24 metres above the middle pavement. To go back down, step near the top edge, press Space and hold S.
 - The [west wall](http://127.0.0.1:3000/#Niche) leads to the woman with the hive. Climb the same way. Look to your left at the top. Use T to watch what happens when the tides join.
 - [Visit the empty plinth](http://127.0.0.1:3000/#Visitor). Walk towards the visitor until the Talk prompt appears. Press F. Use the number keys or click to answer. Esc leaves the conversation.
 - [Read the chalk](http://127.0.0.1:3000/#Chalk) and [look for white stones](http://127.0.0.1:3000/#Stones). Press F near the writing, then return to the plinth. The conversation remembers what you found until you reload the page. Changing the hash within the same tab keeps these observations.
-- G shows a direction and distance. Choose the direction label to open the atlas at the destination. Close studies and pictures use the free camera. C switches back to walking.
+- G shows a direction and distance. Choose the direction label to open the atlas at the destination. Close studies and pictures use the free camera. C switches back to walking. Space also brings you back on foot and tries to catch a nearby hold.
 
 The costumes and the setting of the meeting draw on the journal entry just after the gift of the shoes. The dialogue is original. The climbing seams, route hints and short chalk exchange are interpretations. The locations and journal details behind them are recorded in [the field notes](FIELD-NOTES.md).
 
 ## Broken stone and incoming water
 
-- [The Derelict Halls](http://127.0.0.1:3000/#Ruins) open at a mound of fallen masonry. Walk into the slope and use **Space** when a handhold is offered. Hold **Shift** while moving to scramble automatically. Turn towards another face if the next block is too high.
+- [The Derelict Halls](http://127.0.0.1:3000/#Ruins) open at a mound of fallen masonry. Hold **W + E** from the opening view. Scramble over the fallen blocks and follow the curve of the broken arch up to the crown. For individual moves, use **Space** when a handhold is offered. **Shift** while moving scrambles over low rubble automatically.
 - [The well beneath the oculus](http://127.0.0.1:3000/#Shaft) opens on the south lip. Press **Space**, then hold **W** to descend. **S** reverses direction. Release the keys to stop and **Space** to leave the stair. At the far landing press **Space** again to start back up. In tidal wells, swim to the rim and press **Space** to climb out.
 - Start in the Ninth Vestibule just before [the eastern wash](http://127.0.0.1:3000/#EastWash), [the western breaker](http://127.0.0.1:3000/#Breaker) or [the northern blast](http://127.0.0.1:3000/#Blast). The extra row under **T** also selects these times. The chart shows the mean waterline. A crest may be higher than the chart indicates.
 
@@ -57,6 +59,7 @@ On another visit, follow the birds through the [southern doorway](http://127.0.0
 | Drag or arrow keys | Look around |
 | Shift | Run |
 | C | Change between walking and the free camera |
+| Hold E or Climb on foot | Reach for the next handhold and climb. Release to hang. |
 | Space | Jump, vault, grip, climb down or let go |
 | W S / A D on a wall | Climb and descend / move sideways |
 | G | Show or hide directions |
@@ -81,7 +84,7 @@ The First Vestibule is the origin. East increases x and south increases z. The N
 
 The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 218 views across 50 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
 
-The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The explorer walks on the stairs and swims as the water rises. Climbing works at marked faces and on rubble with a landing within reach. Jumping and climbing are selective and some geometry can still intersect your path. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
+The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The explorer walks on the stairs and swims as the water rises. The explorer can grasp columns, broken arches, solid stretches of wall beside doorways, marked faces, plinths and rubble. These use simplified stone surfaces. Some details can still intersect your path, and individual sculptures and decorative carvings have no handholds. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
 
 The catalogue is selective. Repeated figures and architectural motifs help sustain the view into distant rooms. Some changes in detail, water level or weather are visible at thresholds. Birds can clip through stone and free flight can intersect the scenery. The animated sea uses a common water plane with moving waves, bores and foam. The flow between halls is an interpretation. There is no reenactment of the plot.
 

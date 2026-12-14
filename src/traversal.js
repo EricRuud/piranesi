@@ -1,0 +1,88 @@
+import {ease} from './motion.js'
+const {sin,cos,atan2,max,min,abs}=Math
+const turn=angle=>atan2(sin(angle),cos(angle))
+
+// Share the same input timing, approach and follow camera between the
+// interactive walk and the offline renders. A press is a single action.
+// A hold can catch a later handhold but can never trigger a drop.
+export function traversal(walker){
+ let align=null,buffer=0,miss=0,orbit=0,landing=null,manual=false
+ const cancelLook=()=>{align=landing=null;orbit=0;manual=true}
+ const reset=()=>{cancelLook();buffer=miss=0;manual=false}
+ function act(yaw,pitch,mode='press'){
+   const automatic=mode!=='press'
+   if(automatic&&(walker.grip||walker.mantle||walker.stairs))return
+   const lettingGo=walker.grip||walker.stairs
+   const facing=walker.action(yaw,automatic)
+   if(lettingGo){reset();return}
+   if(walker.stairs||walker.mantle||walker.grip){
+     miss=buffer=0
+     if(walker.grip||walker.mantle?.r){
+       const delta=turn(facing-yaw)
+       manual=false;landing=null;orbit=delta
+       align={pitch,t:0,duration:max(.44,.54*abs(delta))}
+     }
+   }else if(mode==='press'&&walker.velocity>0){
+     // Leave the hands open through the apex of a jump, even on a tap.
+     buffer=.52
+   }else if(mode==='grab'){
+     buffer=.32;miss=1.32
+   }
+ }
+ function move(dt,input){
+   let {yaw,pitch,forward,grapple,catching,look}=input
+   if(look)cancelLook()
+   if(dt>0&&(grapple||catching||buffer>0))act(yaw,pitch,'follow')
+   miss=max(0,miss-dt)
+   buffer=max(0,buffer-dt)
+   if(grapple&&walker.grip&&abs(forward)<.05)forward=1
+   const grip=walker.grip,mantle=walker.mantle
+   const face=grip?.block?.column||grip?.block?.arch?atan2(grip.dx,grip.dz):null
+   const water=walker.tick(dt,{...input,forward})
+   if(!walker.grip&&!walker.mantle){
+      align=null;orbit=0
+      if(mantle?.r?.wall&&!mantle.down&&!manual){
+         // Look along the gallery, away from the blind wall at the lip.
+         const {x,z}=mantle.r.end
+         const target=mantle.r.dx?(z>0?0:Math.PI):Math.sign(x)*Math.PI/2
+         landing={yaw,pitch,delta:turn(target-yaw),t:0}
+      }
+      if(landing){
+         if(!walker.steady&&abs(input.forward)+abs(input.right)>.2)landing=null
+         else{
+            landing.t=min(1,landing.t+dt/1.16)
+            const u=ease(landing.t)
+            yaw=landing.yaw+u*landing.delta
+            pitch=landing.pitch+u*(-.095-landing.pitch)
+            if(landing.t===1)landing=null
+         }
+      }
+   }
+   if(face!==null&&walker.grip&&!look){
+     const change=turn(atan2(grip.dx,grip.dz)-face)
+     orbit+=change
+   }
+   if(orbit){
+     // Bound the automatic turn even at a sprint or an oblique catch.
+     const correction=2.18*dt*Math.tanh(orbit*2.58)
+     yaw+=correction
+     orbit-=correction
+     if(abs(orbit)<.0001)orbit=0
+   }
+   if(align){
+     align.t=min(1,align.t+dt/align.duration)
+     const f=ease(align.t)
+     pitch=align.pitch+f*(.125-align.pitch)
+     if(align.t===1)align=null
+   }
+   if(walker.stairs&&!look&&abs(walker.stairs.rate)>.05){
+     const direction=walker.stairs.direction
+     const target=walker.heading-Math.PI+.446*direction
+     const k=1-Math.exp(-5*dt)
+     yaw+=k*turn(target-yaw)
+     pitch+=k*((direction>0?-.45:.015)-pitch)
+   }
+   return {yaw,pitch,water}
+ }
+ return {act,move,reset,cancelLook,seeking:()=>miss>0}
+}

@@ -1,6 +1,7 @@
 // Blocks with a broken corner, dislodged voussoirs and fractured piers.
 // Reuse the same small set of chisel cuts throughout the eastern galleries.
 import * as T from '../vendor/three.module.min.js'
+import {brokenPier} from './grips.js'
 import {foliage} from './orders.js'
 import {emblem,festoon} from './carvings.js'
 import {wrack} from './wrack.js'
@@ -131,7 +132,8 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    ][collapse]
    const x=s*radius
    box(x,spring*.492,z,1.84,spring,2.07,0x9d917a)
-   blocks.push({x,z,r:1.44,min:0,max:spring})
+   const pier=brokenPier(x,z,spring,radius,steps)
+   blocks.push(pier)
    for(const [y,w,b] of [[.39,2.51,.78],[.96,2.26,.31],[spring-.48,2.07,.44],[spring-.21,2.61,.19]]){
      box(x,y,z,w,b,w+.22,0xe6dbc3)
    }
@@ -141,7 +143,7 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    }
    const inc=1.37/radius
    for(let i=0;i<steps;i++){
-     const a=(i+.47)*inc
+     const a=pier.arch.wedges[i].angle
      const part=(r,w,d,offset,tint)=>box(s*r*cos(a),spring+r*sin(a),z+offset,w,inc*r*1.04,d,tint,0,0,a*s)
      part(radius,1.972,2.12,0,i%3?0xab9d85:0x918673)
      if(i<steps-1){

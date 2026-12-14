@@ -1,3 +1,4 @@
+import {traversal} from '../../src/traversal.js'
 import {arrivalFront} from '../../src/breaker.js'
 import {weather} from '../../src/vapour.js'
 import {focus} from '../../src/walk.js'
@@ -39,7 +40,7 @@ global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>(
 const common={geoms:{},mats:{},frames:[]}
 const l=life(scene)
 const cast=process.env.SURVEY_CAST
-let expeditionMode
+let expeditionMode,path,follow
 let actor,visitor
 if(cast){
  const {faces,traveller}=await import('../../src/travellers.js')
@@ -47,6 +48,7 @@ if(cast){
  if(process.env.SURVEY_PLAY){
    const {expedition}=await import('../../src/expedition.js')
    expeditionMode=expedition(scene,heads,space)
+   path=traversal(expeditionMode)
    cam.fov=52;cam.updateProjectionMatrix()
  }else{
  actor=traveller(scene,heads[0])
@@ -69,22 +71,33 @@ for(const capture of shots){
  if(expeditionMode){
     const [opts]=capture.cast||JSON.parse(cast)
     if(!capture.resume){
+       path.reset()
+       follow={yaw,pitch}
        expeditionMode.start(h,x,z,yaw,y)
        Object.assign(expeditionMode,opts)
        expeditionMode.foot.y=y
     }
     if(capture.input){
-       const {action,seconds,forward=0,right=0,sprint=false}=capture.input
-       if(action)expeditionMode.action(yaw)
+       const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,live=false}=capture.input
+       if(action){
+          if(live)path.act(follow.yaw,follow.pitch,action===true?'press':action)
+          else expeditionMode.action(yaw)
+       }
        const n=Math.max(1,Math.ceil(60*seconds))
        for(let i=1;i<=n;i++){
           const time=t-seconds*(1-i/n)
-          expeditionMode.tick(seconds/n,{yaw,forward,right,sprint,phase,time,collision:space.collide,
-             change(){throw Error('Begin a separate take for the next room')}})
+          const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,
+             change(){throw Error('Begin a separate take for the next room')}}
+          if(live){
+             const step=path.move(seconds/n,{...input,...follow})
+             follow={yaw:step.yaw,pitch:step.pitch}
+          }else expeditionMode.tick(seconds/n,input)
           if(expeditionMode.impact)console.log('contact',JSON.stringify({time,...expeditionMode.impact}))
        }
     }
-    expeditionMode.pose(t,cam,yaw,pitch,space.clip,phase)
+    const view=capture.input?.live?follow:{yaw,pitch}
+    expeditionMode.pose(t,cam,view.yaw,view.pitch,space.clip,phase)
+    if(capture.input?.live)space.adjust(cam.position)
     if(capture.camera){
        const [cx,cy,cz,pt,rot]=capture.camera
        cam.position.set(cx+h.x*48,cy,cz+h.z*48)
@@ -104,7 +117,7 @@ for(const capture of shots){
  }
  const refreshShadow=l.update(t,w,air.cold,phase)||entered
  scene.updateMatrixWorld()
- let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
  if(expeditionMode){
    data.walker=U.walker.value.toArray()
    data.ripples=U.ripples.value.map(v=>v.toArray())

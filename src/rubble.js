@@ -45,6 +45,15 @@ export function rubbleField(){
    const k=j*N+i
    return max(map[k],map[k+1],map[k-1],map[k+N],map[k-N],map[k+N+1],map[k-N-1],map[k+N-1],map[k-N+1])
  }
+ function clear(p,x,z,y){
+    const dx=x-p.x,dz=z-p.z
+    const n=max(1,ceil(hypot(dx,dz)*cells))
+    for(let j=1;j<=n;j++){
+       const t=j/n
+       if(height(p.x+dx*t,p.z+dz*t)>y+.35+.65*t) return false
+    }
+    return true
+ }
  function move(p,prev,feet){
     const dx=p.x-prev.x,dz=p.z-prev.z
     const n=max(1,ceil(hypot(dx,dz)*cells))
@@ -58,28 +67,28 @@ export function rubbleField(){
     }
     p.x=x;p.z=z
  }
- function ledge(p,y,facing){
+ function ledge(p,y,facing,climb=false){
    // Find a landing beyond the obstruction, biased towards the line
    // of travel. Never vault over a higher intervening block.
    let best=null,score=Infinity
-   for(const angle of [0,-.24,.24,-.49,.49]){
+   for(const angle of climb?[0,-.22,.22,-.48,.48,-.8,.8]:[0,-.24,.24,-.49,.49]){
      const heading=facing+angle,dx=sin(heading),dz=cos(heading)
      let lip=0,peak=-Infinity
      for(let i=1;i<=24;i++){
         const d=i/cells,x=p.x+dx*d,z=p.z+dz*d
         const h=height(x,z)
         peak=max(peak,h)
-        if(peak-y>2.6||Math.abs(x)>23||Math.abs(z)>23)break
+        if((!climb&&peak-y>2.6)||Math.abs(x)>21.2||Math.abs(z)>21.2)break
         if(peak<y+.34)continue
         if(!lip)lip=d
-        if(lip>1.18)break
-        if(d-lip<.21||h<peak-.23||h<y+.34)continue
+        if(lip>(climb?1.64:1.18))break
+        if(d-lip<(climb?.15:.21)||h<peak-.23||h<y+.34)continue
         if(height(x+.16*dz,z-.16*dx)>h+.27||height(x-.16*dz,z+.16*dx)>h+.27)continue
-        const rank=Math.abs(angle)*1.25+d-.23*(h-y)
+        const rank=Math.abs(angle)*1.25+d-.23*min(h-y,2.6)
         if(rank<score){score=rank;best={x,z,height:h,heading,lip}}
      }
    }
    return best
  }
- return {add,height,move,ledge}
+ return {add,height,move,ledge,clear}
 }

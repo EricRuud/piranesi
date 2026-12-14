@@ -22,7 +22,7 @@ button[aria-pressed=true]{color:var(--red);box-shadow:inset 0 -3px var(--red)}
 h1,h2,h3,p{margin:0;font-weight:400}
 .caps{font:600 11px/1.5 var(--roman);letter-spacing:.19em;text-transform:uppercase;color:var(--red)}
 /* The plate mark is a double impression of unequal width. */
-.insignia,#water,nav,#guide,#help,#objective,#speech,#action,#compass,#touch button,dialog{
+.insignia,#water,nav,#guide,#help,#objective,#speech,#actions button,#compass,#touch button,dialog{
  background:var(--sheet);box-shadow:0 2px 6px #120c0654,0 0 0 1px #452e19b0,inset 0 0 0 3px var(--paper),inset 0 0 0 4px #3e2b1bc7;
 }
 .insignia{gap:13px;padding:12px 21px 12px 15px;max-width:min(43vw,580px);transform:rotate(-.35deg)}
@@ -90,13 +90,19 @@ dd{text-align:right;color:var(--red);font-style:italic}
 .travel .action:only-child{grid-column:2}
 #keys .vignette{height:clamp(80px,17vh,185px);background:var(--plate) center/cover;mix-blend-mode:multiply;border:1px solid;outline:1px solid;outline-offset:2px}
 #keys p:first-of-type::first-letter{font:44px/.9 var(--roman);float:left;margin:4px 5px 0 0;color:var(--red)}
-#objective,#action,#speech{position:absolute;pointer-events:auto}
+#objective,#actions,#speech{position:absolute;pointer-events:auto}
 #objective{right:var(--pad);top:calc(4vh + 61px);display:flex;align-items:center;gap:13px;text-align:left;padding:11px 16px}
 #arrow{display:block;font-size:26px;text-align:center;color:var(--red);width:27px}
 #destination{display:block;margin-top:3px;font-size:14px;font-style:italic}
-#action{bottom:calc(5vh + 60px);left:50%;transform:translateX(-50%) rotate(-.27deg);padding:12px 21px;white-space:pre;font:italic 18px var(--french)}
+#actions{bottom:calc(5vh + 60px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:10px}
+#actions button{padding:12px 21px;white-space:pre;font:italic 18px var(--french);touch-action:none}
+#action{transform:rotate(-.27deg)}
+#hand{display:flex;align-items:center;gap:9px;transform:rotate(.42deg)}
+#hand kbd{margin:0 1px;font-size:16px}
+#hand svg{width:19px;stroke-width:1.15;color:var(--red)}
+#hand:active{box-shadow:inset 0 0 0 4px var(--umber)}
 #speech{left:50%;bottom:3vh;transform:translateX(-50%);width:min(710px,92vw);padding:20px 27px;max-height:45dvh;overflow:auto}
-#speech:not([hidden])~footer,#speech:not([hidden])~#touch,.visiting #action,.visiting #objective,.visiting #guide,.visiting #touch{display:none}
+#speech:not([hidden])~footer,#speech:not([hidden])~#touch,.visiting #actions,.visiting #objective,.visiting #guide,.visiting #touch{display:none}
 #words{font:italic clamp(17px,1.6vw,22px)/1.25 var(--french);margin:6px 0 12px}
 #leave{top:6px;width:34px;height:34px}
 #answers{display:grid;border-top:3px double var(--black)}
@@ -115,11 +121,14 @@ dd{text-align:right;color:var(--red);font-style:italic}
  #touch button{position:absolute;right:0;font-size:22px}
  #down{bottom:0}#up,#sprint{top:0}
  #objective{font-size:13px;top:calc(4vh + 57px);padding:8px 10px}
- #action{bottom:104px;max-width:calc(100vw - 220px);white-space:normal;padding:11px 13px;font-size:15px}
+ #actions{bottom:104px;width:calc(100vw - 220px);justify-content:center}
+ #actions #hand{display:none}
+ #actions #action{white-space:normal;padding:11px 13px;font-size:15px}
  #speech{padding:16px}#answers button{font-size:15px}
 }
-#touch #sprint,.walking #up,.walking #down{display:none}
-.walking #touch #sprint{display:grid}
+#touch #grapple{bottom:0;font:italic 16px var(--french);width:60px}
+#touch #grapple,#touch #sprint,.walking #up,.walking #down{display:none}
+.walking #touch #grapple,.walking #touch #sprint{display:grid}
 @media(max-width:680px){
  #atlas span,#full,.insignia svg{display:none}
  #atlas,nav button{width:36px;height:37px}
@@ -132,5 +141,5 @@ dd{text-align:right;color:var(--red);font-style:italic}
  .travel{gap:5px}.action,.travel select{padding:10px 6px;font-size:14px}
  #water{padding:10px 13px}#stage{font-size:17px}#height{font-size:9px}
 }
-@media(max-width:375px){#atlas,nav button{width:31px}.insignia{max-width:calc(100vw - 170px)}#action{max-width:42vw}}
+@media(max-width:375px){#atlas,nav button{width:31px}.insignia{max-width:calc(100vw - 170px)}#actions{width:42vw}}
 @media(max-height:460px){#loading .print{width:min(74vw,92vh)}#loading h2{font-size:34px}#speech{bottom:2vh;max-height:52dvh}#touch{bottom:82px}}

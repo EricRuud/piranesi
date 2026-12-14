@@ -1,3 +1,4 @@
+import {galleryOpening,outerGallery} from './grips.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
@@ -137,7 +138,7 @@ function room(h,near,adjacent){
  for(let s of [-1,1]){
    if(!ruin){
      tile(s*12.65,23.5,0,2.5,1,48)
-     tile(s*21.15,23.5,0,5.7,1,48)
+     outerGallery(tile,s)
      tile(s*16,23.5,4.5,4.35,1,39)
      tile(s*16,23.5,-22,4.35,1,4)
      if(!sideStair(h,s))tile(s*16,23.5,-17.5,4.35,1,5)
@@ -290,7 +291,7 @@ function room(h,near,adjacent){
      round(x,y+b+.07,z,r*.84,.14,grey)
      tablet(x,y+.5*b-.135,z,r*.845,r*.845,b-.91,0,(motif+Math.round(x*5+z*3))&3)
    }
-   blocks.push({x,z,r:r*1.07,min:y,max:y+b+4})
+   blocks.push({x,z,r:r*1.07,min:y,max:y+b+4,plinth:true,climb:y+b+.14})
  }
  function statue(name,x,y,z,size,angle,base=1.4,r=Math.max(1.05,size*.228)){
     if(base>0){
@@ -302,7 +303,7 @@ function room(h,near,adjacent){
         tablet(x,y+base*.5-.112,z,w*.445,d*.445,base-.653,angle)
         for(let [h,gap,b,c] of [[.086,.17,.18,grey],[base-.32,.063,.096,gold],[base-.152,.19,.228,white],[base+.043,.07,.163,grey]])
           box(x,y+h,z,w+gap,b,d+gap,c,angle)
-        blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size})
+        blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size,plinth:true,climb:y+base+.124})
       }else pedestal(x,y,z,r,base)
     }
     if(near){
@@ -364,7 +365,7 @@ function room(h,near,adjacent){
        rubble?.add(disk,M.stone,x,stump,z,1.28,4,1.28)
        continue
      }
-     blocks.push({x,z,r:1.68,min:-8,max:50})
+     blocks.push({x,z,r:1.68,min:-8,max:ruin?16.68:50,column:true,climb:ruin?16.68:24})
      box(x,-3.49,z,2.92,9.02,2.92,grey)
      put(near?column:disk,M.stone,x,8.54,z,1.17,15.3,1.17)
      if(near){
@@ -629,16 +630,23 @@ export function world(scene){
  }
  // Sweep the boom through the same bounds as the feet. A camera behind
  // the walker must stop before an intervening statue or wall.
- function clip(eye,delta){
+ function radiusAt(b,y){
+   if(b.plinth&&y>=b.climb-.1)return b.r*.4
+   if(b.column&&y>1.68&&y<14.9)return 1.21
+   if(b.column&&y>25.1)return 1.13
+   return b.r
+ }
+ function clip(eye,delta,gripped){
    const r=loaded.get(current.x+','+current.z+'true')
    for(let i=1;i<=18;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
-     if(Math.abs(z)>21.56&&Math.abs(x)>6.37||Math.abs(x)>21.56&&Math.abs(z)>6.37)return (i-1)/18
-     if(y<24.03&&y>22.84&&(Math.abs(z)>19.89||Math.abs(x)>11.4)&&!['lake','ruin'].includes(current.kind))return (i-1)/18
+     const edge=y>=23.56?22.56:22.3
+     if(Math.abs(z)>edge&&Math.abs(x)>6.37||Math.abs(x)>edge&&Math.abs(z)>6.37)return (i-1)/18
+     if(y<24.03&&y>22.84&&!galleryOpening(x,z)&&(Math.abs(z)>19.89||Math.abs(x)>11.4)&&!['lake','ruin'].includes(current.kind))return (i-1)/18
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
-     if(r.blocks.some(b=>y>=b.min&&y<=b.max&&(x-b.x)**2+(z-b.z)**2<(b.r+.1)**2))return (i-1)/18
+     if(r.blocks.some(b=>b!==gripped&&y>=b.min&&y<=b.max&&(x-b.x)**2+(z-b.z)**2<(radiusAt(b,y)+.1)**2))return (i-1)/18
    }
    return 1
  }
@@ -646,20 +654,22 @@ export function world(scene){
    const r=loaded.get(current.x+','+current.z+'true')
    let x=pos.x-r.group.position.x,z=pos.z-r.group.position.z
    for(const b of r.blocks){
-     if(pos.y<b.min||pos.y>b.max||current.kind==='meeting'&&b.x===9&&b.z===0&&pos.y>1.14)continue
+     if(pos.y<b.min||pos.y>=b.max||current.kind==='meeting'&&b.x===9&&b.z===0&&pos.y>1.14)continue
      const d=Math.hypot(b.x-x,b.z-z)
-     if(d<b.r+.31&&d>.001){
+     const reach=radiusAt(b,pos.y)+.31
+     if(d<reach&&d>.001){
        // A close study can start within the walking margin. Let the visitor
        // step away naturally without being thrown out on the first input.
        const prior=previous?Math.hypot(b.x-previous.x+r.group.position.x,b.z-previous.z+r.group.position.z):Infinity
-       const radius=Math.min(b.r+.31,prior)
+       const radius=Math.min(reach,prior)
        if(d<radius){x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d}
      }
    }
    if(current.kind==='moon'&&pos.y<4.3&&Math.abs(z)<18.66)x=Math.max(-12.61,x)
-   if(Math.abs(z)>21.22&&(Math.abs(x)>6.52||current.kind==='moon'))
-     z=Math.sign(z)*21.22
-   if(Math.abs(x)>21.22&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=Math.sign(x)*21.22
+   const edge=pos.y>=23.56?22.24:21.22
+   if(Math.abs(z)>edge&&(Math.abs(x)>6.52||current.kind==='moon'))
+     z=Math.sign(z)*edge
+   if(Math.abs(x)>edge&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=Math.sign(x)*edge
    pos.x=r.group.position.x+x;pos.z=r.group.position.z+z
  }
  function season(cold){
@@ -668,5 +678,6 @@ export function world(scene){
    if(room.snow)room.snow.visible=!!cold
  }
  function terrain(){return loaded.get(current.x+','+current.z+'true').rubble}
- return {enter,adjust,collide,season,clip,terrain}
+ function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
+ return {enter,adjust,collide,season,clip,terrain,blocks}
 }

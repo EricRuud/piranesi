@@ -1,3 +1,4 @@
+import {traversal} from './traversal.js'
 import {well} from './wells.js'
 import {faces} from './travellers.js'
 import {expedition,visitor} from './expedition.js'
@@ -19,7 +20,7 @@ import {sea} from './sea.js'
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
 const key=new Set(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick={x:0,y:0}
-let align=null
+let path
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=2500000,winter=false
@@ -81,7 +82,8 @@ function hideSpeech(){
  key.clear()
 }
 function follow(on){
- align=null
+ path.reset()
+ key.delete('Space');key.delete('KeyE');key.delete('Grab')
  if(walker.active!==on)shadowDirty=true
  if(on){
    walker.display(true)
@@ -94,6 +96,7 @@ function follow(on){
  $('mode').title=on?'Free camera (C)':'Walk the House (C)'
  $('hud').classList.toggle('walking',on)
  $('action').hidden=!on
+ $('hand').hidden=true
  $('objective').hidden=!on||!tracking
  $('walkGuide').hidden=!on
  $('flyGuide').hidden=on
@@ -254,16 +257,37 @@ function interaction(topic){
  }
 }
 function perform(interact){
- const a=walker.near()
+ const a=walker.near(yaw)
  if(interact&&['talk','chalk','pebbles','home'].includes(a)){interaction(a==='talk'?'ask':a);return}
- if(interact&&!a)return
- const facing=walker.action(yaw)
- align=walker.grip||walker.mantle?.r?{start:yaw,delta:Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw)),tilt:pitch,t:0}:null
+ if(interact)return
+ if(walker.grip||walker.stairs){
+   key.delete('Space');key.delete('KeyE');key.delete('Grab')
+ }
+ path.act(yaw,pitch)
+}
+const labels={
+ home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
+ descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
+ wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',
+ downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',
+ rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
+}
+const touchLabels={
+ home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
+ grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',
+ rim:'Climb out',rubble:'Scramble',step:'Vault',vault:'Pulling up'
 }
 function route(){
- const a=walker.near()
- $('action').textContent=({home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'})[a]||'Space  ·  Jump'
- $('action').hidden=!!walker.topic||!a&&(!!walker.swim||innerWidth>820&&!window.matchMedia?.('(pointer:coarse)').matches)
+ const a=walker.near(yaw)
+ const touch=window.matchMedia?.('(pointer:coarse)').matches
+ const seeking=!a&&(path.seeking()||key.has('KeyE')||key.has('Grab'))
+ const button=$('action')
+ const label=(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
+ if(button.textContent!==label)button.textContent=label
+ button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
+ const holding=key.has('Grab')
+ const canGrab=['grapple','leap','wall','climbing'].includes(a)||a==='home'&&walker.canReach(yaw)
+ $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
  const seen=walker.visited
@@ -283,32 +307,22 @@ function route(){
 }
 function update(dt){
  if(walker.active){
-   if(!book.open&&!walker.topic){
-     if(align){
-       if(!walker.grip&&!walker.mantle||['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(k=>key.has(k)))align=null
-       else{
-         const u=align.t=Math.min(1,align.t+dt/.37),f=u*u*(3-2*u)
-         yaw=align.start+f*align.delta
-         pitch=align.tilt+f*(.125-align.tilt)
-         if(u===1)align=null
-       }
-     }
-     yaw+=(+key.has('ArrowLeft')-key.has('ArrowRight'))*dt*1.94
-     pitch=clamp(pitch+(+key.has('ArrowUp')-key.has('ArrowDown'))*dt*1.24,-1.12,1.07)
-   }
    const held=book.open||!!walker.topic
-   const w=walker.tick(held?0:dt,{yaw,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
-      right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,sprint:key.has('ShiftLeft')||key.has('ShiftRight'),
-      phase,time,collision:space.collide,change:enter})
-   if(walker.stairs&&!held&&Math.abs(walker.stairs.rate)>.05){
-      const target=walker.heading-Math.PI+.446*walker.stairs.direction
-      const k=1-Math.exp(-5*dt)
-      yaw+=k*Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
-      pitch+=k*((walker.stairs.direction>0?-.45:.015)-pitch)
+   const turn=+key.has('ArrowLeft')-key.has('ArrowRight')
+   const tilt=+key.has('ArrowUp')-key.has('ArrowDown')
+   if(!held){
+     yaw+=turn*dt*1.94
+     pitch=clamp(pitch+tilt*dt*1.24,-1.12,1.07)
    }
+   const step=path.move(held?0:dt,{
+      yaw,pitch,look:turn||tilt,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
+      right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,
+      sprint:key.has('ShiftLeft')||key.has('ShiftRight'),grapple:key.has('KeyE')||key.has('Grab'),
+      catching:key.has('Space'),phase,time,collision:space.collide,change:enter})
+   yaw=step.yaw;pitch=step.pitch
    walker.pose(time,cam,yaw,pitch,space.clip,phase)
    route()
-   return w
+   return step.water
  }
  let w=localTide(phase,h,p)
  if(book.open){
@@ -372,6 +386,7 @@ function refresh(w){
  $('status').textContent=w.name+' · '+(h.kind==='coral'?'No seawater':Math.abs(w.height).toFixed(1)+' m '+(w.height<0?'below':'above')+' the pavement')
 }
 function show(which){
+ path.reset()
  hideSpeech()
  endTour()
  if(book.open){book.close();return}
@@ -413,7 +428,7 @@ function controls(){
  }
  canvas.onpointermove=e=>{
    if(!drag)return
-   align=null
+   path.cancelLook()
    yaw-=(e.clientX-drag[0])*.0043
    pitch=clamp(pitch-(e.clientY-drag[1])*.0043,-1.48,1.48)
    drag=[e.clientX,e.clientY]
@@ -428,6 +443,19 @@ function controls(){
    pad.firstChild.style.transform='translate('+stick.x*29+'px,'+stick.y*29+'px)'
  }
  pad.onlostpointercapture=()=>{stick.x=stick.y=0;pad.firstChild.style.transform=''}
+ const hold=e=>{
+   key.add(e)
+   path.act(yaw,pitch,'grab')
+ }
+ for(const id of ['hand','grapple']){
+   const control=$(id)
+   control.onpointerdown=e=>{
+     control.setPointerCapture(e.pointerId)
+     hold('Grab')
+   }
+   control.onlostpointercapture=()=>key.delete('Grab')
+   control.onclick=e=>{if(e.detail===0)path.act(yaw,pitch,'grab')}
+ }
  for(const [id,code] of [['up','KeyE'],['down','KeyQ'],['sprint','ShiftLeft']]){
    $(id).onpointerdown=e=>{endTour();$(id).setPointerCapture(e.pointerId);key.add(code)}
    $(id).onlostpointercapture=()=>key.delete(code)
@@ -450,13 +478,21 @@ function controls(){
      return
    }
    if(book.open&&(e.target===$('impression')||e.target===$('vantage')||e.target===$('pictures')))return
-   if(!book.open&&e.code==='Space'&&walker.active)e.preventDefault?.()
+   if(!book.open&&e.code==='Space'){
+     e.preventDefault?.()
+     if(!walker.active&&!e.repeat)switchMode()
+   }
    if(!e.repeat){
      if(!book.open&&e.code==='KeyC'){switchMode();return}
      if(!book.open&&e.code==='KeyG'){tracking=!tracking;return}
      if(!book.open&&walker.active){
-       if(e.code==='KeyF'||e.code==='Space'){perform(e.code==='KeyF');return}
-       if(e.code==='KeyQ'||e.code==='KeyE')return
+       if(e.code==='KeyF'){perform(true);return}
+       if(e.code==='Space'){
+         if(!walker.grip&&!walker.stairs)key.add('Space')
+         perform(false);return
+       }
+       if(e.code==='KeyE'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){hold('KeyE');return}
+       if(e.code==='KeyQ')return
      }
      if(!book.open&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code==='KeyP'){holdView();return}
      if(!book.open&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&(e.code==='BracketLeft'||e.code==='BracketRight')){
@@ -476,12 +512,12 @@ function controls(){
      if(!book.open&&e.code==='KeyR')home()
      if(!book.open&&e.code==='KeyF'){afloat=true;deck=1.92}
    }
-   if(!book.open)key.add(e.code)
+   if(!book.open&&!e.repeat)key.add(e.code)
  }
  window.onkeyup=e=>key.delete(e.code)
- window.onblur=()=>{key.clear();drag=null}
+ window.onblur=()=>{key.clear();drag=null;path.reset()}
  $('mode').onclick=switchMode
- $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near()))
+ $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near(yaw)))
  $('objective').onclick=()=>{show('map');const dest=atlas.find(a=>a.name===$('destination').textContent);if(dest)select(dest)}
  $('leave').onclick=hideSpeech
  $('tour').onclick=toggleTour
@@ -533,6 +569,7 @@ async function init(){
  shadow=drawShadow
  space=world(scene);animals=life(scene);water=sea(renderer,scene,cam)
  walker=expedition(scene,heads,space)
+ path=traversal(walker)
  window.onresize=resize;resize();controls()
  sceneLink()
  window.onhashchange=()=>{

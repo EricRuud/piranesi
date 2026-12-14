@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="world" aria-label="Explore the House. Drag to look around, walk with WASD, use Space to climb, and F to interact."></canvas>
+<canvas id="world" aria-label="Explore the House. Drag to look around, walk with WASD, hold E to grapple and climb, and F to interact."></canvas>
 <div id="hud">
 <header>
   <div class="insignia">
@@ -25,7 +25,13 @@
   </nav>
 </header>
 <button id="objective" hidden title="Open the atlas"><span id="arrow">↑</span><span><span id="aim"></span><small id="destination"></small></span></button>
-<button id="action" hidden></button>
+<div id="actions">
+  <button id="action" hidden></button>
+  <button id="hand" hidden title="Hold to catch a handhold and climb">
+    <svg viewBox="0 0 24 26" aria-hidden="true"><path d="M3 5h18M4 8h16M7 22h10l-1-3 3-6V5q-1-3-2 0v6-8q-1-3-3 0v8-9q-1-2-3 0v9-7q-1-3-3 0v10l-3-3q-3-1-2 2l5 6zM7 24h10"/></svg>
+    <span>Hold <kbd>E</kbd> to climb</span>
+  </button>
+</div>
 <section id="speech" hidden aria-live="polite">
  <button id="leave" aria-label="Leave" title="Leave (Esc)">×</button>
  <div id="who" class="caps"></div>
@@ -37,10 +43,10 @@
     <svg viewBox="0 0 38 38"><path d="M2 19q4-4 8 0t8 0 8 0 8 0M2 25q4-4 8 0t8 0 8 0 8 0M2 31q4-4 8 0t8 0 8 0 8 0M10 14a8 8 0 0 1 16 0"/></svg>
     <div><span id="stage">Eastern tide</span><span id="height" class="caps"></span></div>
   </button>
-  <div id="guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><svg viewBox="0 0 22 25"><rect x="4" y="1" width="14" height="22" rx="7"/><path d="M11 5v5"/></svg> Drag to look</span><span id="flyGuide"><kbd>Q</kbd><kbd>E</kbd> Down / up</span><span id="walkGuide"><kbd>⇧</kbd> Run &nbsp; <kbd>C</kbd> Camera</span></div>
+  <div id="guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><svg viewBox="0 0 22 25"><rect x="4" y="1" width="14" height="22" rx="7"/><path d="M11 5v5"/></svg> Drag to look</span><span id="flyGuide"><kbd>Q</kbd><kbd>E</kbd> Down / up &nbsp; <kbd>Space</kbd> Walk</span><span id="walkGuide"><kbd>E</kbd> Climb &nbsp; <kbd>C</kbd> Camera</span></div>
   <button id="help" aria-label="Controls" title="Controls (?)">?</button>
 </footer>
-<div id="touch"><button id="sprint">⇧</button><button id="down">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
+<div id="touch"><button id="grapple" aria-label="Hold to grapple and climb">Climb</button><button id="sprint">⇧</button><button id="down">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
 </div>
 <dialog id="book">
   <button class="close" aria-label="Close">×</button>
@@ -60,6 +66,7 @@
   </section>
   <section id="keys" hidden>
     <div class="caps">Tab. III &ensp; · &ensp; Field Guide</div><h2>Exploring the House</h2><div class="vignette" aria-hidden="true"></div>
+    <p>Hold E or the Climb button to catch a pillar, plinth, wall or broken stone. You can start beside the sleeping bag. At the top, release your movement keys before walking on. To climb down, press Space at the edge and hold S. Release to hang, use W and S to go up and down, or tap Space to drop. Hold Space while moving to jump and catch the next handhold.</p>
     <p>In the Ninth Vestibule, look for two marks of gold on the north arch or beside the western niche. Press Space near the wall to take hold, or on the approach to leap and catch. W climbs. S climbs down. Shift quickens your pace.</p>
     <p>In the Derelict Halls, Space lets you scramble over fallen stone. Hold Shift as you run to take the ledges in stride. Beneath the open court of the Eighteenth South-Eastern Hall, use Space at the south lip to follow the spiral. W and S take you along it. Space lets go.</p>
     <p>In the Second South-Western Hall a visitor waits beside an empty plinth. Speak with F. The rooks know where to look for writing. G shows the way.</p>
@@ -76,7 +83,7 @@
     <p class="small">Press I to turn through the three impressions. The sky keeps its colour. Hold a still with P to compare the same instant.</p>
     <button class="action" id="still">Hold this view &nbsp; P</button>
     <p class="small">Freeze the scene at higher resolution without the controls. Tap the picture or press P again to return.</p>
-    <dl><dt>Walk / free camera</dt><dd>C</dd><dt>Jump, climb or let go</dt><dd>Space</dd><dt>On a wall</dt><dd>W S to climb · A D sideways</dd><dt>Talk or read</dt><dd>F · 1–5 to reply</dd><dt>Show / hide directions</dt><dd>G</dd><dt>Move</dt><dd>W A S D &nbsp; / &nbsp; touch stick</dd><dt>Look around</dt><dd>Drag or arrow keys</dd><dt>Free camera · descend / rise</dt><dd>Q / E &nbsp; or &nbsp; ↓ / ↑ buttons</dd><dt>Free camera · float</dt><dd>F</dd><dt>Move faster</dt><dd>Shift</dd><dt>Atlas / tides</dt><dd>M / T</dd><dt>Guided visit</dt><dd>V to start or return. Move to take over.</dd><dt>Hide interface</dt><dd>H</dd><dt>Return to bed</dt><dd>R</dd><dt>Close panel</dt><dd>Esc</dd></dl>
+    <dl><dt>Walk / free camera</dt><dd>C</dd><dt>Grapple and climb</dt><dd>Hold E</dd><dt>Jump, climb or let go</dt><dd>Space</dd><dt>On a wall</dt><dd>W S to climb · A D sideways</dd><dt>Talk or read</dt><dd>F · 1–5 to reply</dd><dt>Show / hide directions</dt><dd>G</dd><dt>Move</dt><dd>W A S D &nbsp; / &nbsp; touch stick</dd><dt>Look around</dt><dd>Drag or arrow keys</dd><dt>Free camera · descend / rise</dt><dd>Q / E &nbsp; or &nbsp; ↓ / ↑ buttons</dd><dt>Free camera · float</dt><dd>F</dd><dt>Move faster</dt><dd>Shift</dd><dt>Atlas / tides</dt><dd>M / T</dd><dt>Guided visit</dt><dd>V to start or return. Move to take over.</dd><dt>Hide interface</dt><dd>H</dd><dt>Return to bed</dt><dd>R</dd><dt>Close panel</dt><dd>Esc</dd></dl>
     <p class="small">An interpretation of Susanna Clarke’s <em>Piranesi</em>. The connections between named halls are imagined where the journal leaves gaps.</p>
   </section>
 </dialog>

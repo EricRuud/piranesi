@@ -1,0 +1,199 @@
+// Handholds use the collision shapes of the current hall, in hall coordinates.
+// A grip faces into the stone. Its landing is checked separately from its face.
+import {ease} from './motion.js'
+const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
+
+// The parapet is a second handhold above the pavement. A climb finishes
+// over its coping, then settles onto the gallery on the other side.
+export function crest(r){
+ return r.block?.column&&r.height===24?25.62:r.height
+}
+
+export function masonry(h,blocks,p,y,heading,terrain){
+ const fx=sin(heading),fz=cos(heading)
+ let best=null,score=Infinity
+ function offer(r,d){
+   const dot=r.dx*fx+r.dz*fz
+   // At arm's length you can turn and catch a column beside you. A leap
+   // needs a clear approach in the direction of travel.
+   if(d>3.55||d<-.45||d>.85&&dot<.35||d>2&&dot<.73)return
+   if(r.block?.column)columnFace(r,y)
+   if(r.block?.arch)archFace(r,y)
+   const x=r.x-.424*r.dx,z=r.z-.424*r.dz
+   if(hypot(x-p.x,z-p.z)>(r.wall?3.74:3.35))return
+   // A catch may span open space, never the inside of a fallen shaft.
+   if(terrain&&!terrain.clear(p,x,z,y))return
+   const rank=d+1.42*(1-dot)
+   if(rank<score){score=rank;best=r}
+ }
+ for(const b of blocks){
+   if(!b.climb||y<b.min-.35)continue
+   const x=b.x-p.x,z=b.z-p.z
+   if(b.arch&&abs(y-b.climb)<.36&&abs(p.x-b.arch.tip)<.58&&abs(z)<1.11){
+     const exit=sign(-z||1)
+     const r={block:b,height:b.climb,width:.12,angle:atan2(0,-exit),exit,
+       end:{x:b.arch.tip,z:b.z+.56*exit}}
+     archFace(r,b.climb-1.51)
+     return r
+   }
+   if(b.column&&b.climb!==24&&abs(y-b.climb)<.1&&hypot(x,z)<=b.r+.04){
+     const exit=sign(-z||1)
+     const r={block:b,height:b.climb,width:.55,angle:atan2(0,-exit),exit}
+     columnFace(r,b.climb-1.51)
+     return r
+   }
+   if(b.column&&b.climb===24&&abs(y-24)<.08&&abs(x)<1.24&&abs(abs(z)-2.26)<.95){
+     const r={block:b,height:24,width:.55,exit:-sign(z),angle:sign(b.x)*Math.PI/2}
+     r.end={x:b.x,z:b.z+2.26*r.exit}
+     columnFace(r,crest(r)-1.51)
+     return r
+   }
+   if(y>b.climb-.34)continue
+   const d=hypot(x,z)
+   if(d<.01||d>b.r+3.55)continue
+   const dx=x/d,dz=z/d
+   const radius=b.column?1.46:b.r
+   const r={x:b.x-radius*dx,z:b.z-radius*dz,dx,dz,height:b.climb,width:min(.55,radius*.4),block:b}
+   if(b.column){
+     // Swing around the capital, away from the stacked figures on the
+     // inward face, and step beside the upper shaft on the gallery.
+     r.angle=atan2(dx,dz)
+     r.exit=sign(-dz||-b.z)
+     if(b.climb===24)r.end={x:b.x,z:b.z+2.26*r.exit}
+   }
+   if(b.arch){
+     r.exit=sign(-dz||1)
+     r.angle=atan2(dx,dz)
+     r.width=.12
+     r.end={x:b.arch.tip,z:b.z+.56*r.exit}
+   }
+   if(b.plinth)r.end={x:b.x-dx*b.r*.72,z:b.z-dz*b.r*.72}
+   offer(r,d-radius)
+ }
+ // The sides of the doorways lead to the gallery. The north/south
+ // climbs turn inwards over its exposed edge. East and west emerge
+ // through the breaks between the statues on the upper pavement.
+ if(y>=-.5&&y<=24.08&&!['lake','ruin'].includes(h.kind)){
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+     const along=p.x*dz-p.z*dx,d=21.64-(p.x*dx+p.z*dz)
+     if(abs(along)<6.5||d>3.55||h.kind==='moon'&&dx===-1)continue
+     const shift=min(20.6,max(7.49,abs(along)))*sign(along)
+     const exit=(dx?min(slot.last-.86,max(slot.first+.86,abs(shift))):min(9.28,abs(shift)))*sign(along)
+     const edge=dx?slot.outer:19.9
+     const r={dx,dz,wall:{start:shift,exit,edge,from:min(17.9,max(2.6,y))},width:.54,height:24,
+       end:{x:(edge+.73)*dx+exit*dz,z:(edge+.73)*dz-exit*dx}}
+     wallFace(r,y)
+     if(abs(y-24)<.08&&abs(exit-along)<.71&&abs(d-(21.64-edge-.73))<.68)return r
+     if(y<23.68)offer(r,d)
+   }
+ }
+ return best
+}
+
+export function wallFace(r,y){
+ const {start,exit,edge,from}=r.wall
+ const along=start+(exit-start)*ease((y-from)/(19.9-from))
+ const relief=21.53+.92*ease((abs(along)-8.1)/1.31)
+ const depth=relief+(edge-relief)*ease((y-18.74)/2.33)
+ r.x=depth*r.dx+along*r.dz
+ r.z=depth*r.dz-along*r.dx
+}
+
+// Keep the mesh, walking surface, camera sweep and handholds in agreement.
+const slot={inner:18.57,outer:21.38,first:9.68,last:13.92}
+export function galleryOpening(x,z){
+ return abs(x)>slot.inner&&abs(x)<slot.outer&&abs(z)>slot.first&&abs(z)<slot.last
+}
+export function outerGallery(tile,s){
+ const {inner,outer,first,last}=slot
+ function slab(x1,x2,z1,z2){
+    tile(s*(x1+x2)/2,23.5,(z1+z2)/2,x2-x1,1,z2-z1)
+ }
+ slab(18.3,inner,-24,24)
+ slab(outer,24,-24,24)
+ slab(inner,outer,-first,first)
+ slab(inner,outer,last,24)
+ slab(inner,outer,-24,-last)
+}
+
+// Follow the taper of the shaft and the projecting cornice. Keep a
+// constant reach to the surface as the character moves around the column.
+export function columnFace(r,y){
+ const b=r.block
+ const end=atan2(0,-r.exit),arc=atan2(sin(end-r.angle),cos(end-r.angle))
+ const angle=r.angle+arc*ease((y-.1)/2.77)
+ const radius=1.17+.29*(1-ease((y-.65)/.97))+.54*ease((y-13.9)/1.32)
+ r.dx=sin(angle);r.dz=cos(angle)
+ r.x=b.x-radius*r.dx;r.z=b.z-radius*r.dz
+ if(r.height===24&&y>12.85){
+   // The arch spans the entire depth of the column above the capital.
+   // Traverse its inner corner before reaching the underside of the vault.
+   const u=ease((y-12.85)/2.34),s=sign(b.x)
+   const bend=atan2(s*u,-r.exit*(1-u))
+   r.dx=sin(bend);r.dz=cos(bend)
+   const overhang=1.7-.42*ease((y-16)/1.4)+.29*ease((y-19.9)/1.52)
+   r.x=b.x-s*u*(overhang-.92*ease((y-23.19)/.92))
+   const offset=radius+.38*u*(1-u)+u*.55*ease((y-19)/3)
+   // The end bays meet the transverse gallery. Pass inside its corner
+   // before turning onto the railing, with room for a shoulder on either side.
+   const outer=abs(b.z)===18&&sign(b.z)===r.exit
+   r.z=b.z+r.exit*(outer?offset+(1.51-offset)*ease((y-17)/2.7):offset)
+ }
+}
+
+// The broken span has air below it. Intersect a vertical line with the
+// radial and tangential extents of each surviving wedge. Keep its upper
+// surface separate from the layer of rubble on the ground.
+function topOfArch(b,x){
+ const {spring,wedges}=b.arch
+ x*=sign(b.x)
+ let top=-Infinity
+ for(const {s,c,inner,outer,half} of wedges){
+   const lo=max((inner-x*c)/s,(-half+x*s)/c)
+   const hi=min((outer-x*c)/s,(half+x*s)/c)
+   if(hi>=lo)top=max(top,spring+hi)
+ }
+ return top
+}
+export function brokenPier(x,z,spring,radius,steps){
+ const inc=1.37/radius,wedges=[]
+ for(let i=0;i<steps;i++){
+   const angle=(i+.47)*inc
+   wedges.push({angle,s:sin(angle),c:cos(angle),inner:radius-.986,outer:radius+.986,half:inc*radius*.52})
+ }
+ const last=wedges.at(-1),tip=sign(x)*(last.outer*last.c-.14*last.s)
+ const b={x,z,r:1.44,min:0,max:spring,arch:{spring,radius,wedges,tip}}
+ b.climb=topOfArch(b,tip)
+ return b
+}
+
+export function archFace(r,y){
+ const b=r.block,{spring,tip}=b.arch
+ // Turn the corner on the supporting pier, then follow the curved band
+ // diagonally to a point on the crown of the last remaining stone.
+ const arc=atan2(0,-r.exit)-r.angle
+ const angle=r.angle+atan2(sin(arc),cos(arc))*ease((y-spring+4.52)/3.09)
+ r.dx=sin(angle);r.dz=cos(angle)
+ const radiusAtCorner=1.06/max(abs(r.dx),abs(r.dz))+.21*ease((y-spring+2.3)/1.07)
+ const rise=max(0,y-spring+1.51)
+ const bend=min(1,rise/(r.height-spring))
+ const theta=Math.asin(min(1,bend*Math.sqrt(max(0,1-(tip/b.x)**2))))
+ r.x=b.x*cos(theta)-radiusAtCorner*r.dx
+ r.z=b.z-radiusAtCorner*r.dz
+}
+
+export function stoneFloor(blocks,p,y){
+ let floor=-Infinity
+ for(const b of blocks){
+   if(b.arch){
+     if(abs(p.z-b.z)<1.1&&y>b.max-.35){
+        const ledge=topOfArch(b,p.x)
+        if(y>=ledge-.35)floor=max(floor,ledge)
+     }
+     continue
+   }
+   if(!b.climb||b.climb===24||y<b.climb-.31)continue
+   if((p.x-b.x)**2+(p.z-b.z)**2<(b.r+.04)**2)floor=max(floor,b.climb)
+ }
+ return floor
+}

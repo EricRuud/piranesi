@@ -14,7 +14,7 @@ Pages 82–83 supply the particular encounter used here. The visitor leans on th
 
 The First Vestibule is the origin, with eight Minotaurs and one great stair. The Ninth is two halls west and two north. The Fourth and Fifth North-Western Halls share the Faun at the threshold. The Second South-Western Hall has an empty plinth. The Second Northern Hall shelters the journals behind the Angel among roses. The southward journey to the Coral Halls passes the Elephant carrying a Castle.
 
-Each cell spans 48 metres in this interpretation. The journal counts doorways, names some connecting passages and leaves distances and other connections open. The regular grid compresses and simplifies those directions. The descending sea stairs and upper walks give the player a sense of the floors above and below. Individual landings and climbable masonry are invented.
+Each cell spans 48 metres in this interpretation. The journal counts doorways, names some connecting passages and leaves distances and other connections open. The regular grid compresses and simplifies those directions. The descending sea stairs and upper walks give the player a sense of the floors above and below. The gaps between statues on the upper walks, the route around a capital by the bed and the handholds on the broken arches are inventions for play.
 
 ## II. Statues and birds
 

@@ -118,7 +118,7 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
          round(x,y+dy,z,r*w,d,accent)
       if(r>.39)put(foliage,M.statue,x,y+height-r*1.435,z,r*.939,r*.924,r*.939,accent)
    }
-   if(y<5)blocks.push({x,z,r:1.27*r,min:y-.12,max:y+height})
+   if(y<5)blocks.push({x,z,r:1.27*r,min:y-.12,max:y+height,climb:y+height})
  }
  const roundel=(o,i,b,y,c)=>stone(annulus(o,i,b),0,y,0,1,1,1,c)
  function arcade(x,y,z,r,angle=0,shade=vein){
@@ -168,7 +168,7 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
          box(s*6.48,y/2,z,1.56,y,2.33,pearl)
          box(s*6.48,y-.14,z,1.92,.36,2.83,vein)
          box(s*6.48,.321,z,2.08,.641,2.88,limestone)
-         blocks.push({x:s*6.48,z,r:1.116,min:0,max:y})
+         blocks.push({x:s*6.48,z,r:1.116,min:0,max:y,climb:y})
          pillar(12.07*s,z,0,y,.741,pearl)
          stone(arc(2.43,.621),s*9.22,y,z,1,1,2.206,pearl)
          stone(spandrel(2.55,6.52,2.9),s*9.22,y,z,1,1,2.086,pearl)

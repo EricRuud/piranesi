@@ -8,6 +8,10 @@ import {world} from '../src/house.js'
 import {setupLight} from '../src/light.js'
 import {life} from '../src/life.js'
 import {sea} from '../src/sea.js'
+import {expedition} from '../src/expedition.js'
+import {faces} from '../src/travellers.js'
+import {traversal} from '../src/traversal.js'
+import {bedside} from '../src/arrival.js'
 import {weather} from '../src/vapour.js'
 
 test('tide cycle is continuous, rises in three stages and leaves the lakes undisturbed',()=>{
@@ -124,4 +128,54 @@ test('dry routes stay above the tide, with a continuous waterline across adjoini
       assert.ok(Math.abs(localTide(i,h,pos).height-localTide(i,next,pos).height)<.001)
     }
   }
+})
+
+// Use the same sculpts, collision volumes and input path as the game.
+function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60){
+ const path=traversal(walker)
+ space.enter(h)
+ walker.start(h,x,z,yaw)
+ let pitch=-.055,time=0
+ function run(seconds,options={}){
+    const n=Math.max(1,Math.ceil(seconds/step)),dt=seconds/n
+    const {action,...keys}=options
+    if(action)path.act(yaw,pitch,action)
+    for(let i=0;i<n;i++){
+       time+=dt
+       const f=path.move(dt,{forward:0,right:0,phase,collision:space.collide,change(next){space.enter(next);h=next},time,...keys,yaw,pitch})
+       pitch=f.pitch;yaw=f.yaw
+       assert.ok(Number.isFinite(walker.foot.length()+pitch+yaw))
+    }
+    return {x:walker.foot.x-h.x*span,y:walker.foot.y,z:walker.foot.z-h.z*span,yaw,near:walker.near(yaw)}
+ }
+ run(0)
+ return run
+}
+
+test('normal play reaches the gallery, broken crown and niche and can climb back down',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [id,x,z,yaw,phase,height] of [
+    [5,bedside[0],bedside[2],bedside[4],14,24],
+    [5,19,10,-Math.PI/2,14,24],
+    [0,3.52,-16.2,0,14,24],
+    [0,-16.37,8.87,Math.PI/2,14,15],
+    [0,19,-18.5,0,121,24],
+    [16,-1.17,-2.4,Math.PI/2,14,13.53]
+ ]){
+   for(const [dt,sprint] of [[1/60,false],[1/25,true],[.08,false]]){
+     const run=walkFrom(space,walker,atlas[id],x,z,yaw,phase,dt)
+     const description=atlas[id].name+' '+x+' at '+dt
+     const top=run(22,{forward:id===16?1:0,sprint,action:'grab',grapple:true})
+     assert.ok(Math.abs(top.y-height)<.01,description+' reached '+top.y)
+     assert.equal(top.near,'descend',description)
+     assert.equal(run(.7).y,top.y)
+     assert.equal(run(1.5,{action:'press'}).near,'climbing',description)
+     for(let i=0;i<240&&walker.grip;i++)run(.1,{forward:-1,sprint})
+     assert.ok(!walker.grip&&!walker.mantle,description)
+     const base=run(.8)
+     if(id===16)assert.ok(base.y<7&&!walker.jump,description)
+     else if(phase===121)assert.ok(walker.swim&&base.y>14&&base.y<17)
+     else assert.equal(base.y,0,description)
+   }
+ }
 })

@@ -208,6 +208,72 @@ function press(code,n=1){
  for(let j=0;j<n;j++)tick()
  window.onkeyup({code})
 }
+// The shader consumes the walker's actual world position. Check displacement,
+// rather than accepting a changed caption as proof of a successful catch.
+const {uniforms:{walker:position}}=await import(url+'src/light.js')
+const height=()=>position.value.y
+function advance(frames,ms=17){
+ for(let i=0;i<frames;i++){t+=ms;frame(t)}
+}
+function down(...codes){for(const code of codes)window.onkeydown({code})}
+function up(...codes){for(const code of codes)window.onkeyup({code})}
+land('')
+assert.match(els.action.textContent,/Listen/)
+assert.equal(els.hand.hidden,false)
+assert.equal(height(),0)
+press('KeyE',126)
+assert.match(els.action.textContent,/Drop/)
+assert.ok(height()>2)
+advance(35)
+const hang=height()
+advance(52)
+assert.ok(Math.abs(height()-hang)<.002)
+down('ShiftLeft','KeyE')
+advance(202,60)
+up('ShiftLeft','KeyE')
+assert.equal(height(),24)
+assert.match(els.action.textContent,/Descend/)
+press('Space')
+advance(26,62)
+assert.match(els.action.textContent,/Drop/)
+down('ShiftLeft','KeyS')
+advance(236,53)
+up('KeyS','ShiftLeft')
+assert.equal(height(),0)
+assert.doesNotMatch(els.action.textContent,/Drop/)
+// The touch button supports grabbing without having to locate a timed prompt.
+land('')
+els.grapple.setPointerCapture=()=>{}
+els.grapple.onpointerdown({pointerId:1})
+advance(50,47)
+els.grapple.onlostpointercapture()
+assert.ok(height()>2)
+press('Space')
+advance(65)
+assert.equal(height(),0)
+assert.doesNotMatch(els.action.textContent,/Drop/)
+// From a picture, Space must return to a body before attempting to jump.
+land('Hall06')
+assert.ok(els.action.hidden)
+press('Space')
+assert.equal(position.value.w>=0,true)
+for(const step of [17,43,80]){
+ land('Ruins')
+ down('KeyE','KeyW')
+ advance(Math.ceil(4300/step),step)
+ up('KeyE','KeyW')
+ assert.ok(height()>2.2,'ruin at '+step+' ms · '+height())
+}
+land('Ascent')
+down('Space','KeyW')
+advance(58,41)
+up('Space','KeyW')
+assert.ok(height()>2)
+assert.match(els.action.textContent,/Drop/)
+press('Space')
+advance(73)
+assert.equal(height(),0)
+console.log('bed to gallery and back, touch catch, release, three rubble frame rates and held Space checked')
 for(const [key,pattern] of [['Chalk',/White and blue/],['Stones',/Marble letters/]]){
  land(key);press('KeyF');assert.equal(els.speech.hidden,false,key)
  assert.match(els.who.textContent,pattern);press('Escape')

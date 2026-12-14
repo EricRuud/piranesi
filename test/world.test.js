@@ -1362,6 +1362,33 @@ test('a rising wave carries a resting swimmer without turning the drift into a c
  }
 })
 
+test('the hips stay in the water as the swimmer meets the northern breaker head on',async()=>{
+ const scene=new T.Scene(),space=world(scene),h=atlas[0]
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),point=new T.Vector3()
+ // Sample the rendered joint, including the pose offset above the collision body.
+ const first=scene.children.length,walker=expedition(scene,await faces(),space)
+ const hip=scene.children[first].children[0]
+ for(const fps of [24,60,120]){
+   const dt=1/fps,run=walkFrom(space,walker,h,.13,20.045,0,103,dt,24)
+   let peak=-Infinity,crest=0
+   for(let i=1;i<=9*fps;i++){
+      const t=i*dt,phase=103+t
+      const p=run(dt,{phase,forward:1})
+      if(t<8.2)continue
+      assert.ok(walker.swim)
+      walker.pose(8+t,cam,p.yaw,p.pitch,space.clip,phase)
+      hip.getWorldPosition(point)
+      const w=localTide(phase,h,point)
+      const {rise}=frontAt(arrivalFront(h,phase),point.x,point.z,w.height)
+      const surface=w.height+rise+boreHeight(point.x,point.z,phase,w.surge)
+      crest=Math.max(crest,rise)
+      peak=Math.max(peak,point.y-surface)
+   }
+   assert.ok(crest>1.8)
+   assert.ok(peak<.105&&peak>-.15,'highest hip at '+fps+' fps was '+peak)
+ }
+})
+
 test('a swimmer under the grand stair clears the stone as the water rises',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const cam=new T.PerspectiveCamera(52,16/9,.065,245),h=atlas[0]

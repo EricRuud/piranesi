@@ -999,9 +999,12 @@ export function expedition(scene,heads,space){
        const blend=!stepped||!dt?1:1-Math.exp(-21*dt)
        balance.pitch+=(wave.pitch-balance.pitch)*blend
        balance.roll+=(wave.roll-balance.roll)*blend
-       // The weight is carried at the ribs, ahead of the hip pivot.
-       const desired=wave.height-foot.y-draft-.33*balance.pitch*ease(pace/1.74)
-       const lift=clamp(desired,-.51,.52)
+       // The ribs meet a steep face before the hips. The broader pressure
+       // wave already lifts the body, so keep the trailing half in the
+       // water until the visible crest reaches it.
+       const pressure=max(0,wash.lift-wash.rise)
+       const desired=wave.height-foot.y-draft-(.33*balance.pitch+.35*pressure)*ease(pace/1.74)
+       const lift=clamp(desired,-.61,.52)
        const limit=dt?dt*3.85:1
        balance.lift+=clamp((lift-balance.lift)*blend,-limit,limit)
     }else{

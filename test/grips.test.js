@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {archFace,brokenPier,columnFace,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace} from '../src/grips.js'
+import {archFace,archPassage,brokenPier,columnFace,crest,galleryOpening,masonry,outerGallery,stoneFloor,wallFace,wedgeGap} from '../src/grips.js'
 import {rubbleField} from '../src/rubble.js'
 import {atlas} from '../src/atlas.js'
 import {bedside} from '../src/arrival.js'
@@ -105,6 +105,41 @@ test('the crown of each broken arch supports the player without closing the pass
      assert.equal(stoneFloor([b],r.end,0),-Infinity)
    }
  }
+})
+
+test('the side of every broken arch stops a fall but lets the player pass underneath',()=>{
+ for(const [x,y,n] of [[-7.43,7.26,5],[8.1,13.13,9],[-7.23,5.78,7],[7.34,8.86,4]]){
+   const b=brokenPier(x,0,y,Math.abs(x),n)
+   for(const side of [-1,1])for(const w of b.arch.wedges){
+      const centre={x:x*w.c,z:side*1.42}
+      const mid=y+Math.abs(x)*w.s
+      assert.ok(wedgeGap(b,centre.x,mid,0)<-.6)
+      const next={...centre,z:side*1.3}
+      archPassage(b,centre,next,mid-.85,.09)
+      assert.equal(next.z,centre.z)
+      next.z=side*1.3
+      archPassage(b,centre,next,b.climb+1,.09)
+      assert.equal(next.z,side*1.3)
+   }
+   const below={x:0,z:1.2}
+   archPassage(b,{x:0,z:1.42},below,0,.09)
+   assert.equal(below.z,1.2)
+   assert.equal(stoneFloor([b],{x,z:1.2},y),y)
+ }
+})
+
+test('an uphill stride follows the pitch of the arch on the way back to its crest',()=>{
+ const b=brokenPier(7.34,4.57,8.86,7.34,4)
+ let old={x:7.15,z:5},y=stoneFloor([b],old,18)
+ for(let j=0;j<45;j++){
+    const next={x:Math.max(b.arch.tip,old.x-.1),z:old.z}
+    const target=archPassage(b,old,next,y,.092)
+    const to=Math.max(target,stoneFloor([b],next,y))
+    assert.ok(to-y<=.09201&&Number.isFinite(to))
+    old=next;y=to
+ }
+ assert.equal(old.x,b.arch.tip)
+ assert.equal(y,b.climb)
 })
 
 test('a held grab tries again on approach, hangs on release and never drops by itself',async()=>{

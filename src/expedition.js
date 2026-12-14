@@ -3,7 +3,7 @@ import {
   stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
   stairReach,stairVault,stairWash,upperBounds,upperFloor
 } from './upper.js'
-import {wallFace,archFace,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
+import {wallFace,archFace,archPassage,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving} from './lower.js'
@@ -90,7 +90,7 @@ export function expedition(scene,heads,space){
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
  const e={foot,steady:false,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
- let pendingJump=0,leading=-1,absorb=0
+ let pendingJump=0,leading=-1,absorb=0,broken
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force){
@@ -111,6 +111,7 @@ export function expedition(scene,heads,space){
    room=h
    terrain=space?.terrain()
    blocks=space?.blocks?.()??[]
+    broken=terrain&&blocks.find(b=>b.arch)
    for(const [r,obj] of walls)obj.position.set(h.x*span+r.x,0,h.z*span+r.z)
    guide.root.position.set(h.x*span+visitor.x,0,h.z*span+visitor.z)
    display(visible)
@@ -582,6 +583,7 @@ export function expedition(scene,heads,space){
        const maxRise=dt*5.6
        if(terrain){
           const old=local(last,room)
+          stepY=archPassage(broken,old,l,foot.y,maxRise)
           terrain.move(l,old,foot.y,e.jump?max(0,(e.velocity-7.25*dt)*dt):.34)
           // Before transferring weight onto a high step, lift the
           // leading foot. Keep sliding along the edge in the meantime.

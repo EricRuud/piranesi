@@ -226,16 +226,64 @@ export function columnFace(r,y){
 // The broken span has air below it. Intersect a vertical line with the
 // radial and tangential extents of each surviving wedge. Keep its upper
 // surface separate from the layer of rubble on the ground.
-function topOfArch(b,x){
+function archSection(b,x){
  const {spring,wedges}=b.arch
  x*=sign(b.x)
- let top=-Infinity
+ let top=-Infinity,base=Infinity
  for(const {s,c,inner,outer,half} of wedges){
    const lo=max((inner-x*c)/s,(-half+x*s)/c)
    const hi=min((outer-x*c)/s,(half+x*s)/c)
-   if(hi>=lo)top=max(top,spring+hi)
+   if(hi>=lo){
+      top=max(top,spring+hi)
+      base=min(base,spring+lo)
+   }
  }
- return top
+ return {top,base}
+}
+export function wedgeGap(b,x,y,z){
+ const depth=abs(z-b.z)-1.08
+ if(depth>.5||y<b.max-.85||y>b.climb+1.5)return Infinity
+ x*=sign(b.x);y-=b.max
+ let gap=Infinity
+ for(const {s,c,inner,outer,half} of b.arch.wedges){
+   const radius=x*c+y*s
+   gap=min(gap,max(inner-radius,radius-outer,abs(y*c-x*s)-half))
+ }
+ return max(depth,gap)
+}
+// A fall beside the arch must stay on the same side of its facing.
+// At the crown, shorten an uphill stride to match the slope of the
+// stone. Below the curve there is room to walk right through.
+export function archPassage(b,old,p,y,rise){
+ if(!b||abs(p.z-b.z)>1.42||y>b.climb+1.5)return -Infinity
+ const {top,base}=archSection(b,p.x)
+ const depth=abs(p.z-b.z),previous=abs(old.z-b.z)
+ if(top>y+rise&&depth<1.1&&y>=b.max-.35){
+    // Let a swimmer or a sideways step clear the lip before crossing it.
+    if(previous>=1.1&&top-y<=.22){
+       p.z=old.z
+       return y+rise
+    }
+    const prior=archSection(b,old.x).top
+    if(previous<1.1&&prior!==-Infinity&&y>=prior-.35){
+       let near=old.x,far=p.x
+       for(let i=0;i<8;i++){
+          const x=.5*(near+far)
+          if(archSection(b,x).top>y+rise)far=x
+          else near=x
+       }
+       p.x=near
+       return y+rise
+    }
+ }
+ const pier=abs(p.x-b.x)<1.26&&y<b.max-.22
+ if(!pier&&(y>=top-.22||y+1.89<base))return -Infinity
+ if(previous>=1.06){
+    p.z=b.z+sign(old.z-b.z)*max(depth,min(previous,1.42))
+ }else{
+    p.x=old.x
+ }
+ return -Infinity
 }
 export function brokenPier(x,z,spring,radius,steps){
  const inc=1.37/radius,wedges=[]
@@ -245,7 +293,7 @@ export function brokenPier(x,z,spring,radius,steps){
  }
  const last=wedges.at(-1),tip=sign(x)*(last.outer*last.c-.14*last.s)
  const b={x,z,r:1.44,min:0,max:spring,arch:{spring,radius,wedges,tip}}
- b.climb=topOfArch(b,tip)
+ b.climb=archSection(b,tip).top
  return b
 }
 
@@ -270,9 +318,13 @@ export function stoneFloor(blocks,p,y){
  for(const b of blocks){
    if(b.arch){
      if(abs(p.z-b.z)<1.1&&y>b.max-.35){
-        const ledge=topOfArch(b,p.x)
+        const ledge=archSection(b,p.x).top
         if(y>=ledge-.35)floor=max(floor,ledge)
      }
+     // Include the side stop itself, even after converting from a
+     // distant hall's world coordinates. A fall can catch the coping
+     // from above but must not be pulled up onto it from underneath.
+     if(abs(p.x-b.x)<1.305&&abs(p.z-b.z)<1.4201&&y>=b.max-.01)floor=max(floor,b.max)
      continue
    }
    if(!b.climb||b.climb===24||y<b.climb-.31)continue

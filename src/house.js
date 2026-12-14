@@ -1,6 +1,6 @@
 import {archGap,sidePaving,stairStone,upperFloor} from './upper.js'
 import {seaStairs} from './lower.js'
-import {lensRadius,outerGallery,radiusAt} from './grips.js'
+import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
 import {corbels,springing} from './springing.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
@@ -671,6 +671,11 @@ export function world(scene){
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
      for(const b of r.blocks){
+       if(b.arch){
+          const gap=wedgeGap(b,x,y,z)-.058
+          if(gap<=0)return (i-1)/18
+          if(gap<.36)limit=Math.min(limit,(i-1)/18+gap/.36)
+       }
        if(y<b.min||y>b.max)continue
        const u=x-b.x,v=z-b.z
        const d2=u*u+v*v

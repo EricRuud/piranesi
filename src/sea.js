@@ -215,10 +215,26 @@ void main(){
     float limit=r.y<-.0001?(cameraHeight+.93*surge+.41)/-r.y:(bound-cameraHeight)/max(r.y,.0001);
     float end=min(min(distToScene,limit),start+49.);
     if(end>start){
-       float a=start;
-       for(int i=1;i<=28;i++){
-          float b=mix(start,end,float(i)/28.);
-          if(cameraHeight+r.y*b<=bore(eye.xz+r.xz*b)){
+       // Use the same near-biased spacing regardless of the distance
+       // to the backdrop. A pier behind a wave cannot change its outline.
+       float a=start,previous=start;
+       float gap=cameraHeight+r.y*a-bore(eye.xz+r.xz*a),lastGap=gap;
+       for(int i=1;i<=36;i++){
+          float k=float(i)/36.;
+          float b=min(end,start+min(limit-start,49.)*(k*k));
+          float nextGap=cameraHeight+r.y*b-bore(eye.xz+r.xz*b);
+          // A grazing ray can enter and leave a crest between samples.
+          // Interpolate the vertex of a local trough in ray clearance,
+          // then check it against the height field before accepting a hit.
+          if(gap<lastGap&&gap<nextGap&&gap<.74){
+             float l=a-previous,h=b-a;
+             float down=(lastGap-gap)/l,up=(nextGap-gap)/h;
+             float tip=a+.5*(down*h-up*l)/(up+down);
+             if(cameraHeight+r.y*tip<=bore(eye.xz+r.xz*tip)){
+                b=tip;a=previous;nextGap=0.;
+             }
+          }
+          if(nextGap<=0.){
              for(int j=0;j<9;j++){
                 float mid=.5*(a+b);
                 if(cameraHeight+r.y*mid>bore(eye.xz+r.xz*mid))a=mid;else b=mid;
@@ -227,7 +243,8 @@ void main(){
              wet=max(wet,min(distToScene-first,.31));
              break;
           }
-          a=b;
+          if(b>=end)break;
+          previous=a;a=b;lastGap=gap;gap=nextGap;
        }
     }
  }

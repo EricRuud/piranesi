@@ -90,6 +90,9 @@ export function masonry(h,blocks,p,y,heading,terrain){
    const x=b.x-p.x,z=b.z-p.z
    if(b.landing){
       const edge=arcadeReturn(b,p,y)
+      // The end pier shares its landing with the tall shaft. Leave
+      // Space for the descent and E for the exposed flutes above it.
+      if(edge&&best?.block?.engaged===b)edge.next=best
       if(edge)return edge
    }
    if(b.arch&&abs(y-b.climb)<.36&&abs(p.x-b.arch.tip)<.58&&abs(z)<1.11){

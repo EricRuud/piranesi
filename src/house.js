@@ -762,6 +762,16 @@ export function world(scene){
    if(crowd&&Math.abs(z)<18.66)x=Math.max(front,x)
    for(const b of r.blocks){
      if(pos.y<b.min||pos.y>=b.max||visitor&&b.x===9&&b.z===0)continue
+     if(b.deckTop&&pos.y>=b.deckTop-.064&&pos.y<b.deckTop+1.27&&previous){
+        // The bracket below the third statue stands at chest height
+        // on this gallery. Slide along either edge to the free flute.
+        const side=Math.sign(b.x),face=Math.abs(b.x)-2.04
+        const u=side*x,v=z-b.z
+        if(u>face&&u<Math.abs(b.x)&&Math.abs(v)<1.21){
+           if(face-side*px>=Math.abs(pz-b.z)-1.21)x=side*Math.max(face,side*px)
+           else z=b.z+Math.sign(pz-b.z)*Math.min(1.21,Math.abs(pz-b.z))
+        }
+     }
      const d=Math.hypot(b.x-x,b.z-z)
      let reach=radiusAt(b,pos.y)+.31
      // The water rises under a square capital wider than the shaft.

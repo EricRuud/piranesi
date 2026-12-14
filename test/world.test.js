@@ -635,6 +635,28 @@ test('backing down the inner face of an aisle shaft finds the gallery underfoot'
  }
 })
 
+test('E steps around the carved figure, even when Space would descend the end pier',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='twelve')
+ for(const s of [-1,1])for(const z of [-18,-6,6,18]){
+    const dt=1/30,yaw=-s*Math.PI/2
+    const run=walkFrom(space,walker,hall,s*8.59,z+.22,yaw,14,dt,8.1075)
+    const front=run(1.2,{forward:1})
+    assert.ok(Math.abs(front.x-9.96*s)<.01)
+    if(Math.abs(z)===18)assert.equal(front.near,'storey')
+    for(let n=0;n<84;n++){
+       const p=run(dt,{grapple:true,sprint:true,right:s})
+       assert.ok(walker.grip?.block?.column)
+       const clear=Math.hypot(Math.max(0,Math.abs(p.x*s-10.96)-.755),Math.max(0,Math.abs(p.z-z)-.965))
+       assert.ok(clear>.15,'crossed the shelf at '+JSON.stringify(p))
+    }
+    assert.ok(walker.foot.y>11.4)
+    const lower=run(4,{forward:-1,sprint:true})
+    assert.equal(lower.y,8.1075)
+    assert.ok(!walker.grip)
+ }
+})
+
 test('the narrow coping under a barrel vault steadies a forward run but allows a deliberate sidestep',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='east')

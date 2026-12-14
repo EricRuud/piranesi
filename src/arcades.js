@@ -239,6 +239,13 @@ export function bridgeRail(blocks,p,y,heading){
 // Stay there until the boots clear the cornice, then resume the turn
 // around the capital towards the upper pavement.
 export function outsideDeck(b,angle,exit,y,from=0){
+ // On an approach from the gallery itself, the statues on the nave
+ // side stand between the hands and the shaft. Catch the exposed
+ // flutes beside the console, already above the projecting cornice.
+ if(from>=b.deckTop){
+    const direction=sign(b.x)*sign(cos(exit))
+    return exit+direction*min(.414,direction*(angle-exit))
+ }
  // Choose the side of the shaft from the fixed exit, so a sideways
  // step across the opposite flute cannot reverse a turn in progress.
  const delta=-sign(b.x)*Math.PI/2-exit

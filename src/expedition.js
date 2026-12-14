@@ -400,8 +400,10 @@ export function expedition(scene,heads,space){
           terrain.move(q,l,foot.y,.04)
        }
        const coping=stairCoping(room,l,q,foot.y)
-       const duration=max(brake?.714:coping?.93:r.dome?.525:leap?.485:.343,hypot(l.x-q.x,l.z-q.z)/(r.dome?3.81:5.4))
-       catchFrom={foot:foot.clone(),target:new T.Vector3(room.x*span+q.x,height,room.z*span+q.z),heading:e.heading,leap,coping,duration,wet:e.swim,brake:brake?e.velocity:0}
+       const consoleStep=r.block?.deckTop&&abs(foot.y-r.block.deckTop)<.08&&abs(l.z-r.block.z)<1.31&&abs(l.x)<11.62
+       const duration=consoleStep?max(.53,abs(l.x-q.x)/2.08,abs(l.z-q.z)/2.17):
+          max(brake?.714:coping?.93:r.dome?.525:leap?.485:.343,hypot(l.x-q.x,l.z-q.z)/(r.dome?3.81:5.4))
+       catchFrom={foot:foot.clone(),target:new T.Vector3(room.x*span+q.x,height,room.z*span+q.z),heading:e.heading,leap,coping,consoleStep,duration,wet:e.swim,brake:brake?e.velocity:0}
        entering=0;e.grip=r;e.velocity=e.speed=e.swim=e.jump=fall=0
        lastHand=floorCourse(catchFrom.target.y)
      }
@@ -612,6 +614,17 @@ export function expedition(scene,heads,space){
             foot.lerpVectors(from,to,ease((entering-.31)/.64))
             const top=max(coping,to.y)
             foot.y=from.y+(top-from.y)*ease(entering/.42)+(to.y-top)*ease((entering-.74)/.26)
+         }else if(catchFrom.consoleStep){
+            // Step past the projecting statue before reaching for
+            // the flutes. A straight leap clips the supporting shelf.
+            const lastZ=foot.z
+            const push=ease((entering-.41)/.59)
+            foot.z=from.z+(to.z-from.z)*ease(entering/.61)
+            foot.x=from.x+(to.x-from.x)*push
+            foot.y=from.y+(to.y-from.y)*push+.132*sin(PI*push)
+            const step=abs(foot.z-lastZ)
+            e.speed=dt?step/dt:0
+            e.stride+=step*3.29
          }else if(catchFrom.brake){
             // Swing in under the hands. Preserve downward speed at
             // the catch, then let bent elbows take the weight.
@@ -631,7 +644,8 @@ export function expedition(scene,heads,space){
             foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
          }
          const turn=catchFrom.brake?.68:a.dome?(catchFrom.wet?.66:.429):1
-         e.heading=target(catchFrom.heading,atan2(a.dx,a.dz),ease(entering/turn))
+         const pivot=catchFrom.consoleStep?ease((entering-.28)/.61):ease(entering/turn)
+         e.heading=target(catchFrom.heading,atan2(a.dx,a.dz),pivot)
          if(entering>=1){
             contact(time,false,1,catchFrom.brake?.85:catchFrom.leap?.92:.44,'catch')
             catchFrom=null
@@ -985,7 +999,8 @@ export function expedition(scene,heads,space){
     stepped=true
     wetPose+=((e.swim?1:0)-wetPose)*(1-Math.exp(-dt*(roofHold?(e.swim?4.1:5.87):7.4)))
     const hold=e.grip||e.slide||e.mantle?.r
-    const reach=hold?.swing?ease(hold.swing.t):hold||e.mantle?(e.mantle?.effort??1):0
+    const reach=catchFrom?.consoleStep?ease((entering-.36)/.48):
+       hold?.swing?ease(hold.swing.t):hold||e.mantle?(e.mantle?.effort??1):0
     reachPose+=clamp(reach-reachPose,-dt/(roofHold?.355:.233),dt/.29)
     if(wetPose<.0001)wetPose=0
     if(reachPose<.0001)reachPose=0

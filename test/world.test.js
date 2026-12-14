@@ -424,3 +424,37 @@ test('the camera can keep looking outward through a release under the capital',(
  assert.equal(space.clip(eye,boom),1)
  assert.ok(space.clip(eye,new T.Vector3(post.x+11.09,2.54,post.z+16.558))<.5)
 })
+
+test('release under a breaking wave rises through the crest without teleporting',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=hall(-2,0)
+ for(const fps of [15,60])for(const deliberate of [true,false]){
+   const dt=1/fps,run=walkFrom(space,walker,h,11.54,4.35,Math.PI,110,dt)
+   for(let i=1;i<=2*fps;i++)run(dt,{action:i===1?'grab':null,forward:1,grapple:true,phase:110+i*dt})
+   assert.ok(walker.grip)
+   const p=walker.foot,w=localTide(112,h,p),base=p.y
+   assert.ok(w.height+frontAt(arrivalFront(h,112),p.x,p.z,w.height).lift>base+2.4)
+   for(let i=1;i<=fps;i++){
+     const y=p.y
+     run(dt,{action:i===1&&deliberate?'press':null,phase:112+i*dt})
+     assert.ok(walker.swim&&!walker.grip)
+     assert.ok(Math.abs(y-p.y)<9*dt)
+   }
+   assert.ok(p.y>base+1)
+ }
+})
+
+test('a fall through an opening stays airborne until it reaches the water',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[5],.28,-13,0)
+ let falling=false
+ for(let i=0;i<370;i++){
+    const {y}=run(1/60,{sprint:true,forward:1})
+    if(walker.jump)falling=true
+    if(walker.swim){
+       assert.ok(falling&&y< -2)
+       return
+    }
+ }
+ assert.fail('missed the well')
+})

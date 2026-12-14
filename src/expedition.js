@@ -18,6 +18,12 @@ const north={x:3.52,z:-19.62,dx:0,dz:-1,height:24,width:1.06}
 const niche={x:-19.73,z:8.87,dx:-1,dz:0,height:15,width:.73,outlook:{yaw:2.96,pitch:.545}}
 const rooks={x:5.47,z:-19.83},beach={x:7.56,z:-15.34}
 const draft=1.214
+// Let a crest run over the shoulders. On releasing a submerged grip,
+// rise through the water instead of stepping up to its surface in a frame.
+// A zero-time update is used to place the walker on the tide chart.
+function buoyancy(y,line,dt){
+ return dt?clamp(line,y-6.5*dt,y+8.4*dt):line
+}
 export const visitor={x:7.006,z:0}
 const ledges=h=>['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
 function gap(p,r){return (r.x-p.x)*r.dx+(r.z-p.z)*r.dz}
@@ -254,6 +260,7 @@ export function expedition(scene,heads,space){
     }
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,time=0}){
+    const startY=foot.y
     e.impact=null
     e.turn*=Math.exp(-6*dt)
     e.compression*=Math.exp(-9*dt)
@@ -447,17 +454,21 @@ export function expedition(scene,heads,space){
        const surge=frontAt(arrivalFront(room,phase),foot.x,foot.z,w.height)
        const level=w.height<=-8?-Infinity:w.height+surge.lift
        const swimLine=level-draft
-       const support=max(floor,swimLine)
+       const swimming=swimLine>floor
+       // Only a swimmer follows a receding crest. A drop through an
+       // opening must still fall all the way to the water before floating.
+       const support=swimming&&(e.swim||swimLine>startY)
+         ?max(floor,buoyancy(startY,swimLine,dt)):max(floor,swimLine)
        e.velocity-=14.5*dt
        foot.y+=e.velocity*dt
-       if(e.swim||foot.y<=support+.004||e.velocity<0&&foot.y-support<.25&&fall===0){
+       if(e.swim&&swimming||foot.y<=support+.004||e.velocity<0&&foot.y-support<.25&&fall===0){
          if(fall>.09){
            e.compression=min(1,-e.velocity*.13)
            contact(time,level>floor+.012,1,.65+e.compression)
          }
          foot.y=support;e.velocity=0;fall=0
        }else fall+=dt
-       e.swim=+(swimLine>floor&&foot.y<=support+.01)
+       e.swim=+(swimming&&foot.y<=support+.01)
        e.jump=+(fall>.066)
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
        e.speed+=((dt?travelled/dt:0)-e.speed)*(1-Math.exp(-dt*12))
@@ -486,7 +497,7 @@ export function expedition(scene,heads,space){
        if(braced&&foot.y>w.height-draft-.48){
           if(e.grip&&!catchFrom&&foot.y<w.height-draft)foot.y=min(w.height-draft,foot.y+2.25*dt)
        }else if(foot.y<afloat-.015){
-          foot.y=afloat
+          foot.y=max(foot.y,buoyancy(startY,afloat,dt))
           e.mantle=e.grip=e.stairs=catchFrom=null
           resetMotion();e.steady=false;e.velocity=e.speed=fall=e.jump=0
           e.swim=1;cooldown=.083

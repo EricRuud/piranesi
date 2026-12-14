@@ -6,17 +6,18 @@ const turn=angle=>atan2(sin(angle),cos(angle))
 // interactive walk and the offline renders. A press is a single action.
 // A hold can catch a later handhold but can never trigger a drop.
 export function traversal(walker){
- let align=null,buffer=0,miss=0,orbit=0,landing=null,manual=false
+ let align=null,buffer=0,miss=0,orbit=0,landing=null,manual=false,cancelled=false
  const cancelLook=()=>{align=landing=null;orbit=0;manual=true}
- const reset=()=>{cancelLook();buffer=miss=0;manual=false}
+ const reset=()=>{cancelLook();buffer=miss=0;manual=cancelled=false}
  function act(yaw,pitch,mode='press'){
    const automatic=mode!=='press'
-   if(walker.mantle||automatic&&(walker.grip||walker.stairs))return
-   const lettingGo=walker.grip||walker.stairs
+   if(walker.mantle||automatic&&(walker.grip||walker.stairs||walker.approach))return
+   const lettingGo=walker.grip||walker.stairs||walker.approach
    const facing=walker.action(yaw,automatic)
    if(lettingGo){reset();return}
-   if(walker.stairs||walker.mantle||walker.grip){
+   if(walker.stairs||walker.mantle||walker.grip||walker.approach){
      miss=buffer=0
+     if(walker.approach){manual=false;landing=null}
      if(walker.grip||walker.mantle?.r){
        const delta=turn(facing-yaw)
        manual=false;landing=null;orbit=delta
@@ -31,14 +32,16 @@ export function traversal(walker){
  }
  function move(dt,input){
    let {yaw,pitch,forward,grapple,catching,look}=input
-   if(dt>0&&(grapple||catching||buffer>0))act(yaw,pitch,'follow')
+   if(!grapple&&!catching)cancelled=false
+   if(!cancelled&&dt>0&&(grapple||catching||buffer>0))act(yaw,pitch,'follow')
    if(look)cancelLook()
    miss=max(0,miss-dt)
    buffer=max(0,buffer-dt)
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
-   const grip=walker.grip,mantle=walker.mantle
+   const grip=walker.grip,mantle=walker.mantle,approach=walker.approach
    const face=grip?.block?.column||grip?.block?.arch?atan2(grip.dx,grip.dz):null
    const water=walker.tick(dt,{...input,forward})
+   if(approach?.cancelled)cancelled=true
    if(mantle?.r&&!mantle.down&&!manual){
       // As the weight passes onto the upper foot, look down over the
       // coping. Otherwise the rail can completely hide the landing.
@@ -50,9 +53,10 @@ export function traversal(walker){
    }
    if(!walker.grip&&!walker.mantle){
       align=null;orbit=0
-      if((mantle?.r?.wall||mantle?.r?.outlook)&&!mantle.down&&!manual){
+      const arrival=approach?.arrived?approach.r:mantle&&!mantle.down?mantle.r:null
+      if((arrival?.wall||arrival?.outlook)&&!walker.approach&&!manual){
          // Look along the gallery, or up at the hive on the small ledge.
-         const {outlook,dx,end}=mantle.r
+         const {outlook,dx,end}=arrival
          const target=outlook?.yaw??(dx?(end.z>0?0:Math.PI):Math.sign(end.x)*Math.PI/2)
          landing={yaw,pitch,delta:turn(target-yaw),tilt:outlook?.pitch??-.095,t:0}
       }

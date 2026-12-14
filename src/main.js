@@ -260,12 +260,13 @@ function perform(interact){
  const a=walker.near(yaw)
  if(interact&&['talk','chalk','pebbles','home'].includes(a)){interaction(a==='talk'?'ask':a);return}
  if(interact)return
- if(walker.grip||walker.stairs){
+ if(walker.grip||walker.stairs||walker.approach){
    key.delete('Space');key.delete('KeyE');key.delete('Grab')
  }
  path.act(yaw,pitch)
 }
 const labels={
+ toHive:'Space  ·  Swim to the hive',approaching:'Space  ·  Stop',besideHive:'Space  ·  Look up at the hive',
  home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
  rail:'Space  ·  Hang from rail',traverse:'A / D  ·  Traverse     W / S  ·  Up / Down     Space  ·  Drop',
  descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
@@ -274,6 +275,7 @@ const labels={
  rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
 }
 const touchLabels={
+ toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
  rail:'Hang from rail',traverse:'Let go',
  home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
  grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',

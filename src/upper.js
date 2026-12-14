@@ -43,19 +43,38 @@ export function stairStone(h,x,y,z){
 // As the gap under a stair gets shallower, a swimmer can still turn
 // toward either bank. Clear the soffit before the tide reaches head
 // height. Coming from above, stay on the clear side of the handrail.
-export function stairPassage(h,p,y,crest=y){
+export function stairPassage(h,p,y,crest=y,from=p,dt=0){
  const x=abs(p.x)-16
  if(abs(x)>=2.51||abs(p.z)>20||!sideStair(h,p.x))return
  const gap=.6*(20-p.z)-y
- if(gap<=-1.32)return
+ if(gap<=-2.12)return
  let offset=abs(x)
  if(gap>.44){
     const headroom=.6*(20-p.z)-max(y,crest)
-    offset=max(offset,2.51*min(1,(5.1-headroom)/2.31))
+    const desired=2.51*min(1,(5.1-headroom)/2.31)
+    // A fall can splash down inside the approach margin. Leave it
+    // gradually, unless the stone itself has already reached the swimmer.
+    const allowance=dt&&gap>2.79?abs(abs(from.x)-16)+4.75*dt:2.51
+    offset=max(offset,min(allowance,desired))
  }else if(offset>1.64){
-    offset=offset<2.035?1.64:2.51
+    // On the ebb, move clear of the submerged parapet on whichever
+    // side the swimmer approached from. Widen its margin gradually.
+    const margin=min(1,(gap+2.12)/.8)
+    const inside=abs(abs(from.x)-16)<2.035
+    offset=inside?min(offset,2.035-.395*margin):max(offset,2.035+.475*margin)
  }
  p.x=sign(p.x)*(16+(sign(x)||1)*offset)
+}
+
+// Crossing out from a tread is a vault, not a straight leap through
+// the balustrade. Measure the height where the path meets the rail.
+export function stairCoping(h,start,end,y){
+ const a=abs(start.x)-16,b=abs(end.x)-16
+ if(abs(a)>1.8||abs(b)<2.2||abs(start.z)>20||!sideStair(h,start.x))return null
+ const t=(sign(b)*2.06-a)/(b-a)
+ const z=start.z+t*(end.z-start.z),height=.6*(20-z)
+ if(abs(z)>20||y<.6*(20-start.z)-.44||y>height+1.33)return null
+ return height+1.38
 }
 
 // When looking along a flight from the water, the shoulder can be just

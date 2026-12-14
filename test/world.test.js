@@ -492,3 +492,41 @@ test('a swimmer under the grand stair clears the stone as the water rises',async
    }
  }
 })
+
+test('the hive is reachable when the landing is submerged, rising or emerging',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0]
+ for(const start of [116.75,117,118,121,123,123.25,126])for(const fps of [15,60]){
+   const dt=1/fps,run=walkFrom(space,walker,h,-16.37,8.87,Math.PI/2,start,dt)
+   if(start===121)assert.equal(run(0).near,'toHive')
+   let view
+   for(let i=1;i<=fps*6;i++){
+     view=run(dt,{action:i===1?'grab':null,grapple:true,sprint:true,phase:start+i*dt})
+     assert.ok(view.y<17,'caught the high wall behind the niche at '+start)
+   }
+   assert.ok(walker.visited.has('hive')&&view.pitch>.35,'missed the hive at '+start)
+   assert.ok(Math.hypot(view.x+20.6,view.z-8.87)<1.12)
+ }
+ const stop=walkFrom(space,walker,h,-16.37,8.87,Math.PI/2,121)
+ assert.equal(stop(.35,{action:'press'}).near,'approaching')
+ const turn=stop(.75,{action:'press',forward:-1})
+ assert.ok(!walker.approach&&turn.x> -16.7)
+})
+
+test('leaping from the stair clears the outer rail before catching the west wall',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0]
+ for(const fps of [15,60])for(const x of [-16.37,-17.59]){
+   const dt=1/fps,run=walkFrom(space,walker,h,x,8.87,Math.PI/2,14,dt,6.678)
+   let crossed=false
+   for(let i=0;i<fps*2;i++){
+     const p=run(dt,{action:i===0?'grab':null,grapple:true})
+     if(Math.abs(p.x+18.06)<.25){
+       crossed=true
+       assert.ok(!stairStone(h,p.x,p.y,p.z))
+       assert.ok(p.y>7.88)
+     }
+   }
+   assert.ok(crossed&&walker.grip)
+ }
+})

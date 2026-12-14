@@ -763,6 +763,14 @@ export function world(scene){
        if(Math.abs(u)>Math.abs(v))x=b.x+Math.sign(u)*Math.min(1.54,Math.abs(u))
        else z=b.z+Math.sign(v)*Math.min(1.54,Math.abs(v))
      }
+     if(previous&&b.square){
+        const w=pos.y<.65?1.21:.95,d=pos.y<.65?1.61:1.335
+        const u=px-b.x,v=pz-b.z
+        if(Math.abs(x-b.x)<w&&Math.abs(z-b.z)<d){
+           if(Math.abs(u)-w>Math.abs(v)-d)x=b.x+Math.sign(u)*Math.min(w,Math.abs(u))
+           else z=b.z+Math.sign(v)*Math.min(d,Math.abs(v))
+        }
+     }
    }
    const edge=pos.y>=23.56?22.24:21.22
    // From inside a doorway slide along its jamb. Local coordinates may

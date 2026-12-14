@@ -481,6 +481,48 @@ test('a loggia offers a second ascent with E and separate, reversible storeys wi
  }
 })
 
+test('both banks of each bridge lead over the parapet, across the hall and down at the far end',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='ten')
+ space.enter(hall)
+ for(const deck of space.decks())for(const sign of [-1,1]){
+   const run=walkFrom(space,walker,hall,12.07*sign,deck.z+sign*2.507,sign>0?0:Math.PI)
+   const top=run(14,{action:'grab',grapple:true,sprint:true})
+   assert.equal(top.near,'descend')
+   assert.equal(top.y,deck.top)
+   const other=run(5,{forward:1,sprint:true})
+   assert.ok(-sign*other.x>deck.stop-.5)
+   assert.equal(other.y,deck.top)
+   assert.equal(other.near,'descend')
+   assert.equal(run(14,{action:'press',forward:-1,sprint:true}).y,0)
+ }
+})
+
+test('bridge rails support a traverse, a pull-up and a transfer down the nearest pier',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='n8')
+ space.enter(hall)
+ for(const deck of space.decks()){
+   const run=walkFrom(space,walker,hall,0,deck.z+.16,0,14,1/30,deck.top)
+   assert.equal(run(0).near,'rail')
+   const hanging=run(1.6,{action:'press'})
+   assert.equal(hanging.near,'traverse')
+   const over=run(1.41,{right:1,sprint:true})
+   assert.ok(over.x>2.42&&over.z===hanging.z)
+   const top=run(1.78,{forward:1})
+   assert.equal(top.y,deck.top)
+   assert.equal(top.near,'rail')
+   const ground=run(17,{action:'press',forward:-1,sprint:true})
+   assert.equal(ground.y,0)
+   assert.ok(ground.x>6)
+   // The opposite balustrade has an unobstructed path past the figure.
+   const end=walkFrom(space,walker,hall,7.29,deck.z+.72,0,14,1/30,deck.top)
+   const rail=end(1.57,{action:'press'})
+   assert.equal(rail.near,'traverse')
+   assert.ok(rail.z<deck.z-1.5)
+ }
+})
+
 test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='s2')

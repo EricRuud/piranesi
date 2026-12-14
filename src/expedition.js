@@ -228,7 +228,7 @@ export function expedition(scene,heads,space){
  }
  function pull(r,end,height,down=false){
     resetMotion()
-    e.mantle={start:foot.clone(),end:new T.Vector3(room.x*span+end.x,height,room.z*span+end.z),t:0,r,down}
+    e.mantle={start:foot.clone(),end:new T.Vector3(room.x*span+end.x,height,room.z*span+end.z),t:0,r,down,heading:e.heading}
    if(r?.block?.landing){e.mantle.lip=r.height;e.mantle.settle=.09}
     if(terrain&&!down){
        const over=terrain.summit(local(foot,room),end)
@@ -346,7 +346,7 @@ export function expedition(scene,heads,space){
        entering=0;e.grip=r;e.velocity=e.speed=e.swim=e.jump=fall=0
        lastHand=floorCourse(catchFrom.target.y)
      }
-     if(!catchFrom)e.heading=yaw+PI
+     if(!catchFrom&&!e.mantle?.down)e.heading=yaw+PI
    }else if(room.kind==='meeting'&&abs(l.x-9)<2.8&&abs(l.z)<2.8&&foot.y<1.1){
      const end={x:9+.48*(l.x-9),z:.48*l.z}
      e.heading=atan2(9-l.x,-l.z)
@@ -435,6 +435,17 @@ export function expedition(scene,heads,space){
       const f=m.down?1-forwardPull:forwardPull
       last.copy(foot)
       foot.lerpVectors(m.start,m.end,f)
+      if(m.down){
+         // Turn on the supporting foot before taking weight on the arms.
+         // When crossing to the clear side of a bridge, step away from
+         // the statue before reaching over the opposite balustrade.
+         const pivot=ease(t/.264)
+         e.heading=target(m.heading,atan2(m.r.dx,m.r.dz),pivot)
+         if(m.r.rail&&!m.r.dx){
+            const across=m.start.z-room.z*span-m.r.end.z
+            if(across*m.r.dz>0)foot.z-=across*pivot*(1-f)
+         }
+      }
       if(m.scramble?.shore){
          const {heading}=m.scramble
          e.heading=target(m.heading,heading,ease(t/.47))
@@ -477,7 +488,8 @@ export function expedition(scene,heads,space){
     }else if(a?.rail){
        const old=a.rail.lateral
        const post=traverseRail(a,dt,right,forward<-.15,sprint)
-       foot.z=room.z*span+a.z
+       if(a.dx)foot.z=room.z*span+a.z
+       else foot.x=room.x*span+a.x
        const distance=a.rail.lateral-old
        e.stride+=distance*3.1
        const hand=Math.floor(a.rail.lateral/.27)

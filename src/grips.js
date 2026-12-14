@@ -1,14 +1,16 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
 import {ease,fluting} from './motion.js'
-import {arcadeHold,arcadeFace,arcadeReturn,outsideDeck} from './arcades.js'
+import {arcadeHold,arcadeFace,arcadeReturn,bridgeRail,outsideDeck} from './arcades.js'
 import {jamb,projection,corbelFace} from './springing.js'
 const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
 
 // The parapet is a second handhold above the pavement. A climb finishes
 // over its coping, then settles onto the gallery on the other side.
 export function crest(r){
- return r.rail||r.block?.column&&r.height===24?25.62:r.height
+ if(r.rail)return r.height+r.rail.lip
+ if(r.block?.column&&r.height===24)return 25.62
+ return r.height+(r.block?.landing?.deck.rail||0)
 }
 
 // The shaft narrows above its base. The feet, camera and automatic
@@ -24,6 +26,11 @@ export function radiusAt(b,y){
 // acanthus leaves and projecting abacus. A single abrupt change in
 // radius can cut a tangential sightline for just one frame.
 export function lensRadius(b,y,x,z){
+ if(b.square){
+    const foot=y<.65,cap=y>b.max-.32
+    const w=foot?1.04:cap?.96:.78,d=foot?1.44:cap?1.415:1.165
+    return hypot(x,z)/max(.0001,abs(x)/w,abs(z)/d)
+ }
  if(b.column&&y<1.84){
     const corner=1.46*Math.sqrt((x*x+z*z)/max(.0001,x*x,z*z))
     const plinth=1.45+max(0,corner-1.45)*ease((1.18-y)/.17)
@@ -139,6 +146,10 @@ export function masonry(h,blocks,p,y,heading,terrain){
    }
    offer(r,d-radius)
  }
+ if(y>14&&y<22){
+    const rail=bridgeRail(blocks,p,y,heading)
+    if(rail)return rail
+ }
  if(abs(y-24)<.08&&abs(abs(p.x)-12.39)<.87&&h.kind!=='moon'){
     const rail=handrail(blocks,p)
     if(rail)return rail
@@ -210,22 +221,23 @@ function handrail(blocks,p){
  if(!a||!b)return null
  const low=upperColumn(a,1),high=upperColumn(b,-1)
  return {dx,dz:0,x:low.x,z:p.z,height:24,width:0,end:{x:low.end.x,z:p.z},
-   rail:{low,high,centre,start:p.z,rate:0,lateral:0}}
+   rail:{low,high,centre,start:p.z,rate:0,lateral:0,lip:1.62}}
 }
 
 export function traverseRail(grip,dt,right,down,sprint){
  const rail=grip.rail
  const {low,high,centre,start}=rail
- const target=grip.z<=centre?low:high
+ const axis=grip.dx?'z':'x',side=grip.dx||-grip.dz
+ const last=grip[axis]
+ const target=last<=centre?low:high
  // S follows the rail towards a column. Lateral input always takes
  // priority, including when the player changes their mind halfway.
  const follow=down&&abs(right)<.15
- const direction=follow?sign(target.z-grip.z):right*grip.dx
+ const direction=follow?sign(target[axis]-last):right*side
  rail.rate+=(direction*(sprint?2.02:1.13)-rail.rate)*(1-Math.exp(-12*dt))
- const last=grip.z
- grip.z=grip.end.z=min(high.z,max(low.z,last+dt*rail.rate))
- rail.lateral=(grip.z-start)*grip.dx
- return follow&&abs(grip.z-target.z)<.001?target:null
+ grip[axis]=grip.end[axis]=min(high[axis],max(low[axis],last+dt*rail.rate))
+ rail.lateral=(grip[axis]-start)*side
+ return follow&&abs(grip[axis]-target[axis])<.001?target:null
 }
 
 // Clear the top rail by a full step on landing. The first shaft of

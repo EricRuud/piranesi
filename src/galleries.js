@@ -175,12 +175,17 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
     }
  }else if(style==='bridges'){
     for(const [z,y] of [[-13,10.6],[.15,6.87],[13,13.53]]){
+       const deck={x:0,z,w:12.615,d:1.528,bottom:y+6.509,top:y+7.531,rail:1.2245,spring:y,stop:y>10?10.12:12.09}
+       decks.push(deck)
        for(let s of [-1,1]){
          box(s*6.48,y/2,z,1.56,y,2.33,pearl)
          box(s*6.48,y-.14,z,1.92,.36,2.83,vein)
          box(s*6.48,.321,z,2.08,.641,2.88,limestone)
-         blocks.push({x:s*6.48,z,r:1.116,min:0,max:y,climb:y})
-         pillar(12.07*s,z,0,y,.741,pearl)
+         const pier={x:s*6.48,z,r:1.116,min:0,max:y,square:true}
+         blocks.push(pier)
+         const post=pillar(12.07*s,z,0,y,.741,pearl)
+         landing(pier,deck,s*5.17,z+deck.d,0,-1,deck.d-.21)
+         landing(post,deck,s*(deck.stop-.842),z+deck.d,0,-1,deck.d-.21)
          stone(arc(2.43,.621),s*9.22,y,z,1,1,2.206,pearl)
          stone(spandrel(2.55,6.52,2.9),s*9.22,y,z,1,1,2.086,pearl)
          if(near){
@@ -200,8 +205,15 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
           for(let s of [-1,1]){
              box(0,y+8.64,z+s*1.182,24,.231,.335)
              for(let j=-20;j<=20;j++)round(.59*j,y+8.045,z+s*1.182,.102,1.067,pearl)
+             box(s*deck.stop,y+8.64,z,.335,.231,2.61)
+             for(let j=-2;j<=2;j++)round(s*deck.stop,y+8.045,z+.513*j,.102,1.067,pearl)
           }
-          for(let x of [-6.48,6.48])statue(x<0?'gardener':'sage',x,y+7.493,z,2.628,0,.263,.603)
+          // The figures stand in the balustrade, leaving the middle
+          // open from one end of the stone bridge to the other.
+          for(let s of [-1,1]){
+             box(s*6.48,y+7.41,z+1.124*s,1.65,.262,1.58,pearl)
+             statue(s<0?'gardener':'sage',6.48*s,deck.top,z+1.124*s,2.628,s<0?0:PI,.42,.56)
+          }
        }
     }
  }else if(style==='aisles'){

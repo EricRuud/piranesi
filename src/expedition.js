@@ -1,5 +1,8 @@
 import {doorway,endBay,previewBoom,shoulder} from './shoulder.js'
-import {stairCoping,stairHeight,stairLens,stairPassage,stairReach,stairVault,upperBounds,upperFloor} from './upper.js'
+import {
+  stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
+  stairReach,stairVault,stairWash,upperBounds,upperFloor
+} from './upper.js'
 import {wallFace,archFace,crest,masonry,traverseRail,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt,swell,current} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
@@ -120,6 +123,9 @@ export function expedition(scene,heads,space){
     for(const v of uniforms.ripples.value)v.w=0
     Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:''})
     floor=max(stoneFloor(blocks,{x,z},level),pavement(h,x,z,level),terrain?.height(x,z)??-Infinity)
+    const landing={x,z}
+    floor=stairLanding(h,landing,floor)
+    x=landing.x
     foot.set(h.x*span+x,floor,h.z*span+z)
     if(phase!==undefined){
        const w=localTide(phase,h,foot)
@@ -243,7 +249,7 @@ export function expedition(scene,heads,space){
          wallFace(r,height)
        }
        if(r.block?.column||r.block?.arch){
-         if(r.block.column)columnFace(r,height)
+         if(r.block.column){stairGrip(room,r);columnFace(r,height)}
          else archFace(r,height)
          yaw=atan2(-r.dx,-r.dz)
        }
@@ -464,10 +470,14 @@ export function expedition(scene,heads,space){
        const drift=incoming&&incoming[3]?current(incoming,foot,w.height):null
        const ux=vx+(drift?.x||0),uz=vz+(drift?.z||0)
        foot.x+=ux*dt;foot.z+=uz*dt
-       if(e.swim){
+       if((e.swim||w.height>.1)&&abs(abs(foot.x-room.x*span)-16)<2.52){
           const p=local(foot,room)
-          stairPassage(room,p,foot.y,w.height+incoming[3]*1.19-draft,l,dt)
+          if(e.swim)stairPassage(room,p,foot.y,w.height+incoming[3]*1.19-draft,l,dt)
+          const front=arrivalFront(room,phase+.24)
+          const wash=frontAt(front,foot.x,foot.z,w.height)
+          stairWash(room,p,l,foot.y,w.height+wash.clearance,dt)
           foot.x=p.x+room.x*span
+          foot.z=p.z+room.z*span
        }
        if((foot.x!==last.x||foot.z!==last.z)&&collision){
           // Clip the approach to the rail before sliding around a
@@ -695,7 +705,7 @@ export function expedition(scene,heads,space){
        if(wall?.block?.column)endBay(l,aim.y,lens,yaw,tilt,halfWidth)
        // Test the elevated sightline as well as the natural boom.
        // The tide may have raised the camera into the stair railing.
-       if(afloat)stairLens(room,l,lens,aim.y+lens.y)
+       stairLens(room,l,lens,aim.y+lens.y)
        let limit=clip?clip(aim,lens,wall?.block):1
        if(water&&aim.y<water.height+4)limit=stairReach(room,l,aim.y,lens,limit,clearance)
        for(const r of rails){

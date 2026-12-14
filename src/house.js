@@ -660,7 +660,8 @@ export function world(scene){
        if(b.column&&d2>10.24)continue
        const radius=lensRadius(b,y,u,v)+.1
        const crown=b.column&&y>14.65&&y<17.3
-       if(d2>=(radius+(crown?.46:0))**2)continue
+       const margin=crown?.46:b.column&&y<1.84?.21:0
+       if(d2>=(radius+margin)**2)continue
        // The body can touch a projecting capital. An outward sightline
        // from that face is clear, but looking back through it is not.
        if(b===gripped||b.column){
@@ -668,7 +669,7 @@ export function world(scene){
           if(a*delta.x+c*delta.z>=0&&(!crown||delta.y<=0||eye.y>=15.85))continue
        }
        if(d2<radius*radius)return (i-1)/18
-       limit=Math.min(limit,(i-1)/18+(Math.sqrt(d2)-radius)/.46)
+       limit=Math.min(limit,(i-1)/18+(Math.sqrt(d2)-radius)/margin)
      }
    }
    return limit

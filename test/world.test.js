@@ -551,6 +551,40 @@ test('a swimmer under the grand stair clears the stone as the water rises',async
  }
 })
 
+test('the western surge clears a wader and the lens from beneath the lowest treads',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),h=atlas[0]
+ for(const x of [-16,15.59,17.12])for(const fps of [15,60]){
+   const dt=1/fps,run=walkFrom(space,walker,h,x,15.265,0,85,dt)
+   const before=walker.foot.clone()
+   for(let i=0;i<=8*fps;i++){
+     const time=i/fps,phase=85+time
+     const p=run(dt,{phase})
+     walker.pose(time,cam,p.yaw,p.pitch,space.clip,phase)
+     const eye=cam.position
+     assert.ok(!stairStone(h,eye.x-h.x*span,eye.y,eye.z-h.z*span))
+     assert.ok(!stairStone(h,p.x,p.y+(walker.swim?1.45:1.67),p.z))
+     assert.ok(before.distanceTo(walker.foot)<10*dt,'thrown out from under the stair')
+     before.copy(walker.foot)
+   }
+ }
+})
+
+test('running straight at either newel stays clear of the handrail on the ebb',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0],dt=1/30
+ for(const side of [-1,1])for(const x of [14.1,17.81]){
+   for(const z of [20.12,12]){
+     const run=walkFrom(space,walker,h,side*x,z,z>20?0:Math.PI,140,dt)
+     for(let i=0;i<150;i++){
+       const p=run(dt,{phase:140+i*dt,forward:+(i>42&&i<81),sprint:true})
+       assert.ok(!stairStone(h,p.x,p.y+.24,p.z))
+       assert.ok(!stairStone(h,p.x,p.y+1.45,p.z))
+     }
+   }
+ }
+})
+
 test('the hive is reachable when the landing is submerged, rising or emerging',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[0]

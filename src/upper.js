@@ -1,6 +1,7 @@
 // A side stair rises by six tenths for every metre north. The cut through
 // the gallery must fit both the walker and the camera looking up from below.
 import {sideStair} from './atlas.js'
+import {ease} from './motion.js'
 import {galleryOpening} from './grips.js'
 const {abs,min,max,sign}=Math
 const slotEnd=-12.25,half=2.175
@@ -30,6 +31,48 @@ export function stairHeight(h,x,z,y){
  return height
 }
 
+// Returning to walking mode by a flight can put the chosen point in
+// the last few steps, or inside the rail. Set down on the nearer side.
+export function stairLanding(h,p,y){
+ const across=abs(p.x)-16,rise=.6*(20-p.z)
+ if(abs(across)>2.47||p.z< -20||p.z>20.66||!sideStair(h,p.x)||rise-y>2.84||y-rise>1.24)return y
+ if(p.z>20){
+    roundNewel(p,across)
+    return y
+ }
+ if(abs(across)>2.05){
+    p.x=sign(p.x)*(16+sign(across)*2.47)
+    return y
+ }
+ p.x=sign(p.x)*(16+max(-1.64,min(1.64,across)))
+ return rise
+}
+
+function roundNewel(p,prior){
+ const a=abs(p.x)-16,w=ease((20.66-p.z)/.66)
+ const distance=abs(prior)<2.035?min(abs(a),2.035-.395*w):max(abs(a),2.035+.435*w)
+ p.x=sign(p.x)*(16+sign(a)*distance)
+}
+
+// The base of the post faces a handrail. Reach around to the nearest
+// exposed flute instead of putting both feet inside the rail.
+export function stairGrip(h,r){
+ const b=r.block
+ if(!b?.column||b.z!==18||abs(b.x)!==12||!sideStair(h,b.x))return
+ const lateral=sign(b.x)*Math.sin(r.angle)
+ if(lateral<-.77)r.angle=Math.atan2(-sign(b.x)*.77,-r.exit*Math.sqrt(1-.77**2))
+}
+
+// In the shallows, a bore can reach eye height underneath a low tread
+// before the feet actually float. Back out under the rising soffit while
+// the swimmer moves towards a clear side of the stair.
+export function stairWash(h,p,from,y,water,dt){
+ if(abs(abs(p.x)-16)>2.26||abs(p.z)>20||!sideStair(h,p.x))return
+ const rise=.6*(20-p.z)
+ if(rise-y<2.09||rise>water+1.83)return
+ p.z=min(p.z,max(from.z-dt*4.2,20-(water+1.83)/.6))
+}
+
 // The person and the lens use the same sloping soffit. There is room to
 // walk under the middle of a flight, but not through its last few treads.
 export function stairStone(h,x,y,z){
@@ -52,9 +95,9 @@ export function stairPassage(h,p,y,crest=y,from=p,dt=0){
  if(gap>.44){
     const headroom=.6*(20-p.z)-max(y,crest)
     const desired=2.51*min(1,(5.1-headroom)/2.31)
-    // A fall can splash down inside the approach margin. Leave it
-    // gradually, unless the stone itself has already reached the swimmer.
-    const allowance=dt&&gap>2.79?abs(abs(from.x)-16)+4.75*dt:2.51
+    // Measure the previous position on this side of the centreline.
+    // A stroke across the middle must not double the distance travelled.
+    const allowance=dt?(sign(x)||1)*(abs(from.x)-16)+4.75*dt:2.51
     offset=max(offset,min(allowance,desired))
  }else if(offset>1.64){
     // On the ebb, move clear of the submerged parapet on whichever
@@ -77,34 +120,35 @@ export function stairCoping(h,start,end,y){
  return height+1.38
 }
 
-// When looking along a flight from the water, the shoulder can be just
-// over the stone while the swimmer is clear. Tuck in parallel to the rail.
+// Even when the walker or swimmer is clear, the shoulder may overhang
+// the flight. Tuck in parallel to the rail.
 export function stairLens(h,p,ray,y){
  const side=sign(p.x),bank=abs(p.x)-16
  if(abs(bank)<2.37||abs(bank)>3.5||!sideStair(h,p.x))return
  const z=p.z+ray.z
- if(abs(z)>20.4||abs(y-.6*(20-z))>4.5)return
+ if(abs(p.z)>21.6||abs(y-.6*(20-z))>4.5)return
  const normal=side*sign(bank)
  const push=2.42-abs(bank)-ray.x*normal
- if(push>0&&push<1.15)ray.x+=normal*push*min(1,(1.15-push)/.55)
+ if(push>0&&push<1.15)ray.x+=normal*push*min(1,(1.15-push)/.55)*ease((21.6-abs(p.z))/1.38)
 }
 
 // A retracted lens still has to clear the local waterline. Its path
 // through a rising crest is curved, even with a straight camera boom.
 // Leave a gradually shrinking margin below the soffit and above the rail.
 export function stairReach(h,p,y,ray,limit,minimum){
- if(abs(abs(p.x)-16)>2.5+abs(ray.x)||abs(p.z)>20+abs(ray.z)||!sideStair(h,p.x))return limit
+ if(abs(abs(p.x)-16)>2.85+abs(ray.x)||abs(p.z)>20.46+abs(ray.z)||!sideStair(h,p.x))return limit
  if(abs(y-.6*(20-p.z))>6+abs(ray.y)+.6*abs(ray.z))return limit
  for(let i=1;i<=18;i++){
    const t=i/18
    if(t-1/18>=limit)break
    const x=p.x+t*ray.x,z=p.z+t*ray.z,across=abs(abs(x)-16)
-   if(across>=2.39||abs(z)>20)continue
+   if(across>=2.85||abs(z)>20.46)continue
    const high=max(y+t*ray.y,minimum(x,z))
    const above=high-.6*(20-z)
-   const lo=across>2.17?-.41:-1.13,hi=across>1.73?1.27:.14
-   const gap=max(0,lo-above,above-hi)
-   limit=min(limit,(i-1)/18+gap*.8)
+   const rail=max(1.73-across,across-2.39,-.41-above,above-1.27)
+   const flight=max(across-2.17,-1.13-above,above-.14)
+   const gap=max(0,abs(z)-20,min(rail,flight))
+   limit=min(limit,(i-1)/18+gap/.46)
  }
  return limit
 }
@@ -131,11 +175,16 @@ export function upperBounds(h,old,p,y){
  if(h.kind!=='moon'&&y>=23.65&&y<25.62&&abs(p.z)<17.87&&abs(old.x)>=11.59&&abs(p.x)<12.1){
     p.x=s*min(abs(old.x),12.1)
  }
- if(abs(abs(p.x)-16)>2.67||abs(p.z)>20||!sideStair(h,p.x))return
- const here=abs(p.x)-16,prior=abs(old.x)-16
+ if(abs(abs(p.x)-16)>2.67||abs(p.z)>20.66||!sideStair(h,p.x))return
+ const prior=abs(old.x)-16
+ // Round the foot of either rail as the walker enters the first
+ // tread from the south. A straight approach must clear the newel too.
+ if(old.z>=20&&p.z<old.z&&y<1.24)roundNewel(p,prior)
+ if(abs(p.z)>20)return
+ const here=abs(p.x)-16
  const rise=.6*(20-p.z),margin=rise-y
  if(margin< -1.24||margin>2.84)return
- if(abs(prior)<=1.84||p.z<slotEnd&&abs(prior)<half&&margin<.49){
+ if(abs(prior)<=1.84||old.z>=20&&abs(here)<1.84||p.z<slotEnd&&abs(prior)<half&&margin<.49){
     // Keep feet on the stairs unless deliberately clearing the rail.
     if(margin<.49){
        // When stepping in from the open upper side, allow the next
@@ -147,7 +196,8 @@ export function upperBounds(h,old,p,y){
        p.z=min(p.z,max(old.z,20-(y+2.84)/.6))
     }
  }else if(abs(here)<2.47){
-    p.x=s*(16+sign(prior)*min(abs(prior),2.47))
+    p.x=s*(16+sign(prior)*max(sign(prior)*here,min(abs(prior),2.47)))
+    if(margin>.49&&abs(prior)<2.47)p.z=min(p.z,max(old.z,20-(y+2.84)/.6))
  }
 }
 

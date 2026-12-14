@@ -23,6 +23,12 @@ export function radiusAt(b,y){
 // acanthus leaves and projecting abacus. A single abrupt change in
 // radius can cut a tangential sightline for just one frame.
 export function lensRadius(b,y,x,z){
+ if(b.column&&y<1.84){
+    const corner=1.46*Math.sqrt((x*x+z*z)/max(.0001,x*x,z*z))
+    const plinth=1.45+max(0,corner-1.45)*ease((1.18-y)/.17)
+    const rings=1.45-.18*ease((y-1.17)/.31)
+    return rings+(plinth-1.45)+(fluting(y-1)+.046-rings)*ease((y-1.57)/.27)
+ }
  if(!b.column||y<14.65||y>17.3)return radiusAt(b,y)
  const neck=fluting(y-1)+.046
  const collar=neck+(1.17-neck)*ease((y-14.65)/.32)

@@ -90,6 +90,7 @@ export function expedition(scene,heads,space){
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
  const e={foot,steady:false,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
+ let pendingJump=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force){
@@ -136,7 +137,7 @@ export function expedition(scene,heads,space){
           e.swim=1
        }
     }
-    fall=0
+    fall=pendingJump=0
  }
  function stop(){e.active=false;e.topic='';display(false);uniforms.walker.value.w=-1}
  function near(yaw){
@@ -185,8 +186,10 @@ export function expedition(scene,heads,space){
     const r=masonry(room,blocks,l,foot.y,facing,terrain)
     if(r?.block?.plinth){
        if(room.kind==='meeting'&&r.block.x===9&&r.block.z===0)return null
-       if(gap(l,r)>1.7)return null
+       // On the sea stairs the pier is a full climbing face. Use the
+       // regular leap distance there and a shorter reach for stepping up.
        if(r.height-foot.y>2.6)return r
+       if(gap(l,r)>1.7)return null
        return {plinth:true,step:{...r.end,height:r.height,lip:gap(l,r),heading:atan2(r.dx,r.dz)}}
     }
     return r
@@ -214,6 +217,7 @@ export function expedition(scene,heads,space){
  }
  function action(yaw,grabOnly=false){
    const l=local(foot,room)
+   if(!grabOnly)pendingJump=0
    if(e.approach){
       if(!grabOnly){e.approach=null;cooldown=.22}
       return yaw
@@ -289,8 +293,18 @@ export function expedition(scene,heads,space){
      const end={x:9+.48*(l.x-9),z:.48*l.z}
      e.heading=atan2(9-l.x,-l.z)
      pull(null,end,1.54)
-   }else if(!grabOnly&&foot.y<=floor+.05&&!e.swim)e.velocity=5.35
+   }else if(!grabOnly&&!e.swim&&e.velocity<=0){
+     // A boot just leaving the edge can still push off. A press shortly
+     // before touchdown belongs to the next stride. Never repeat on hold.
+     if(fall<=.11)launch()
+     else pendingJump=.14
+   }
    return yaw
+ }
+ function launch(){
+    pendingJump=fall=0
+    e.velocity=5.35
+    e.jump=1
  }
  function floorCourse(y){return Math.floor((y+.112)*4)}
  function constrain(l){
@@ -323,6 +337,7 @@ export function expedition(scene,heads,space){
        action(Math.PI/2,true)
     }
     const m=e.mantle,a=e.grip
+    if(m||a||e.stairs||e.approach||e.swim)pendingJump=0
     if(e.stairs){
       const flight=e.stairs
       flight.t=min(1,flight.t+dt/.36)
@@ -485,7 +500,7 @@ export function expedition(scene,heads,space){
        const mag=hypot(right,forward),scale=(e.swim?(sprint?2.56:1.74)*(1+.089*sin(e.stride*2)):(sprint?6.35:2.84))/max(1,mag)
        const dx=(cos(yaw)*right-sin(yaw)*forward)*scale,dz=(-sin(yaw)*right-cos(yaw)*forward)*scale
        // Short push-off, harder braking, only slight steering while airborne.
-       const k=1-Math.exp(-dt*(e.jump?2.04:e.swim?3.56:mag?8.7:13.2))
+       const k=1-Math.exp(-dt*(fall>.066?2.04:e.swim?3.56:mag?8.7:13.2))
        vx+=(dx-vx)*k;vz+=(dz-vz)*k
        if(cooldown||!dt)resetMotion()
        if(mag>.01&&!cooldown){
@@ -549,17 +564,19 @@ export function expedition(scene,heads,space){
        // opening must still fall all the way to the water before floating.
        const support=swimming&&(e.swim||swimLine>startY)
          ?max(floor,buoyancy(startY,swimLine,dt)):max(floor,swimLine)
+       foot.y+=(e.velocity-7.25*dt)*dt
        e.velocity-=14.5*dt
-       foot.y+=e.velocity*dt
-       if(e.swim&&swimming||foot.y<=support+.004||e.velocity<0&&foot.y-support<.25&&fall===0){
+       if(e.swim&&swimming||foot.y<support||e.velocity<=0&&foot.y-support<=(fall===0?.25:.001)){
          if(fall>.09){
            e.compression=min(1,-e.velocity*.13)
            contact(time,level>floor+.012,1,.65+e.compression)
          }
          foot.y=support;e.velocity=0;fall=0
+         if(pendingJump>0&&!swimming&&dt>0)launch()
        }else fall+=dt
+       pendingJump=max(0,pendingJump-dt)
        e.swim=+(swimming&&foot.y<=support+.01)
-       e.jump=+(fall>.066)
+       e.jump=+(e.velocity>0||fall>.066)
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
        const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))

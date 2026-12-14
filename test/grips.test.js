@@ -244,7 +244,7 @@ test('tapping Space mid-mantle preserves a manual look through landing',async()=
  const walker={
     mantle:{r:{block:{column:true},height:24},firstPitch:.125,t:.9},
     action(){assert.fail('mantle already in progress')},
-    tick(dt){if((this.mantle.t+=dt)>=1)this.mantle=null}
+    tick(dt){if(this.mantle&&(this.mantle.t+=dt)>=1)this.mantle=null}
  }
  const path=traversal(walker)
  path.cancelLook()
@@ -254,4 +254,28 @@ test('tapping Space mid-mantle preserves a manual look through landing',async()=
    assert.equal(view.pitch,1.07)
    assert.equal(view.yaw,.4)
  }
+ assert.equal(walker.mantle,null)
+})
+
+test('a long frame keeps the first landing and crosses the tide boundary in small steps',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ const samples=[],walker={
+   tick(dt,{phase,time}){
+     samples.push({dt,phase,time})
+     this.impact=samples.length===2?{force:1.2}:samples.length===4?{force:.4}:null
+   }
+ }
+ const path=traversal(walker)
+ const input={yaw:0,pitch:0,forward:1,right:0}
+ path.move(0,{...input,time:0,phase:179.96})
+ path.move(.08,{...input,time:.08,phase:.04})
+ assert.equal(walker.impact.force,1.2)
+ assert.ok(samples.length>=6)
+ for(const {dt,time,phase} of samples){
+   assert.ok(dt<=1/60)
+   assert.ok(Math.abs(phase-(179.96+time)%180)<1e-8)
+ }
+ samples.length=0
+ path.move(.08,{...input,time:.16,phase:121})
+ assert.ok(samples.every(s=>s.phase===121))
 })

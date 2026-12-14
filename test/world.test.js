@@ -679,5 +679,44 @@ test('the two pedestals in the outer sea stairs can be gripped from low water',a
    assert.ok(walker.grip?.block?.plinth&&hold.y< -2)
    const top=run(4,{grapple:true,sprint:true})
    assert.ok(!walker.grip&&!walker.mantle&&top.y>1.8&&top.y<1.9)
+   const across=walkFrom(space,walker,atlas[0],9.3*s,-3.93,Math.PI)
+   assert.equal(across(0).near,'leap')
+   const catchFromWater=across(.6,{action:'grab'})
+   assert.ok(walker.grip?.block?.plinth&&catchFromWater.y< -2)
+ }
+})
+
+test('jump height stays consistent and only a late second tap survives until landing',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,24,30,60,120]){
+   const dt=1/fps
+   for(const next of [.5,.65,null]){
+     const run=walkFrom(space,walker,atlas[5],0,6,0,14,dt)
+     let peak=0,launches=0,prior=0
+     for(let i=0;i<fps*1.8;i++){
+        const tap=i===0||next&&i===Math.ceil(fps*next)
+        const p=run(dt,{action:tap?'press':null,catching:!next})
+        if(walker.velocity>0&&prior<=0)launches++
+        peak=Math.max(peak,p.y)
+        prior=walker.velocity
+     }
+     assert.ok(peak>.975&&peak<1.001)
+     assert.equal(launches,next===.65?2:1)
+     assert.equal(walker.foot.y,0)
+   }
+ }
+})
+
+test('a jump can push off the last stone just after a step into the shaft',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const delay of [.04,.135]){
+   const edge=-8.77/Math.SQRT2
+   const run=walkFrom(space,walker,atlas[40],edge,edge,-3*Math.PI/4)
+   const keys={forward:1,sprint:true}
+   for(let i=0;i<90&&walker.foot.y>=0;i++)run(1/60,keys)
+   assert.ok(walker.foot.y<0&&walker.foot.y>-.01)
+   run(delay,keys)
+   run(1/60,{...keys,action:'press'})
+   assert.equal(walker.velocity>0,delay===.04)
  }
 })

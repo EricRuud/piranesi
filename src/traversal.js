@@ -1,4 +1,5 @@
 import {ease} from './motion.js'
+import {cycle} from './atlas.js'
 const {sin,cos,atan2,max,min,abs}=Math
 const turn=angle=>atan2(sin(angle),cos(angle))
 
@@ -7,8 +8,9 @@ const turn=angle=>atan2(sin(angle),cos(angle))
 // A hold can catch a later handhold but can never trigger a drop.
 export function traversal(walker){
  let align=null,buffer=0,miss=0,orbit=0,landing=null,manual=false,cancelled=false
+ let clock
  const cancelLook=()=>{align=landing=null;orbit=0;manual=true}
- const reset=()=>{cancelLook();buffer=miss=0;manual=cancelled=false}
+ const reset=()=>{cancelLook();buffer=miss=0;manual=cancelled=false;clock=undefined}
  function act(yaw,pitch,mode='press'){
    const automatic=mode!=='press'
    if(walker.mantle||automatic&&(walker.grip||walker.stairs||walker.approach))return
@@ -30,7 +32,7 @@ export function traversal(walker){
      buffer=.32;miss=1.32
    }
  }
- function move(dt,input){
+ function advance(dt,input){
    let {yaw,pitch,forward,grapple,catching,look}=input
    if(!grapple&&!catching)cancelled=false
    if(!cancelled&&dt>0&&(grapple||catching||buffer>0))act(yaw,pitch,'follow')
@@ -40,7 +42,9 @@ export function traversal(walker){
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
    const grip=walker.grip,mantle=walker.mantle,approach=walker.approach
    const face=grip?.block?.column||grip?.block?.arch?atan2(grip.dx,grip.dz):null
+   const falling=walker.velocity<0
    const water=walker.tick(dt,{...input,forward})
+   if(falling&&walker.velocity>0&&walker.jump)buffer=.52
    if(approach?.cancelled)cancelled=true
    if(mantle?.r&&!mantle.down&&!manual){
       // As the weight passes onto the upper foot, look down over the
@@ -105,6 +109,29 @@ export function traversal(walker){
      pitch+=max(-1.54*dt,min(1.54*dt,k*((direction>0?-.45:.015)-pitch)))
    }
    return {yaw,pitch,water}
+ }
+ // Split long frames before checking handholds and collisions. Carry the
+ // view through each step, and keep the strongest contact for the audio
+ // engine even if the foot landed early in the frame.
+ function move(dt,input){
+   const previous=clock
+   clock=input.phase
+   const count=min(8,Math.ceil(dt*60-.0001))
+   if(count<=1)return advance(dt,input)
+   const step=dt/count,frame={...input}
+   const elapsed=(clock-previous+cycle)%cycle
+   let result,impact
+   for(let i=1;i<=count;i++){
+      const remaining=(count-i)*step
+      if(input.time!==undefined)frame.time=input.time-remaining
+      // A chart selection is instantaneous. Only interpolate a running tide.
+      if(elapsed>0&&elapsed<=dt+.001)frame.phase=(clock+cycle-elapsed*(1-i/count))%cycle
+      result=advance(step,frame)
+      frame.yaw=result.yaw;frame.pitch=result.pitch
+      if(walker.impact&&(!impact||walker.impact.force>impact.force))impact=walker.impact
+   }
+   if(impact)walker.impact=impact
+   return result
  }
  return {act,move,reset,cancelLook,seeking:()=>miss>0}
 }

@@ -275,6 +275,31 @@ test('letting go on the dome slides to the walk and a fresh press can brake the 
  }
 })
 
+test('slipping off the upper rim turns into a slide that can be caught before landing',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [15,60,120]){
+    const start=z=>walkFrom(space,walker,atlas[26],0,z,Math.PI,14,1/fps,18.05)
+    const go={forward:1,sprint:true}
+    const run=start(3.87)
+    assert.equal(run(.99,go).near,'sliding')
+    const held=run(.74,{action:'grab'})
+    assert.ok(held.y>12&&held.y<16)
+    assert.equal(held.near,'climbing')
+    assert.equal(run(.28).y,held.y)
+    assert.equal(run(4.6,{grapple:true,sprint:true}).y,18.05)
+    for(const z of [3.87,3.275]){
+       const out=start(z)
+       const base=out(2.54,go)
+       assert.equal(base.y,11.51)
+       assert.ok(Math.hypot(base.x,base.z)<10.28)
+       assert.equal(out(.45,go).y,base.y)
+       out(.27)
+       const side=out(.23,{right:1})
+       assert.ok(Math.hypot(side.x-base.x,side.z-base.z)>.08)
+    }
+ }
+})
+
 test('approaching the ruined pier before grabbing still leads to the broken crown',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const fps of [15,24,60,90])for(const turn of [-.075,0,.075]){

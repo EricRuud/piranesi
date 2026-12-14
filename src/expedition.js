@@ -300,7 +300,7 @@ export function expedition(scene,heads,space){
       e.grip.offset=(e.grip.offset||0)+phase-Math.round(phase)
       e.grip.brace=null
       e.grip.braked=true
-      return yaw
+      return atan2(-e.grip.dx,-e.grip.dz)
    }
    if(e.grip){
       const a=e.grip
@@ -762,7 +762,8 @@ export function expedition(scene,heads,space){
           e.arc=curve*atan2(l.x*old.z-l.z*old.x,l.x*old.x+l.z*old.z)
        }
        w=localTide(phase,room,foot)
-       floor=max(stepY,stoneFloor(blocks,l,foot.y),deckFloor(decks,l.x,foot.y,l.z),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
+       const deckY=deckFloor(decks,l.x,foot.y,l.z)
+       floor=max(stepY,stoneFloor(blocks,l,foot.y),deckY,pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
        if(dt&&floor>=14&&floor>foot.y)floor=min(floor,foot.y+maxRise)
        if(pit&&dt&&floor<=0&&floor>foot.y-.26&&hypot(l.x,l.z)<pit.r+.5){
           floor=clamp(floor,foot.y-maxRise,foot.y+maxRise)
@@ -776,12 +777,24 @@ export function expedition(scene,heads,space){
        // opening must still fall all the way to the water before floating.
        const support=swimming&&(e.swim||swimLine>startY)
          ?max(floor,buoyancy(startY,swimLine,dt)):max(floor,swimLine)
+       // The quarter-metre allowance for walking down a single riser
+       // would snap the boots to the steepening roof on every frame.
+       const roof=decks[0]?.dome&&decks[0]
+       const slope=roof&&foot.y>roof.top&&foot.y<=roof.peak+.11
+       const stepDown=slope?dt*3.08:.25
        foot.y+=(e.velocity-7.25*dt)*dt
        e.velocity-=14.5*dt
-       if(e.swim&&swimming||foot.y<support||e.velocity<=0&&foot.y-support<=(fall===0?.25:.001)){
+       if(e.swim&&swimming||foot.y<support||e.velocity<=0&&foot.y-support<=(fall===0?stepDown:.001)){
          if(fall>.09){
            e.compression=min(1,-e.velocity*.13)
            contact(time,level>floor+.012,leading,.65+e.compression)
+           // A sprint can carry the boots clean over the convex
+           // shell. Take the weight on the narrow walk just as at
+           // the end of a slide. Keep a deliberate second jump.
+           if(roof&&floor===roof.top&&deckY===floor&&!swimming&&e.velocity< -7.5&&!pendingJump){
+              resetMotion();cooldown=.218
+              e.steady=abs(forward)>.2?Math.sign(forward):0
+           }
            const power=entry(-e.velocity,level-floor)
            if(power){
               e.impact.plunge=power
@@ -806,6 +819,19 @@ export function expedition(scene,heads,space){
             e.stride=target(e.stride,angle+.016,1)
          }
        }
+       // A missed step onto the shell becomes a slide. Keep a jump
+       // clear until the soles actually touch. Let the body turn
+       // towards the stone before the hands take the weight.
+       if(roof&&foot.y===deckY&&deckY>roof.top+.43&&deckY<roof.peak-.16&&!e.jump&&!e.swim){
+          const r=domeGrip(roof,l,foot.y)
+          if(r){
+             const fallSpeed=dt?max(0,startY-foot.y)/dt:0
+             r.rate=min(5.48,hypot(vx,vz,fallSpeed))
+             r.brace=r.course
+             r.swing={from:e.heading,gap:gap(l,r)-.424,t:0}
+             e.slide=r;resetMotion()
+          }
+       }
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
        const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))
@@ -826,6 +852,15 @@ export function expedition(scene,heads,space){
           const ledge=terrain.ledge(l,foot.y,e.heading)
           if(ledge)scramble(ledge)
        }
+    }
+    if(a?.swing){
+       const swing=a.swing
+       swing.t=min(1,swing.t+dt/.54)
+       const weight=1-ease(swing.t)
+       const drift=swing.gap*weight*ease((foot.y-a.base)/1.31)
+       foot.x-=a.dx*drift;foot.z-=a.dz*drift
+       e.heading=target(swing.from,atan2(a.dx,a.dz),ease(swing.t))
+       if(!weight)delete a.swing
     }
     // Sample the final location too. A rising tide can overtake a slow
     // pull-up or a descent, even halfway along a spiral stair. A climber
@@ -893,11 +928,11 @@ export function expedition(scene,heads,space){
     }
     stepped=true
     wetPose+=((e.swim?1:0)-wetPose)*(1-Math.exp(-dt*(roofHold?(e.swim?4.1:5.87):7.4)))
-    const reach=e.grip||e.slide||e.mantle?(e.mantle?.effort??1):0
+    const hold=e.grip||e.slide||e.mantle?.r
+    const reach=hold?.swing?ease(hold.swing.t):hold||e.mantle?(e.mantle?.effort??1):0
     reachPose+=clamp(reach-reachPose,-dt/(roofHold?.355:.233),dt/.29)
     if(wetPose<.0001)wetPose=0
     if(reachPose<.0001)reachPose=0
-    const hold=e.grip||e.slide||e.mantle?.r
     if(hold?.dome)roofHold=hold
     else if(!reachPose||hold)roofHold=null
     // On letting go or being swept away, unwind over the next third

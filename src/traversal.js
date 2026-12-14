@@ -81,6 +81,12 @@ export function traversal(walker){
    }
    if(!walker.grip&&!walker.mantle){
       align=null;orbit=0
+      // As the boots slip on the shell, turn along the walk
+      // before the rising stone can close in behind the eye.
+      if(!roof&&walker.slide?.swing&&!manual){
+         const delta=turn(walker.slide.outlook.yaw-yaw)
+         landing={yaw,pitch,delta,tilt:-.43,t:0,duration:max(.62,.69*abs(delta))}
+      }
       // At the spring of a dome, the next pier is along the walk.
       // Keep a deliberate turn of the camera during the descent.
       const onWalk=roof&&walker.foot.y===roof.base&&!walker.slide

@@ -30,7 +30,7 @@ export function lowerBounds(h,old,p,y){
 
 // The thick edge of the paving gives the swimmer a purchase along
 // three sides. Avoid directing a pull-up into a statue or a column.
-export function lowerExit(h,p,y,blocks){
+export function lowerExit(h,p,y,blocks,terrain){
  if(y>=-.095||y< -3.38)return null
  const centre=channel(h,p.x,p.z)
  if(centre===undefined)return null
@@ -38,7 +38,11 @@ export function lowerExit(h,p,y,blocks){
  const lip=min(end,side)
  if(lip>.87)return null
  const dx=side<=end?sign(p.x-centre):0,dz=dx?0:-1
- const x=p.x+(lip+.57)*dx,z=p.z+(lip+.57)*dz
+ let x=p.x+(lip+.57)*dx,z=p.z+(lip+.57)*dz
+ if(terrain&&terrain.summit(p,{x,z})>.09){
+    x=p.x+(lip+.24)*dx;z=p.z+(lip+.24)*dz
+    if(terrain.summit(p,{x,z})>.09)return null
+ }
  let tuck=max(0,.39-lip)
  for(const b of blocks){
     if(b.min>1.74||b.max<y)continue

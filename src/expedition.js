@@ -161,7 +161,7 @@ export function expedition(scene,heads,space){
     return foot.y>=r.height-.1?'descend':gap(l,r)>=1.65?'leap':r.block||r.wall||r.rock?'grapple':'wall'
  }
  function rim(l){
-    return wellExit(well(room),l.x,l.z,foot.y)||lowerExit(room,l,foot.y,blocks)
+    return wellExit(well(room),l.x,l.z,foot.y)||lowerExit(room,l,foot.y,blocks,terrain)
  }
  function reach(l,yaw){
     const facing=yaw===undefined||e.speed>.35?e.heading:yaw+PI
@@ -190,6 +190,7 @@ export function expedition(scene,heads,space){
        // regular leap distance there and a shorter reach for stepping up.
        if(r.height-foot.y>2.6)return r
        if(gap(l,r)>1.7)return null
+       if(terrain&&terrain.summit(l,r.end)>r.height+.12)return null
        return {plinth:true,step:{...r.end,height:r.height,lip:gap(l,r),heading:atan2(r.dx,r.dz)}}
     }
     return r
@@ -197,6 +198,13 @@ export function expedition(scene,heads,space){
  function pull(r,end,height,down=false){
     resetMotion()
     e.mantle={start:foot.clone(),end:new T.Vector3(room.x*span+end.x,height,room.z*span+end.z),t:0,r,down}
+    if(terrain&&!down){
+       const over=terrain.summit(local(foot,room),end)
+       if(over>height-.25){
+          e.mantle.lip=max(height,over)
+          e.mantle.settle=clamp((over-height)*.52,.055,.19)
+       }
+    }
     e.grip=null;e.velocity=e.speed=e.jump=e.swim=0
  }
  function scramble(step){
@@ -209,7 +217,7 @@ export function expedition(scene,heads,space){
     // for the horizontal reach even on an almost level scramble.
     m.effort=step.shore?ease((rise-.18)/.93):1
     m.advance=.12+.38*m.effort
-    m.duration=max(.36+.265*rise,travel*.22/(.99-m.advance))
+    m.duration=max(.36+.265*rise,travel*.22/(1-(m.settle??.01)-m.advance))
     if(step.shore){
        m.heading=e.heading
        m.duration+=.36*ease((rise-1.65)/1.45)
@@ -364,7 +372,9 @@ export function expedition(scene,heads,space){
       const duration=parapet?1.43:m.scramble?m.duration:m.r?max(.932,m.start.distanceTo(m.end)/3.07):.757
       m.t=min(1,m.t+dt/duration)
       const t=m.t,u=m.down?1-t:t
-      const forwardPull=parapet?ease((u-.36)/.49):m.scramble?ease((u-m.advance)/(.99-m.advance)):ease((u-.39)/.58)
+      const start=m.advance??.39
+      const finish=1-(m.settle??(m.scramble?.01:.03))
+      const forwardPull=parapet?ease((u-.36)/.49):ease((u-start)/(finish-start))
       const f=m.down?1-forwardPull:forwardPull
       last.copy(foot)
       foot.lerpVectors(m.start,m.end,f)
@@ -383,6 +393,11 @@ export function expedition(scene,heads,space){
          const lip=(m.scramble?.rail?m.end.y+m.scramble.rail:crest(m.r))+.09
          const from=m.down?m.end.y:m.start.y,to=m.down?m.start.y:m.end.y
          foot.y=from+(lip-from)*ease(u/.57)+(to-lip)*ease((u-.69)/.31)
+      }else if(m.lip!==undefined){
+         // Pass the highest point first, then settle onto the foothold.
+         const lift=ease(u/(m.scramble?.56:.449))
+         const sink=ease((u-finish)/m.settle)
+         foot.y=m.start.y+(m.lip-m.start.y)*lift+(m.end.y-m.lip)*sink+.112*sin(t*PI)
       }else{
          const raise=ease(u/(m.scramble?.57:.81))
          foot.y=m.start.y+rise*(m.down?1-raise:raise)+.112*sin(t*PI)
@@ -418,6 +433,13 @@ export function expedition(scene,heads,space){
          }else{
             foot.lerpVectors(from,to,ease(entering))
             foot.y+=(catchFrom.leap?.388:.108)*sin(PI*entering)
+         }
+         if(terrain){
+            // The contact point can shift as a column tapers. Follow
+            // the free side of a slab until the feet clear its edge.
+            const q=local(foot,room)
+            terrain.reach(q,l,min(foot.y,to.y),dt*8.15)
+            foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
          }
          e.heading=target(catchFrom.heading,atan2(a.dx,a.dz),ease(entering))
          if(entering>=1){
@@ -461,9 +483,7 @@ export function expedition(scene,heads,space){
        if(terrain&&(a.block||a.rock)){
          // Wait for the feet to clear any stone wedged against this pier
          // before moving around it. Do not snap to the far side of a slab.
-         const f=min(1,dt*4.5/max(.0001,hypot(q.x-l.x,q.z-l.z)))
-         q.x=l.x+(q.x-l.x)*f;q.z=l.z+(q.z-l.z)*f
-         terrain.move(q,l,foot.y,.04)
+         terrain.reach(q,l,foot.y,dt*4.5)
        }
        foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
        foot.y+=delta;e.stride+=delta*6.283+sideStep*3.1
@@ -602,7 +622,7 @@ export function expedition(scene,heads,space){
        }
        previousStep=step
        if(bank&&foot.y> -1.55&&mag>.01&&!e.jump&&!cooldown){
-          const edge=lowerExit(room,l,foot.y,blocks)
+          const edge=lowerExit(room,l,foot.y,blocks,terrain)
           if(edge&&vx*sin(edge.heading)+vz*cos(edge.heading)>.15)scramble(edge)
        }
        // Start an automatic vault from the resolved foothold. The proposed

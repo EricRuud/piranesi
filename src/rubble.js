@@ -46,14 +46,26 @@ export function rubbleField(blocks=[]){
    const k=j*N+i
    return max(map[k],map[k+1],map[k-1],map[k+N],map[k-N],map[k+N+1],map[k-N-1],map[k+N-1],map[k-N+1])
  }
- function clear(p,x,z,y){
-    const dx=x-p.x,dz=z-p.z
-    const n=max(1,ceil(hypot(dx,dz)*cells))
-    for(let j=1;j<=n;j++){
-       const t=j/n
-       if(height(p.x+dx*t,p.z+dz*t)>y+.35+.65*t) return false
+ // Traverse each crossed cell, including a corner cut shorter than a
+ // shoe. Sampling at equal distances can miss it on the way to a grab.
+ function summit(p,q,rise=0){
+    const x=p.x*cells,z=p.z*cells,dx=q.x*cells-x,dz=q.z*cells-z
+    let i=Math.round(x),j=Math.round(z)
+    const endX=Math.round(x+dx),endZ=Math.round(z+dz)
+    const sx=Math.sign(dx),sz=Math.sign(dz)
+    let peak=height(p.x,p.z)
+    const crossings=Math.abs(endX-i)+Math.abs(endZ-j)
+    for(let n=0;n<crossings&&(i!==endX||j!==endZ);n++){
+       const a=i===endX?Infinity:(i+.5*sx-x)/dx
+       const b=j===endZ?Infinity:(j+.5*sz-z)/dz
+       if(a<=b)i+=sx
+       if(b<=a)j+=sz
+       peak=max(peak,height(i/cells,j/cells)-rise*min(a,b))
     }
-    return true
+    return peak
+ }
+ function clear(p,x,z,y){
+    return summit(p,{x,z},.65)<=y+.35
  }
  function move(p,prev,feet,step=.34){
     const dx=p.x-prev.x,dz=p.z-prev.z
@@ -67,6 +79,11 @@ export function rubbleField(blocks=[]){
       else if(height(x,b)<=limit)z=b
     }
     p.x=x;p.z=z
+ }
+ function reach(p,prev,feet,distance){
+    const f=min(1,distance/max(.0001,hypot(p.x-prev.x,p.z-prev.z)))
+    p.x=prev.x+(p.x-prev.x)*f;p.z=prev.z+(p.z-prev.z)*f
+    move(p,prev,feet,.014)
  }
  function ledge(p,y,facing,climb=false){
    // Find a landing beyond the obstruction, biased towards the line
@@ -89,10 +106,10 @@ export function rubbleField(blocks=[]){
         // landing in the height field. Leave space for both shoulders.
         if(blocks.some(b=>h>=b.min&&h<b.max&&(x-b.x)**2+(z-b.z)**2<(radiusAt(b,h)+.31)**2))continue
         const rank=Math.abs(angle)*1.25+d-.23*min(h-y,2.6)
-        if(rank<score){score=rank;best={x,z,height:h,heading,lip}}
+        if(rank<score&&summit(p,{x,z})<=h+.23){score=rank;best={x,z,height:h,heading,lip}}
      }
    }
    return best
  }
- return {add,height,move,ledge,clear}
+ return {add,height,move,ledge,clear,summit,reach}
 }

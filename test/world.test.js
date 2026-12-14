@@ -424,6 +424,26 @@ test('a falling catch in a cleft leaves room for the climber’s back',async()=>
  assert.ok(walker.foot.y>2)
 })
 
+test('grabs clear narrow slabs, a buried shaft and the ruined sea stair exit',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [id,x,z,yaw,minimum] of [
+   [16,-12.29536,-1.08295,5.87529,6],
+   [47,16.79372,13.859121,.99529,3.1],
+   [47,-2.09657,-4.434115,5.46391,0],
+   [39,6.70771,8.51209,.19648,2.94]
+ ])for(const fps of [15,60,90]){
+    const run=walkFrom(space,walker,atlas[id],x,z,yaw,14,1/fps)
+    let peak=-Infinity
+    for(let i=0;i<fps*4;i++){
+       const p=run(1/fps,{action:i===0?'grab':null,sprint:true,grapple:true})
+       const stone=space.terrain().height(p.x,p.z)
+       assert.ok(stone<p.y+.08,'caught in a slab at '+id+' / '+fps+' / '+i)
+       peak=Math.max(peak,p.y)
+    }
+    assert.ok(peak>=minimum,'failed to clear stone at '+id+' / '+fps)
+ }
+})
+
 test('sprinting diagonally along a railing cannot squeeze into a gallery column',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const run=walkFrom(space,walker,atlas[33],-12.1,-4,5.192,14,1/15,24)

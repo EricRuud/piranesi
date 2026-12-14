@@ -230,6 +230,14 @@ export function traveller(scene,face,guest=false){
    hip.rotation.set(swim*(.19+1.122*drive)+climb*.043-jump*.052,.117*wave*gait+.167*roll*swim-.14*brace,.049*cos(stride)*gait+.057*sin(tau*course)*climb+.061*brace)
    chest.rotation.set(.041+.14*run*gait+(.18+.12*flight)*jump+.24*land+.144*climb+.46*reach-.029*swim+.014*breath,-.273*wave*gait+.19*sin(course*tau)*climb+.227*roll*swim+.297*brace,.011*sin(t*1.32)-.046*shift-turn*.56-.089*brace)
    neck.rotation.set(-.034-.106*run-.18*swim-.903*drive*swim-.36*climb+.038*breath+.087*gesture+.066*land,turn+.067*Math.tanh(5.7*sin(.853*t+.44*sin(t*1.6)))+.092*wave*gait+.48*swim*drive*Math.max(0,-roll)**3,-.061*sin(t*1.45))
+   const balance=ground?.tread?ground.weight*gait:0
+   if(balance){
+      // Rise on the planted foot before the other leg clears its
+      // next tread. The block tops stand above the arc of travel.
+      hip.position.y+=balance*(.139*ground.crown-.067+.068*Math.cos(stride*2))
+      chest.rotation.x+=balance*(.082+.126*ground.gradient)
+      neck.rotation.x-=balance*.071*ground.gradient
+   }
    if(spread){
       hip.rotation.x+=.158*spread
       hip.rotation.z+=.105*leading*rock
@@ -277,6 +285,7 @@ export function traveller(scene,face,guest=false){
       arm.rotation.set(0,0,s*(.132+.036*breath+(.38-.168*flight)*jump+.091*climb+guest*.041+.23*land))
       arm.rotation.x=.143+a*(.438+.34*run)*gait+run*.363*gait-climb*(1.64+.32*a)-.68*reach+(.124-.24*flight)*jump+s*brace*(.914+.18*flight)
       arm.rotation.x+=s*leading*.5*push
+      arm.rotation.z+=s*.34*balance
       // The rising forearm must clear the curve while turning face in.
       if(dome){
          arm.rotation.x+=2.33*climb*(1-climb)

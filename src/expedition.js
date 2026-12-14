@@ -18,6 +18,7 @@ import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
 import {archFloor,archStride,archLip,archLevel,archSide,archLeap,openArches} from './archwalk.js'
+import {footing} from './footing.js'
 import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
 import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
@@ -102,6 +103,7 @@ export function expedition(scene,heads,space){
  let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  let inclination=0,roofHold=null,downward=0,edgeView=0,grade=0,edgeRail
+ let treadFloor,watchSteps=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force,sound){
    // Braking on a lip and changing hand can fall in the same tick.
@@ -130,6 +132,7 @@ export function expedition(scene,heads,space){
    display(visible)
  }
  function start(h,x,z,yaw,level=0,phase){
+    treadFloor=null;watchSteps=0
     e.active=true;visible=bodyShown=true;enter(h)
     splash.reset()
     transition.reset()
@@ -443,6 +446,7 @@ export function expedition(scene,heads,space){
     }
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,time=0}){
+    treadFloor=null
     const startY=foot.y
     e.arc=0
     e.impact=null
@@ -871,7 +875,8 @@ export function expedition(scene,heads,space){
        const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))
        const run=clamp((e.speed-3)/3.6,0,1)
-       if(!e.jump)e.stride+=e.swim?dt*(2.14+1.57*e.speed):travelled*(3.29-run*1.27)
+       if(!e.jump&&!e.swim&&!fall)treadFloor=footing(room,l,foot.y,e.heading)
+       if(!e.jump)e.stride+=e.swim?dt*(2.14+1.57*e.speed):travelled*(3.29-run*1.27)/(treadFloor?.span??1)
        const step=Math.floor(e.stride/PI+(e.swim?0:.5))
        if(step!==previousStep&&!e.impact&&!e.jump&&!fall&&!cooldown){
          contact(time,level>floor+.014,(step%2?-1:1)*(e.swim?-1:1),e.swim?.27+e.speed*.31:.69+.51*run)
@@ -944,6 +949,7 @@ export function expedition(scene,heads,space){
     const flight=treadY!==null&&abs(foot.y-treadY)<.35&&!e.swim&&!e.grip&&!e.mantle
     const cross=archFloor(room,here.x,here.z,foot.y)
     const along=cross>0&&abs(cross-foot.y)<.15&&abs(here.x)<10
+    watchSteps+=((treadFloor?1:0)-watchSteps)*(1-Math.exp(-5*dt))
     grade+=((along?here.x/11.96:0)-grade)*(1-Math.exp(-4.8*dt))
     onFlight+=((flight?1:0)-onFlight)*(1-Math.exp(-dt*3.5))
     if(!e.jump)airPose=0
@@ -1010,7 +1016,7 @@ export function expedition(scene,heads,space){
        time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:absorb,
        climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,leading,velocity:step?.velocity??e.velocity,
        stepUp:step?.plant?step:null,
-       ground:terrain&&(!climb||step&&!step.pull)?{...l,sole:terrain.sole,y:foot.y,dx:sin(e.heading),dz:cos(e.heading)}:null,
+       ground:treadFloor&&!climb?treadFloor:terrain&&(!climb||step&&!step.pull)?{...l,sole:terrain.sole,y:foot.y,dx:sin(e.heading),dz:cos(e.heading)}:null,
        reach:m?sin(PI*m.t)*(wall?.dome?.3:wall?.rail?.open?ease((m.t-.14)/.35):m.effort??1):0,wallY:course??foot.y,
        course:course??(m?.down?m.end.y:m?.start.y),curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,dome:wall?.dome,
        top:wall?.dome?course+2.03:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,
@@ -1022,6 +1028,10 @@ export function expedition(scene,heads,space){
     const compact=cam.aspect<1
     const wide=!stepped?grip:framing*(1-wet)
     let boom=1.674+.083*min(!stepped?e.speed:pace,7)+1.23*wide+.404*wet
+    // Looking down deliberately on the stairs brings the leading
+    // shoe into view, with room to see the next tread.
+    const inspect=watchSteps*ease((-.21-pitch)/.38)*(1-wide)
+    boom+=inspect*.85
     let offset=(compact?min(.23,.5*cam.aspect):.536)*(1-.54*wet-.31*wide)
     // Come round the free side of the shaft during the leap from
     // the rail. Keep that shoulder until the first few treads pass.
@@ -1061,7 +1071,7 @@ export function expedition(scene,heads,space){
        ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
     const fallTilt=downward*min(.563,max(0,pitch+.967))*ease((1.03-pitch)/.83)
     let bearing=clamp(pitch-fallTilt-.167*wet+bias+.47*grade*sin(yaw)*ease((.91-abs(pitch))/.58)+overhang*max(0,-.56-pitch),-1.12,1.07)
-    aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb
+    aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb-.59*inspect
     // Keep the sightline above the paving until the lens clears
     // the edge on the way around to the climber's back.
     if(edgeView){

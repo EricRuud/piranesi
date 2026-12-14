@@ -188,6 +188,32 @@ export function stepTarget(phase,run){
  return {z,y,roll}
 }
 const pitchAxis=new T.Vector3(1,0,0)
+// Find the lowest ankle that clears each stone under the length
+// of the shoe. A toe may be on a higher block than its heel.
+function onTread(ground,roll){
+ const {x,y,z,dx,dz,tread,gradient}=ground
+ dest.z*=ground.span
+ const across=x+dest.x*dz,along=z-dest.x*dx
+ const lift=max(0,dest.y-.103*cos(roll)-max(.221*sin(roll),-.089*sin(roll)))
+ const pitch=max(-.68,min(.65,.45*roll-.75*Math.atan(gradient)))
+ const a=sin(pitch),b=cos(pitch)
+ // While airborne follow the envelope of the upper corners. Making
+ // the lifted foot follow every riser gives it several kicks per swing.
+ const swing=ease(lift/.09)
+ let ankle=-Infinity,ridge=-Infinity
+ for(let i=0;i<=5;i++){
+    const shoe=-.087+.061*i
+    const depth=dest.z+b*shoe-.102*a
+    const width=ground.edge*(i===0||i===5?.037:.063)
+    const u=across+depth*dx+width*dz,v=along+depth*dz-width*dx
+    const sole=shoe*a+.103*b-y
+    ankle=max(ankle,tread(u,v)+sole)
+    if(swing)ridge=max(ridge,ground.ramp(u,v)+sole)
+ }
+ dest.y=ankle+lift
+ if(swing)dest.y+=swing*max(0,ridge-ankle)
+ return pitch
+}
 export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0,stepUp,t,ground,fall=0,rock=0){
  const {thigh,shin,foot,s}=limb
  const step=stepTarget(phase,run)
@@ -221,7 +247,8 @@ export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=
    dest.y+=front?.123*fall+.114*rock:.062*fall-.076*rock
    roll+=front?.34*fall+.211*rock:.16*fall-.14*rock
  }
- if(ground&&plant>0){
+ if(ground?.tread)roll=onTread(ground,roll)
+ else if(ground&&plant>0){
    const {dx,dz,sole}=ground
    const x=ground.x+dest.x*dz+dest.z*dx,z=ground.z-dest.x*dx+dest.z*dz
    const level=ground.y+dest.y-.103

@@ -7,6 +7,9 @@ import {rubbleField} from '../src/rubble.js'
 import {contactSample,contactVoice} from '../src/contacts.js'
 import {traveller} from '../src/travellers.js'
 import {columnFace} from '../src/grips.js'
+import {footing} from '../src/footing.js'
+import {archLevel} from '../src/archwalk.js'
+import {atlas} from '../src/atlas.js'
 
 test('heel contacts are quiet, low in treble, varied and fade cleanly',()=>{
  const signatures=new Set()
@@ -132,6 +135,39 @@ test('boot soles stay above the paving through stops and bent-knee landings',()=
      assert.ok(low>-.004,'sole below paving by '+(-low))
      if(speed<3)assert.ok(low<.028,'neither shoe is carrying weight at a walk')
    }
+ }
+})
+
+test('the toes and outside of each shoe clear the stepped arch and both flights of stairs',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry()),point=new T.Vector3()
+ const angle=Math.acos(7.32/11.96)/39
+ // Measure from the actual top faces, independently of the eased
+ // height used by the walker between the risers.
+ const steps=[
+    [atlas[5],u=>({x:6+3.41*u,z:6,y:archLevel(6+3.41*u)}),
+      x=>16.68+11.96*Math.cos(Math.min(39,Math.floor(Math.asin(x/11.96)/angle))*angle)],
+    [atlas[0],u=>({x:-16,z:5+2*u,y:.6*(15-2*u)}),
+      (_,z)=>.25*Math.floor((20.015-z)*2.4)],
+    [atlas[0],u=>({x:0,z:5+2*u,y:.4*(2*u-5)}),
+      (_,z)=>-.2*Math.ceil((9.995-z)*2)]
+ ]
+ for(const [hall,location,level] of steps)for(const speed of [0,2.3,5.1]){
+    for(let i=0;i<160;i++){
+       const p=location((i%37)/36),yaw=i*Math.PI/12
+       const ground=footing(hall,p,p.y,yaw)
+       assert.ok(ground)
+       body.root.position.set(p.x,p.y,p.z)
+       body.root.rotation.y=yaw
+       body.pose({time:i/19,speed,stride:i*.49,ground})
+       body.root.updateMatrixWorld()
+       let low=Infinity
+       for(const {foot} of body.sides)for(const [x,z] of [[0,-.078],[0,.202],[.059,.037],[-.059,.037]]){
+          point.set(x,-.097,z).applyMatrix4(foot.matrixWorld)
+          low=Math.min(low,point.y-level(point.x,point.z))
+       }
+       assert.ok(low>-.03,'sole through stone by '+(-low))
+       if(!speed)assert.ok(low<.15,'standing above both treads')
+    }
  }
 })
 

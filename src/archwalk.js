@@ -5,6 +5,7 @@ const {abs,hypot,max,min,sqrt,sign,sin,cos}=Math
 const radius=11.96,spring=16.68
 const foot=sqrt(radius**2-(24-spring)**2)
 const angle=Math.acos((24-spring)/radius)
+const tread=angle/39
 const half=1.01
 // The low ceiling in the moonlit hall cuts through the arch.
 export const openArches=h=>h.kind!=='ruin'&&h.kind!=='lake'&&h.kind!=='moon'
@@ -21,7 +22,7 @@ export function crownStone(z,box,tile){
     box(x,23.76,z,w,.48,2*half,0xd3c7ad)
     box(x,23.51,z,w-.12,.18,2*half-.19,0xb0a28d)
     for(let i=0;i<39;i++){
-       const a=angle*i/39,b=angle*(i+1)/39
+       const a=tread*i,b=tread*(i+1)
        const lo=radius*sin(a),hi=radius*sin(b),y=spring+radius*cos(a)
        const d=i%5?1.94:2.02
        const centre=s*(hi+lo)*.5
@@ -31,6 +32,21 @@ export function crownStone(z,box,tile){
        }
     }
  }
+}
+
+// The tops of the blocks, as distinct from the smooth path of the
+// hips. Lift the toe just before the higher edge reaches the shoe.
+export function archTread(x){
+ const u=Math.asin(min(1,abs(x)/radius))/tread
+ const i=Math.floor(u)
+ if(i>39)return 24
+ const high=radius*cos(max(0,i-1)*tread)
+ const low=radius*cos(i*tread)
+ return spring+low+(high-low)*ease(1-(u-i)/.36)
+}
+export function archRamp(x){
+ const u=min(foot+.24,abs(x))
+ return max(24,spring+min(radius,rise(u)*cos(tread)+u*sin(tread)))
 }
 
 export function archFloor(h,x,z,y){

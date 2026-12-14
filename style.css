@@ -89,7 +89,10 @@ dd{text-align:right;color:var(--red);font-style:italic}
 .shelf{margin:20px 0 9px}
 .travel .action:only-child{grid-column:2}
 #keys .vignette{height:clamp(80px,17vh,185px);background:var(--plate) center/cover;mix-blend-mode:multiply;border:1px solid;outline:1px solid;outline-offset:2px}
-#keys p:first-of-type::first-letter{font:44px/.9 var(--roman);float:left;margin:4px 5px 0 0;color:var(--red)}
+#keys>p:first-of-type::first-letter{font:44px/.9 var(--roman);float:left;margin:4px 5px 0 0;color:var(--red)}
+#keys details{border-block:1px solid var(--line);padding:10px 0}
+#keys summary{color:var(--red);cursor:pointer;letter-spacing:.035em;font-variant:small-caps}
+#keys #passageNote{margin:10px 0 17px;font-style:italic}
 #objective,#actions,#speech{position:absolute;pointer-events:auto}
 #objective{right:var(--pad);top:calc(4vh + 61px);display:flex;align-items:center;gap:13px;text-align:left;padding:11px 16px}
 #arrow{flex:none;color:var(--red);width:36px;stroke-width:1.1}

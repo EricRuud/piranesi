@@ -245,6 +245,25 @@ function advance(frames,ms=17){
 }
 function down(...codes){for(const code of codes)window.onkeydown({code})}
 function up(...codes){for(const code of codes)window.onkeyup({code})}
+// The field guide must leave the reader on foot, with the same
+// handhold and tide as a direct link, even from a gallery picture.
+assert.equal(els.passage.children.length,13)
+for(const {value} of els.passage.children){
+ land(value)
+ const expected=position.value.clone(),hint=els.action.textContent
+ land('Hall06')
+ els.help.onclick()
+ els.passage.value=value
+ els.passage.onchange()
+ assert.ok(els.passageNote.textContent.length>30)
+ els.beginWalk.onclick()
+ tick()
+ assert.equal(els.book.open,false)
+ assert.equal(els.action.textContent,hint,value)
+ assert.ok(expected.sub(position.value).length()<.1,value)
+ assert.ok(position.value.w>=0)
+}
+console.log('all 13 walks in the field guide start on foot at the linked landing')
 land('')
 assert.match(els.action.textContent,/Listen/)
 assert.equal(els.hand.hidden,false)

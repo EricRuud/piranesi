@@ -18,6 +18,8 @@ You start at the pillow end of the sleeping bag in the Third Northern Hall. Turn
 
 **First climb** — From the starting spot, hold **E** or press and hold **Climb**. You will catch the column by the bed and climb to the upper walk. Release to hang. Hold **Shift** to climb faster. Once you pull yourself up, release movement before walking on. Space at the edge followed by S takes you down. Space while hanging lets go.
 
+**Try a crossing** — Open **? → Walks in the House** and choose **Begin**. Each walk places you on foot at the beginning of a climb, a crossing or a descent and sets the tide for that route. **R** returns you to the bed.
+
 - Walk along an upper gallery and press **Space** beside the rail between columns. **A / D** take you hand over hand along the rail. **W** pulls you back up. Hold **S** to reach the nearer column and climb down. Space while hanging drops you into the hall.
 - [Cross a bridge](http://127.0.0.1:3000/#BridgeWalk). Hold **E** to climb over the parapet. Wait for the view to turn along the bridge, then press **W**. At midspan, press **Space** to hang from the rail. The short spans use the side clear of the statues.
 - [Leap to the arch](http://127.0.0.1:3000/#ArchWalk) from the end gallery, or [vault the balustrade](http://127.0.0.1:3000/#RailVault) from the side. Press **Space** once and let the view turn. Walk over the keystone with **W**, then press **Space** at the far column to return to the gallery. If you slip sideways, tap **E** to catch the edge. **A / D** move your hands along the curve and **W** pulls you up.

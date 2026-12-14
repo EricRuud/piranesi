@@ -1,3 +1,4 @@
+import {passages} from './passages.js'
 import {traversal} from './traversal.js'
 import {controlsState} from './input.js'
 import {well} from './wells.js'
@@ -130,38 +131,31 @@ function home(){
  onFoot(x,z,y)
  pitch=tilt
 }
+function beginPassage(name){
+ const {hall,from,phase:start=14}=passages[name]
+ const [x,y,z,tilt,bearing]=from
+ key.clear()
+ walking=true
+ phase=start
+ travel(atlas[hall])
+ yaw=bearing
+ onFoot(x,z,y)
+ pitch=tilt
+ $('passage').value=name
+ $('passageNote').textContent=passages[name].note
+}
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
- const walks={
-   ArchWalk:[5,-8.84,20.6,0,24],
-   RailVault:[5,-12.33,2.82,-Math.PI/2,24],
-   DomeWalk:[26,11.78*Math.sin(Math.PI/12),11.78*Math.cos(Math.PI/12),Math.PI/12],
-   BridgeWalk:[30,6.48,3.12,0],
-   TwoStoreys:[12,-6.2,-6,Math.PI/2],
-   ArcadeWalk:[33,2.8,8.81,-Math.PI/2],
-   NarrowWalk:[25,3.6,4.14,-Math.PI/2]
- }
- if(Object.hasOwn(walks,name)){
-    const [i,x,z,bearing,level]=walks[name]
-    walking=true;phase=14
-    travel(atlas[i])
-    yaw=bearing;onFoot(x,z,level);pitch=-.1
-    return
- }
- const index={EastWash:0,Breaker:0,Blast:0,HighWater:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
+ if(Object.hasOwn(passages,name))return beginPassage(name)
+ const index={EastWash:0,Breaker:0,Blast:0,Visitor:13,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
-   if(name==='Shaft'){yaw=0;onFoot(0,7.22);pitch=-.974}
-   if(name==='SeaStairs'){yaw=0;onFoot(-9,2.21);pitch=.225}
    if(['EastWash','Breaker','Blast'].includes(name)&&paused)$('pause').onclick()
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
-   if(name==='HighWater'){phase=103;yaw=0;onFoot(.13,20.045,24);pitch=-.49}
-   if(name==='Ruins'){yaw=Math.PI/2;onFoot(-1.17,-2.4);pitch=-.11}
-   if(name==='Ascent'){yaw=0;onFoot(3.52,-16.2)}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}
    if(name==='Chalk'){yaw=0;onFoot(5.41,-17.43)}
    if(name==='Stones'){yaw=-.801;onFoot(5.02,-12.58);pitch=-.397}
@@ -433,6 +427,7 @@ function show(which,dest=h){
  }
  if(which==='table')tideChart()
  book.showModal()
+ book.scrollTop=0
  if(which==='map')$('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
 }
 function select(room){
@@ -501,7 +496,7 @@ function controls(){
      if(!e.repeat&&['KeyP','Escape'].includes(e.code))releaseView()
      return
    }
-   if(book.open&&(e.target===$('impression')||e.target===$('vantage')||e.target===$('pictures')))return
+   if(book.open&&e.target?.tagName==='SELECT')return
    if(!book.open&&e.code==='Space'){
      e.preventDefault?.()
      if(!walker.active&&!e.repeat)switchMode()
@@ -565,6 +560,21 @@ function controls(){
    if(cell)select(hall(selected.x+Number(cell.dataset.dx),selected.z+Number(cell.dataset.dz)))
  }
  $('travel').onclick=()=>{travel(selected,$('vantage').value);book.close()}
+ const passage=$('passage')
+ for(const [name,{title}] of Object.entries(passages)){
+    const opt=document.createElement('option')
+    opt.value=name
+    opt.textContent=title
+    passage.append(opt)
+ }
+ passage.value='FirstClimb'
+ passage.onchange=()=>{$('passageNote').textContent=passages[passage.value].note}
+ passage.onchange()
+ $('beginWalk').onclick=()=>{
+    book.close()
+    beginPassage(passage.value)
+    try{window.history?.replaceState(null,'','#'+passage.value)}catch{}
+ }
  for(const [i,name] of plateNames.entries()){
    const opt=document.createElement('option')
    opt.value=name

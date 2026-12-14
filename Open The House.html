@@ -10,11 +10,14 @@
 </style>
 <main>
   <h1>The House</h1>
-  <p><a href="./The%20House.html">Enter the Ninth Vestibule</a></p>
+  <p><a href="./The%20House.html">Enter the House</a></p>
   <p>For offline use, open this file in your browser from Finder.</p>
 </main>
 <script>
+  const entry = document.querySelector('a')
+  entry.search = location.search
+  entry.hash = location.hash
   if (location.protocol === 'file:' || location.hostname === '127.0.0.1' ||
-      location.hostname === 'localhost') location.replace(document.querySelector('a').href)
+      location.hostname === 'localhost') location.replace(entry.href)
 </script>
 </html>

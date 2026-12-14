@@ -144,6 +144,9 @@ function home(){
  onFoot(x,z,y)
  pitch=tilt
 }
+// Remember the last walk actually begun. Browsing the guide shouldn't
+// move the starting point of a retry.
+let lastPassage
 function beginPassage(name){
  const {hall,from,phase:start=14}=passages[name]
  const [x,y,z,tilt,bearing]=from
@@ -154,6 +157,7 @@ function beginPassage(name){
  yaw=bearing
  onFoot(x,z,y)
  pitch=tilt
+ lastPassage=name
  $('passage').value=name
  $('passageNote').textContent=passages[name].note
 }
@@ -542,7 +546,11 @@ function controls(){
      if(e.code==='KeyT')show('table')
      if(e.code==='Slash')show('keys')
      if(!book.open&&e.code==='KeyH')$('hud').hidden=!$('hud').hidden
-     if(!book.open&&e.code==='KeyR')home()
+     if(!book.open&&e.code==='KeyR'){
+       if(e.shiftKey&&lastPassage)beginPassage(lastPassage)
+       else home()
+       return
+     }
      if(!book.open&&e.code==='KeyF'){afloat=true;deck=1.92}
    }
    if(!book.open&&!e.repeat)key.add(e.code)

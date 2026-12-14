@@ -262,6 +262,18 @@ export function archStone(h,x,y,z){
 export function upperBounds(h,old,p,y){
  if(h.kind==='ruin'||h.kind==='lake')return
  const s=sign(p.x)
+ // A short return of the parapet remains even in the Moon Hall.
+ // Round its projecting cap as the walker steps from the side aisle
+ // onto the gallery over a door. Leave the inside face free to climb.
+ if(y>=23.65&&y<25.62&&abs(p.z)>18.5&&abs(p.z)<20.38&&abs(abs(p.x)-11.59)<.58){
+    const x=abs(p.x)-11.59,z=abs(p.z)
+    const centre=max(19.18,min(19.8,z))
+    const distance=Math.hypot(x,z-centre)
+    if(distance>0&&distance<.56){
+       p.x=s*(11.59+x*.56/distance)
+       p.z=sign(p.z)*(centre+(z-centre)*.56/distance)
+    }
+ }
  if(h.kind!=='moon'&&y>=23.65&&y<25.62&&abs(p.z)<17.87&&abs(old.x)>=11.59&&abs(p.x)<12.1){
     p.x=s*min(abs(old.x),12.1)
  }

@@ -1126,6 +1126,28 @@ test('sprinting diagonally along a railing cannot squeeze into a gallery column'
  }
 })
 
+test('a sprint rounds the last newel without walking through it or losing the shoulder view',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const hall of [atlas[5],atlas.find(h=>h.kind==='moon')]){
+   for(const s of [-1,1])for(const d of [-1,1])for(const direction of [-1,1]){
+      const dt=direction>0?1/60:.08
+      const run=walkFrom(space,walker,hall,s*(direction>0?14:9.4),d*19.995,s*direction*Math.PI/2,14,dt,24)
+      let x
+      for(let i=0;i*dt<1.24;i++){
+         const pose=run(dt,{forward:1,sprint:true})
+         x=pose.x*s
+         const z=pose.z*d
+         assert.equal(pose.y,24)
+         assert.ok(Math.hypot(Math.max(0,Math.abs(x-11.59)-.2475),Math.max(0,Math.abs(z-19.49)-.56))>.2)
+         walker.pose(i*dt,cam,pose.yaw,.15,space.clip,14)
+         assert.ok(Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)>.53)
+      }
+      assert.ok(direction>0?x<10:x>13)
+   }
+ }
+})
+
 test('the lens clears the square footing and balustrade above the narrowing shaft',()=>{
  const h=atlas[1],space=world(new T.Scene())
  space.enter(h)

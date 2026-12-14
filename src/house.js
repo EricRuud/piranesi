@@ -1,4 +1,5 @@
-import {galleryOpening,outerGallery,radiusAt} from './grips.js'
+import {sidePaving,stairStone,upperFloor} from './upper.js'
+import {outerGallery,radiusAt} from './grips.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
@@ -139,9 +140,7 @@ function room(h,near,adjacent){
    if(!ruin){
      tile(s*12.65,23.5,0,2.5,1,48)
      outerGallery(tile,s)
-     tile(s*16,23.5,4.5,4.35,1,39)
-     tile(s*16,23.5,-22,4.35,1,4)
-     if(!sideStair(h,s))tile(s*16,23.5,-17.5,4.35,1,5)
+     sidePaving(h,tile,s)
      tile(0,23.5,s*21.9,22.8,1,4.2)
      // A stair rises along each side gallery. The slit leaves headroom at its upper end.
      if(near&&sideStair(h,s)){
@@ -479,6 +478,7 @@ function room(h,near,adjacent){
      const name=choices[6+j+(side>0?4:0)]
      statue(name,side*19.96,24.55,z,4.82,-side*pi/2,0)
      box(side*19.96,24.26,z,2.6,.72,2.6,grey)
+     blocks.push({x:side*19.96,z,r:1.35,min:23.92,max:29.47})
      put(models[types[(j+1)%5]][1],M.statue,side*13.8,-7.48,z,2.6,2.6,2.6,grey,-side*pi/2)
      box(side*13.8,-7.84,z,3.4,.78,3.4)
      for(let k=0;k<5;k++){
@@ -636,7 +636,8 @@ export function world(scene){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
      if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
-     if(y<24.03&&y>22.84&&!galleryOpening(x,z)&&(Math.abs(z)>19.89||Math.abs(x)>11.4)&&!['lake','ruin'].includes(current.kind))return (i-1)/18
+     if(y<24.03&&y>22.84&&upperFloor(current,x,z))return (i-1)/18
+     if(stairStone(current,x,y,z))return (i-1)/18
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18

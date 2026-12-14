@@ -131,10 +131,10 @@ test('dry routes stay above the tide, with a continuous waterline across adjoini
 })
 
 // Use the same sculpts, collision volumes and input path as the game.
-function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60){
+function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60,level=0){
  const path=traversal(walker)
  space.enter(h)
- walker.start(h,x,z,yaw)
+ walker.start(h,x,z,yaw,level)
  let pitch=-.055,time=0
  function run(seconds,options={}){
     const n=Math.max(1,Math.ceil(seconds/step)),dt=seconds/n
@@ -226,5 +226,58 @@ test('the hive draws the gaze on arrival unless the player is already looking ar
     assert.equal(end.y,15)
     if(look)assert.ok(Math.abs(end.yaw-Math.PI/2)<.01)
     else assert.ok(end.pitch>.45&&end.yaw>2.8&&end.yaw<3.1)
+ }
+})
+
+test('climb the grand stair, look through its opening and return to the lower landing',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0],cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const dt of [1/60,1/24,.08]){
+   const run=walkFrom(space,walker,h,-16,21,0,14,dt)
+   let time=0
+   for(const direction of [1,-1]){
+     for(let i=0;i<Math.round(6.58/dt);i++){
+       const v=run(dt,{forward:direction,sprint:true})
+       time+=dt
+       walker.pose(time,cam,v.yaw,v.pitch,space.clip,14)
+       assert.ok(!walker.jump)
+       if(v.y>=19&&v.y<=23)assert.ok(cam.position.distanceTo(walker.foot) > 1.96)
+     }
+     const landing=run(.48)
+     time+=.48
+     assert.equal(landing.y,direction>0?24:0)
+   }
+ }
+})
+
+test('walk under the high steps, stop beside the low rail and vault onto a real tread',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const shelter=walkFrom(space,walker,atlas[1],-16,10,Math.PI)
+ const posts=shelter(2,{forward:1,sprint:true})
+ assert.ok(posts.z>12.5&&posts.z<13&&posts.y===0)
+ const under=walkFrom(space,walker,atlas[0],-16,10,Math.PI)
+ const edge=under(2,{forward:1,sprint:true})
+ assert.ok(edge.z>15&&edge.z<15.5&&edge.y===0)
+ const enter=walkFrom(space,walker,atlas[1],-19.2,18.6,-Math.PI/2)
+ const rail=enter(.92,{forward:1})
+ assert.ok(rail.x<=-18.46&&rail.y===0)
+ assert.equal(rail.near,'step')
+ const high=enter(.88,{action:'press'})
+ assert.ok(high.y>2)
+ const step=enter(.88)
+ assert.ok(Math.abs(step.y-.84)<.01&&step.x> -17.5)
+})
+
+test('a step into the stairwell finds a tread and the balustrade keeps a returning walker on the gallery',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const dt of [1/60,.08]){
+   const across=walkFrom(space,walker,atlas[0],13.45,-17.9,-Math.PI/2,14,dt,24)
+   const step=across(2.4,{forward:1})
+   assert.ok(step.x>17.5&&step.x<17.8&&Math.abs(step.y-22.74)<.01)
+   const turn=walkFrom(space,walker,atlas[5],-12.84,15.74,-Math.PI/2,14,dt,24)
+   const rail=turn(1.36,{forward:1})
+   assert.ok(rail.x<=-12.09&&rail.y===24)
+   assert.equal(rail.near,'descend')
+   assert.equal(turn(1.7,{action:'press'}).near,'climbing')
  }
 })

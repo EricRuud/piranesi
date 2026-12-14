@@ -925,14 +925,18 @@ export function expedition(scene,heads,space){
           if(ledge)scramble(ledge)
        }
     }
-    if(a?.swing){
-       const swing=a.swing
+    // A quick catch on the dome can become a pull-up before the
+    // boots finish swinging under the hands. Carry the same offset
+    // and turn through that last fraction of the swing.
+    const pivot=a||m?.r
+    if(pivot?.swing){
+       const swing=pivot.swing
        swing.t=min(1,swing.t+dt/.54)
        const weight=1-ease(swing.t)
-       const drift=swing.gap*weight*ease((foot.y-a.base)/1.31)
-       foot.x-=a.dx*drift;foot.z-=a.dz*drift
-       e.heading=target(swing.from,atan2(a.dx,a.dz),ease(swing.t))
-       if(!weight)delete a.swing
+       const drift=swing.gap*weight*ease((foot.y-pivot.base)/1.31)
+       foot.x-=pivot.dx*drift;foot.z-=pivot.dz*drift
+       e.heading=target(swing.from,atan2(pivot.dx,pivot.dz),ease(swing.t))
+       if(!weight)delete pivot.swing
     }
     // Sample the final location too. A rising tide can overtake a slow
     // pull-up or a descent, even halfway along a spiral stair. A climber

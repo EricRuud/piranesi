@@ -335,6 +335,27 @@ test('letting go on the dome slides to the walk and a fresh press can brake the 
  }
 })
 
+test('catching the dome immediately carries the swing into the final pull-up',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [45,60,120]){
+    const dt=1/fps
+    const run=walkFrom(space,walker,atlas[40],.54,4.12,Math.PI,14,dt,18.05)
+    let last
+    for(let i=0;i<fps&&!walker.slide;i++)last=run(dt,{forward:1})
+    assert.ok(walker.slide)
+    let pulled=false
+    for(let i=0;i<2*fps;i++){
+       const p=run(dt,{grapple:true,forward:1,sprint:true})
+       if(walker.mantle){
+          pulled=true
+          assert.ok(Math.hypot(p.x-last.x,p.z-last.z)<6.2*dt)
+       }
+       last=p
+    }
+    assert.ok(pulled&&last.y===18.05)
+ }
+})
+
 test('slipping off the upper rim turns into a slide that can be caught before landing',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const fps of [15,60,120]){

@@ -640,7 +640,15 @@ export function world(scene){
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18
-     if(r.blocks.some(b=>b!==gripped&&y>=b.min&&y<=b.max&&(x-b.x)**2+(z-b.z)**2<(radiusAt(b,y)+.1)**2))return (i-1)/18
+     for(const b of r.blocks){
+       if(y<b.min||y>b.max)continue
+       const u=x-b.x,v=z-b.z
+       if(u*u+v*v>=(radiusAt(b,y)+.1)**2)continue
+       // The body can touch a projecting capital. An outward sightline
+       // from that face is clear, but looking back through it is not.
+       if(b===gripped&&u*delta.x+v*delta.z>=0)continue
+       return (i-1)/18
+     }
    }
    return 1
  }

@@ -78,7 +78,7 @@ for(const capture of shots){
        expeditionMode.foot.y=y
     }
     if(capture.input){
-       const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,live=false}=capture.input
+       const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,turn=0,tilt=0,live=false}=capture.input
        if(action){
           if(live)path.act(follow.yaw,follow.pitch,action===true?'press':action)
           else expeditionMode.action(yaw)
@@ -89,7 +89,9 @@ for(const capture of shots){
           const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,
              change(){throw Error('Begin a separate take for the next room')}}
           if(live){
-             const step=path.move(seconds/n,{...input,...follow})
+             follow.yaw+=turn*seconds/n*1.94
+             follow.pitch=Math.min(1.07,Math.max(-1.12,follow.pitch+tilt*seconds/n*1.24))
+             const step=path.move(seconds/n,{...input,...follow,look:turn||tilt})
              follow={yaw:step.yaw,pitch:step.pitch}
           }else expeditionMode.tick(seconds/n,input)
           if(expeditionMode.impact)console.log('contact',JSON.stringify({time,...expeditionMode.impact}))

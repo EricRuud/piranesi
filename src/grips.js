@@ -74,6 +74,7 @@ export function masonry(h,blocks,p,y,heading,terrain){
      if(b.climb===24)r.end=columnLanding(r)
    }
    if(b.arch){
+     r.turnFrom=min(b.max-3.66,max(b.max-4.52,y))
      r.exit=sign(-dz||1)
      r.angle=atan2(dx,dz)
      r.width=.12
@@ -190,7 +191,8 @@ export function archFace(r,y){
  // Turn the corner on the supporting pier, then follow the curved band
  // diagonally to a point on the crown of the last remaining stone.
  const arc=atan2(0,-r.exit)-r.angle
- const angle=r.angle+atan2(sin(arc),cos(arc))*ease((y-spring+4.52)/3.09)
+ const from=r.turnFrom??spring-4.52
+ const angle=r.angle+atan2(sin(arc),cos(arc))*ease((y-from)/(spring-1.43-from))
  r.dx=sin(angle);r.dz=cos(angle)
  const radiusAtCorner=1.06/max(abs(r.dx),abs(r.dz))+.21*ease((y-spring+2.3)/1.07)
  const rise=max(0,y-spring+1.51)

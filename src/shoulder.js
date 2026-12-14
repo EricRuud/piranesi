@@ -4,8 +4,8 @@
 import {ease} from './motion.js'
 const {min,max,exp}=Math
 export function shoulder(){
- let last=null,reach=1,lift=0,linger=0
- function reset(){last=null;reach=1;lift=linger=0}
+ let last=null,reach=1,lift=0,linger=0,rebound=0
+ function reset(){last=null;reach=1;lift=linger=rebound=0}
  function sample(time,pitch,probe){
    const dt=last===null?0:max(0,min(.2,time-last))
    const open=probe(pitch)
@@ -30,12 +30,15 @@ export function shoulder(){
    lift=last===null?want:lift+max(-1.98*dt,min(1.59*dt,change))
    if(Math.abs(lift)<.001)lift=0
    const tilt=max(-1.12,pitch+lift)
-   const limit=probe(tilt)
+   const limit=probe(tilt,true,reach)
    // A sudden loss of contact with an obstruction must not catapult the
    // lens several metres in one frame. Keep repeated shadow poses identical.
-   reach=last===null?limit:min(limit,reach+(1-reach)*(1-exp(-5.3*dt)))
+   const safe=last===null?limit:min(limit,reach+min(2.4*dt,(limit-reach)*(1-exp(-5.8*dt))))
+   if(safe<reach)rebound=.067
+   else rebound=max(0,rebound-dt)
+   reach=rebound>0?min(reach,safe):safe
    last=time
-   return {tilt,fraction:reach*ease((reach-.09)/.3)}
+   return {tilt,fraction:reach}
  }
  return {sample,reset}
 }
@@ -55,4 +58,34 @@ export function doorway(point,lens){
  if(excess<=0||out<=0)return
  const weight=ease((depth-20.2)/2.03)*ease((7.42-d)/.9)
  lens[side]-=Math.sign(along)*min(1.12,excess)*weight
+}
+
+// Anticipate a side-on collision before a new part of a doorway enters
+// the boom. Keep the hard stop for unexpected changes. Only the final
+// sightline of a frame advances the history, even on a shadow redraw.
+export function previewBoom(){
+ let last,origin,ray,future,arm
+ function reset(){last=undefined}
+ function limit(t,aim,lens,open,clip,block,reach){
+   if(!origin){
+     origin=aim.clone();future=aim.clone()
+     ray=lens.clone();arm=lens.clone()
+   }
+   if(t===last)return open
+   const dt=t-last
+   if(dt>0&&dt<.135&&clip&&open>.12){
+     const speed=(aim.distanceTo(origin)+lens.distanceTo(ray))/dt
+     if(speed>.37){
+       for(const ahead of [.043,.11,.179]){
+         if(open<=ahead*3.2||speed*ahead>1.72)break
+         future.lerpVectors(origin,aim,1+ahead/dt)
+         arm.lerpVectors(ray,lens,1+ahead/dt)
+         open=min(open,max(reach-3.8*dt,clip(future,arm,block)+ahead*3.2))
+       }
+     }
+   }
+   last=t;origin.copy(aim);ray.copy(lens)
+   return open
+ }
+ return {limit,reset}
 }

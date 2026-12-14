@@ -191,3 +191,18 @@ test('a steep upward look near a low ceiling cannot whip the camera down in one 
  }
  assert.ok(previous.tilt<-.5)
 })
+
+test('the shoulder draws in before reaching a corner without weakening the hard stop',async()=>{
+ const {previewBoom}=await import('../src/shoulder.js')
+ const path=previewBoom(),aim=new T.Vector3(),lens=new T.Vector3(0,0,2)
+ const corner=point=>point.x>=.45?.23:1
+ let reach=1
+ for(let i=0;i<=10;i++){
+    aim.x=i*.04
+    reach=path.limit(i/60,aim,lens,1,corner,null,reach)
+ }
+ assert.ok(reach<.72&&reach>.32)
+ assert.equal(path.limit(.21,aim,lens,.2,corner,null,reach),.2)
+ path.reset()
+ assert.equal(path.limit(10,aim,lens,1,corner,null,.15),1)
+})

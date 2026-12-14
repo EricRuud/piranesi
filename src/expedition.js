@@ -1,4 +1,4 @@
-import {doorway,shoulder} from './shoulder.js'
+import {doorway,previewBoom,shoulder} from './shoulder.js'
 import {galleryOpening,wallFace,archFace,crest,masonry,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
@@ -71,7 +71,7 @@ export function pavement(h,x,z,feet){
 }
 function local(p,h){return {x:p.x-h.x*span,z:p.z-h.z*span}}
 export function expedition(scene,heads,space){
- const cameraArm=shoulder()
+ const cameraArm=shoulder(),preview=previewBoom()
  const player=traveller(scene,heads[0]),guide=traveller(scene,heads[1],true)
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
@@ -103,7 +103,7 @@ export function expedition(scene,heads,space){
  }
  function start(h,x,z,yaw,level=0){
     e.active=true;visible=true;enter(h)
-    cameraArm.reset();e.steady=false;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
+    cameraArm.reset();preview.reset();e.steady=false;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
     airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=0;catchFrom=surface=null
     for(const v of uniforms.ripples.value)v.w=0
     Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,stairs:null,swim:0,jump:false,topic:''})
@@ -484,7 +484,7 @@ export function expedition(scene,heads,space){
     }
     const l=local(foot,room)
     const rails=ledges(room)
-    function probe(tilt){
+    function probe(tilt,final,reach){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
        doorway(l,lens)
        let limit=clip?clip(aim,lens,wall?.block):1
@@ -495,7 +495,7 @@ export function expedition(scene,heads,space){
            if(abs(side(q,r))<r.width+.31&&gap(q,r)<.13&&gap(q,r)>-1.4){limit=min(limit,(i-1)/12);break}
          }
        }
-       return limit
+       return final?preview.limit(t,aim,lens,limit,clip,wall?.block,reach):limit
     }
     const {tilt,fraction}=cameraArm.sample(t,bearing,probe)
     cam.position.copy(aim).addScaledVector(lens,fraction)

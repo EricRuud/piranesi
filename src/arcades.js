@@ -71,10 +71,12 @@ export function deckReach(decks,p,y,ray,limit,minimum){
 // jump or turn away from the path still takes the player off the edge.
 export function deckBalance(decks,p,y,dx,dz){
  for(const d of decks){
-   if(d.w>.8&&!d.rail||abs(y-d.top)>.006||deckGap(d,p.x,y,p.z)>.087)continue
+   if(d.w>.8&&!d.rail)continue
+   const high=d.dome&&abs(y-d.peak)<.006
+   if(!high&&abs(y-d.top)>.006||deckGap(d,p.x,y,p.z)>.087)continue
    const speed=hypot(dx,dz)
    if(speed<.01)return
-   if(d.walk)return ringBalance(d,p,dx,dz)
+   if(d.walk)return ringBalance(d,p,dx,dz,high?d.oculus:d.walk)
    if(d.rail){
       const assist=ease((.5-abs(dz)/speed)/.245)
       const centre=(d.z-p.z)*min(2.9,speed*1.16)

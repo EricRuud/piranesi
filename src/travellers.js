@@ -206,7 +206,7 @@ export function traveller(scene,face,guest=false){
    part(hip,tails)
  }
  const sides=[-1,1].map(s=>({s,...limbs(chest,s,guest),...legs(hip,s,guest)}))
- function pose({time:t=0,study=0,curve=0,rail=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,stepUp,ground,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,course=wallY,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed}={}){
+ function pose({time:t=0,study=0,curve=0,rail=false,dome=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,stepUp,ground,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,course=wallY,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed}={}){
    const run=Math.min(1,Math.max(0,(speed-3)/3.6)),move=Math.min(1,speed/1.9)
    const gait=move*(1-swim)*(1-climb)*(1-jump)
    const step=stride-.147*sin(2*stride),wave=sin(step)
@@ -252,7 +252,7 @@ export function traveller(scene,face,guest=false){
       chest.rotation.x+=push*.29
       chest.rotation.y+=leading*.136*push
    }
-   const hold=climb>0&&{y:wallY,course,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel}
+   const hold=climb>0&&{y:wallY,course,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel,dome}
    for(const [i,{s,arm,fore,thigh,shin,foot}] of sides.entries()){
       const phase=step+i*PI,a=sin(phase),b=cos(phase),lift=Math.max(0,b)
       const kick=3*stride+i*PI
@@ -264,6 +264,11 @@ export function traveller(scene,face,guest=false){
       arm.rotation.set(0,0,s*(.132+.036*breath+(.38-.168*flight)*jump+.091*climb+guest*.041+.23*land))
       arm.rotation.x=.143+a*(.438+.34*run)*gait+run*.363*gait-climb*(1.64+.32*a)-.68*reach+(.124-.24*flight)*jump+s*brace*(.914+.18*flight)
       arm.rotation.x+=s*leading*.5*push
+      // The rising forearm must clear the curve while turning face in.
+      if(dome){
+         arm.rotation.x+=2.33*climb*(1-climb)
+         arm.rotation.z+=s*1.44*climb*(1-climb)
+      }
       fore.rotation.set(-.247-.21*gait-.81*run*gait-.433*climb-(.52+.138*flight)*jump-.38*push,0,0)
       const walking=(1-swim)*(1-climb)
       if(!guest&&walking>.001)strideLeg(sides[i],hip,root.scale.y,stride+i*PI,run,walking,move,jump,leading,flight,stepUp,mantle,ground)

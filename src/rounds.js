@@ -44,7 +44,7 @@ export function ringFloor(d,r,y){
  return r>=d.inner-.087&&y>=d.top-.064?d.top:-Infinity
 }
 
-export function ringBalance(d,p,dx,dz){
+export function ringBalance(d,p,dx,dz,walk){
  const r=hypot(p.x,p.z),speed=hypot(dx,dz)
  const nx=p.x/r,nz=p.z/r
  const radial=dx*nx+dz*nz
@@ -53,9 +53,38 @@ export function ringBalance(d,p,dx,dz){
  if(!assist)return
  // With a damped stride the feet lag behind the tangent. Lead the
  // turn by one response time to keep a sprint on the same track.
- const correction=(d.walk-r)*min(2.68,speed*.97)-speed*speed/(8.7*r)
+ const correction=(walk-r)*min(2.68,speed*.97)-speed*speed/(8.7*r)
  const f=Math.sign(along)*speed
  return {dx:dx+assist*(correction*nx+f*nz-dx),dz:dz+assist*(correction*nz-f*nx-dz),arc:assist}
+}
+
+// On the convex roof a handhold follows a meridian, with the boots
+// offset from the stone. Tilt the trunk with the normal. A near-vertical
+// pull becomes a four-point scramble as the curve levels out.
+export function domeFace(r,y){
+ const height=outer*scale+.424,radius=outer+.424
+ const s=max(0,min(.95,(y-spring)/height)),c=sqrt(1-s*s)
+ const face=radius*c-.424
+ r.x=-r.dx*face;r.z=-r.dz*face
+ r.incline=atan2(radius*s,height*c)
+ r.slope=r.incline-.31*ease((y-16.79)/.72)
+ // Approximate meridian length, so half-metre purchases continue at
+ // the same rhythm when the surface is almost horizontal.
+ r.course=spring+(r.offset||0)+((radius+height)*Math.asin(s)+(height-radius)*s*c)*.5
+}
+
+export function domeGrip(d,p,y){
+ if(!d?.dome||y<d.top-.064||y>d.peak+.083)return
+ const distance=hypot(p.x,p.z)
+ const top=abs(y-d.peak)<.083
+ if(top){
+    if(distance<3.12||distance>d.crown+.075)return
+ }else if(distance<max(d.crown,section(y,outer)-.02)||distance>section(y,outer)+2.38)return
+ const dx=-p.x/distance,dz=-p.z/distance
+ const r={dome:d,base:d.top,dx,dz,height:d.peak,transfer:d.peak-.602,width:0,
+    end:{x:-d.oculus*dx,z:-d.oculus*dz},outlook:{yaw:atan2(-p.z,p.x),pitch:-.43}}
+ domeFace(r,top?r.transfer:y)
+ return r
 }
 
 export function ringExit(d,p,facing){

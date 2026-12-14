@@ -50,7 +50,7 @@ const down=new T.Vector3(0,-1,0),along=new T.Vector3(),bend=new T.Vector3()
 const upper=new T.Vector3(),lower=new T.Vector3(),rotation=new T.Quaternion()
 const outward=new T.Vector3(),open=new T.Quaternion(),reach=new T.Quaternion()
 const dest=new T.Vector3(),axis=new T.Vector3(),inverse=new T.Quaternion()
-function solve(first,second,goal,pole,b,mix,side=0,climbing=false){
+function solve(first,second,goal,pole,b,mix,side=0,climbing=false,dome=false){
  const a=-second.position.y
  along.copy(goal).sub(first.position)
  const distance=max(Math.abs(a-b)+.001,min(a+b-.0005,along.length()))
@@ -64,7 +64,7 @@ function solve(first,second,goal,pole,b,mix,side=0,climbing=false){
    // A recovering elbow passes overhead, opposite the resting arm.
    // Approach it via the outside of the shoulder, where a small change
    // in the stroke cannot flip the blend to the other side of the body.
-   if(climbing)outward.set(side*.55,-.33,.77).normalize()
+   if(climbing)outward.set(side*.55,-.33,dome?.12:.77).normalize()
    else outward.set(side,0,0)
    open.setFromUnitVectors(down,outward)
    rotation.setFromUnitVectors(outward,upper).multiply(open)
@@ -145,7 +145,7 @@ export function onStone(limb,hip,chest,scale,hold){
  // course recedes from the one underfoot.
  arm.position.y+=weight*.067*ease((dest.distanceTo(arm.position)-.636)/.13)
  axis.set(s*.64,-1.36,-.21)
- solve(arm,fore,dest,axis,.398,weight,s,true)
+ solve(arm,fore,dest,axis,.398,weight,s,true,hold.dome)
  inverse.copy(hip.quaternion).invert()
  const plant=s>0?ease((mantle-.26)/.23):ease((mantle-.51)/.18)
  const base=rail?top-1.35+.064*boot.lift:boot.height

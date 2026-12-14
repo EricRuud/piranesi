@@ -130,6 +130,7 @@ function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
  const walks={
+   DomeWalk:[26,11.78*Math.sin(Math.PI/12),11.78*Math.cos(Math.PI/12),Math.PI/12],
    BridgeWalk:[30,6.48,3.12,0],
    TwoStoreys:[12,-6.2,-6,Math.PI/2],
    ArcadeWalk:[33,2.8,8.81,-Math.PI/2],
@@ -284,6 +285,7 @@ const labels={
  home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
  rail:'Space  ·  Hang from rail',traverse:'A / D  ·  Traverse     W / S  ·  Up / Down     Space  ·  Drop',
  storey:'E  ·  Climb higher     Space  ·  Descend',
+ dome:'Space  ·  Climb the dome',sliding:'Space  ·  Catch the stone',
  descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
  wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',
  downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',
@@ -291,7 +293,7 @@ const labels={
 }
 const touchLabels={
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
- rail:'Hang from rail',traverse:'Let go',storey:'Descend',
+ rail:'Hang from rail',traverse:'Let go',storey:'Descend',dome:'Climb dome',sliding:'Catch',
  home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
  grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',
  rim:'Climb out',rubble:'Scramble',step:'Vault',vault:'Pulling up'
@@ -301,11 +303,12 @@ function route(){
  const touch=window.matchMedia?.('(pointer:coarse)').matches
  const seeking=!a&&(path.seeking()||key.has('KeyE')||key.has('Grab'))
  const button=$('action')
- const label=(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
+ const slide=walker.grip?.dome&&(touch?'Slide':'W / S  ·  Climb     Space  ·  Slide')
+ const label=slide||(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse','rim','rubble','step','storey'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','wall','climbing','traverse','rim','rubble','step','storey','dome','sliding'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return

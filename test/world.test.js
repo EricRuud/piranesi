@@ -199,6 +199,45 @@ test('normal play reaches the gallery, broken crown and niche and can climb back
  }
 })
 
+test('reach the eye of the dome, walk its rim and descend one storey at a time',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const rate of [15,60,120]){
+    const a=Math.PI/12
+    const run=walkFrom(space,walker,atlas[26],11.78*Math.sin(a),11.78*Math.cos(a),a,14,1/rate)
+    const top=run(15,{grapple:true,action:'grab',sprint:true})
+    assert.equal(top.y,18.05)
+    assert.equal(top.near,'descend')
+    const eye=run(5,{forward:1,sprint:true})
+    assert.ok(Math.abs(Math.hypot(eye.x,eye.z)-3.67)<.12)
+    assert.equal(eye.y,18.05)
+    run(.45)
+    const walk=run(8,{action:'press',forward:-1,sprint:true})
+    assert.equal(walk.y,11.51)
+    assert.ok(Math.hypot(walk.x,walk.z)>9.4)
+    let at=walk
+    for(let i=0;i<24&&at.near==='dome';i++)at=run(.1,{forward:1})
+    assert.equal(at.near,'storey')
+    run(.25)
+    assert.equal(run(10,{action:'press',forward:-1,sprint:true}).y,0)
+ }
+})
+
+test('letting go on the dome slides to the walk and a fresh press can brake the slide',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const rate of [15,60,120])for(const action of ['press','grab']){
+    const run=walkFrom(space,walker,atlas[26],0,9.784,0,14,1/rate,11.51)
+    const high=run(2.25,{action:'grab',grapple:true,sprint:true})
+    const slip=run(.5,{action:'press',grapple:true})
+    assert.equal(slip.near,'sliding')
+    assert.ok(high.y>slip.y+.47)
+    const caught=run(.1,{action})
+    assert.equal(caught.near,'climbing')
+    assert.equal(run(.54).y,caught.y)
+    assert.equal(run(2.8,{action:'press'}).y,11.51)
+    assert.ok(!walker.slide&&!walker.jump&&!walker.grip)
+ }
+})
+
 test('approaching the ruined pier before grabbing still leads to the broken crown',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const fps of [15,24,60,90])for(const turn of [-.075,0,.075]){

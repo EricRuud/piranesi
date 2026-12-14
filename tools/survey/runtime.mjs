@@ -306,7 +306,7 @@ press('Space')
 advance(73)
 assert.equal(height(),0)
 console.log('bed to gallery and back, touch catch, release, three rubble frame rates and held Space checked')
-for(const [name,top] of [['ArcadeWalk',8.1075],['NarrowWalk',9.571],['TwoStoreys',21.024],['BridgeWalk',14.401]]){
+for(const [name,top] of [['ArcadeWalk',8.1075],['NarrowWalk',9.571],['TwoStoreys',21.024],['DomeWalk',18.05],['BridgeWalk',14.401]]){
  land(name)
  assert.equal(els.hand.hidden,false,name)
  down('ShiftLeft','KeyE')

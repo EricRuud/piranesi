@@ -44,6 +44,7 @@ export function traversal(walker){
    buffer=max(0,buffer-dt)
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
    const grip=walker.grip,mantle=walker.mantle,approach=walker.approach
+   const roof=grip?.dome?grip:walker.slide
    const face=grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
    const falling=walker.velocity<0
    const water=walker.tick(dt,{...input,forward})
@@ -61,7 +62,10 @@ export function traversal(walker){
    }
    if(!walker.grip&&!walker.mantle){
       align=null;orbit=0
-      const arrival=approach?.arrived?approach.r:mantle&&!mantle.down?mantle.r:null
+      // At the spring of a dome, the next pier is along the walk.
+      // Keep a deliberate turn of the camera during the descent.
+      const onWalk=roof&&walker.foot.y===roof.base&&!walker.slide
+      const arrival=onWalk?roof:approach?.arrived?approach.r:mantle&&!mantle.down?mantle.r:null
       if((arrival?.wall||arrival?.outlook)&&!walker.approach&&!manual){
          // Look along the gallery, or up at the hive on the small ledge.
          const {outlook,dx,end}=arrival

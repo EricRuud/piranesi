@@ -206,7 +206,7 @@ export function traveller(scene,face,guest=false){
    part(hip,tails)
  }
  const sides=[-1,1].map(s=>({s,...limbs(chest,s,guest),...legs(hip,s,guest)}))
- function pose({time:t=0,study=0,curve=0,rail=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed}={}){
+ function pose({time:t=0,study=0,curve=0,rail=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,stepUp,ground,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,course=wallY,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed}={}){
    const run=Math.min(1,Math.max(0,(speed-3)/3.6)),move=Math.min(1,speed/1.9)
    const gait=move*(1-swim)*(1-climb)*(1-jump)
    const step=stride-.147*sin(2*stride),wave=sin(step)
@@ -214,15 +214,15 @@ export function traveller(scene,face,guest=false){
    const shift=(1-move)*(1-climb)*(1-swim)*Math.tanh(2.6*sin(t*.667+.67*cos(t*.319)))
    const gesture=speak*Math.max(0,sin(t*2.1+1.32*sin(t*.876)))**2
    const impact=Math.max(0,-cos(2*stride-.31))**4
-   const drive=ease(swimPace/1.74),roll=drive*sin(stride-.54),rise=.5+.5*sin(4*PI*wallY)
+   const drive=ease(swimPace/1.74),roll=drive*sin(stride-.54),rise=.5+.5*sin(4*PI*course)
    const floatY=(waterline-.469+.376*drive-.112*sin(PI*drive)+.034*sin(stride*2-.63))/root.scale.y
    const flight=Math.tanh(.31*velocity),brace=jump*leading
    const stand=.95+.004*breath-(.013+.079*wave*wave+.009*impact-.042*run*cos(2*stride-2.04))*gait-(.08-.034*flight)*jump-.16*land
    hip.position.y=stand*(1-swim-climb)+floatY*swim+(.908+.041*rise-.17*reach)*climb
-   hip.position.x=.026*shift+.032*gait*cos(step)+.067*sin(tau*wallY)*climb
+   hip.position.x=.026*shift+.032*gait*cos(step)+.067*sin(tau*course)*climb
    hip.position.z=-.037*climb+.075*reach
-   hip.rotation.set(swim*(.19+1.122*drive)+climb*.043-jump*.052,.117*wave*gait+.167*roll*swim-.14*brace,.049*cos(stride)*gait+.057*sin(tau*wallY)*climb+.061*brace)
-   chest.rotation.set(.041+.14*run*gait+(.18+.12*flight)*jump+.24*land+.144*climb+.46*reach-.029*swim+.014*breath,-.273*wave*gait+.19*sin(wallY*tau)*climb+.227*roll*swim+.297*brace,.011*sin(t*1.32)-.046*shift-turn*.56-.089*brace)
+   hip.rotation.set(swim*(.19+1.122*drive)+climb*.043-jump*.052,.117*wave*gait+.167*roll*swim-.14*brace,.049*cos(stride)*gait+.057*sin(tau*course)*climb+.061*brace)
+   chest.rotation.set(.041+.14*run*gait+(.18+.12*flight)*jump+.24*land+.144*climb+.46*reach-.029*swim+.014*breath,-.273*wave*gait+.19*sin(course*tau)*climb+.227*roll*swim+.297*brace,.011*sin(t*1.32)-.046*shift-turn*.56-.089*brace)
    neck.rotation.set(-.034-.106*run-.18*swim-.903*drive*swim-.36*climb+.038*breath+.087*gesture+.066*land,turn+.067*Math.tanh(5.7*sin(.853*t+.44*sin(t*1.6)))+.092*wave*gait+.48*swim*drive*Math.max(0,-roll)**3,-.061*sin(t*1.45))
    if(swell&&swim){
      const slope=swim*drive*swell.pitch
@@ -245,7 +245,14 @@ export function traveller(scene,face,guest=false){
      chest.rotation.set(-.25+.004*breath,.03,-.016)
      neck.rotation.set(.316+.022*breath+.089*gesture,turn+.044*sin(t*.82),-.072)
    }
-   const hold=climb>0&&{y:wallY,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel}
+   const push=stepUp?sin(PI*ease(mantle/.77)):0
+   if(stepUp){
+      hip.position.y-=push*(.04+.22*stepUp.lift)
+      hip.position.x-=leading*.05*sin(tau*mantle)
+      chest.rotation.x+=push*.29
+      chest.rotation.y+=leading*.136*push
+   }
+   const hold=climb>0&&{y:wallY,course,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel}
    for(const [i,{s,arm,fore,thigh,shin,foot}] of sides.entries()){
       const phase=step+i*PI,a=sin(phase),b=cos(phase),lift=Math.max(0,b)
       const kick=3*stride+i*PI
@@ -256,9 +263,10 @@ export function traveller(scene,face,guest=false){
       arm.position.y=.405
       arm.rotation.set(0,0,s*(.132+.036*breath+(.38-.168*flight)*jump+.091*climb+guest*.041+.23*land))
       arm.rotation.x=.143+a*(.438+.34*run)*gait+run*.363*gait-climb*(1.64+.32*a)-.68*reach+(.124-.24*flight)*jump+s*brace*(.914+.18*flight)
-      fore.rotation.set(-.247-.21*gait-.81*run*gait-.433*climb-(.52+.138*flight)*jump,0,0)
+      arm.rotation.x+=s*leading*.5*push
+      fore.rotation.set(-.247-.21*gait-.81*run*gait-.433*climb-(.52+.138*flight)*jump-.38*push,0,0)
       const walking=(1-swim)*(1-climb)
-      if(!guest&&walking>.001)strideLeg(sides[i],hip,root.scale.y,stride+i*PI,run,walking,move,jump,leading,flight)
+      if(!guest&&walking>.001)strideLeg(sides[i],hip,root.scale.y,stride+i*PI,run,walking,move,jump,leading,flight,stepUp,mantle,ground)
       if(swim>0)swimStroke(sides[i],stride+i*PI,drive,swim)
       if(hold)onStone(sides[i],hip,chest,root.scale.y,hold)
       if(guest){
@@ -278,5 +286,5 @@ export function traveller(scene,face,guest=false){
    }
  }
  pose()
- return {root,pose,sides,neck}
+ return {root,pose,sides,neck,hip,chest}
 }

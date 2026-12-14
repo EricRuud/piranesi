@@ -14,7 +14,8 @@ import {span,at,localTide} from './atlas.js'
 import {traveller} from './travellers.js'
 import {batch} from './house.js'
 import {materials,uniforms} from './light.js'
-import {ease,boreHeight} from './motion.js'
+import {ease,boreHeight,changePose} from './motion.js'
+import {planStride,transfer} from './scramble.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
@@ -85,12 +86,13 @@ function local(p,h){return {x:p.x-h.x*span,z:p.z-h.z*span}}
 export function expedition(scene,heads,space){
  const cameraArm=shoulder(),preview=previewBoom()
  const player=traveller(scene,heads[0]),guide=traveller(scene,heads[1],true)
+ const transition=changePose(player)
  const balance={pitch:0,roll:0,lift:0}
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
  const e={foot,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
- let pendingJump=0,leading=-1,absorb=0,broken
+ let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force){
@@ -118,8 +120,9 @@ export function expedition(scene,heads,space){
  }
  function start(h,x,z,yaw,level=0,phase){
     e.active=true;visible=bodyShown=true;enter(h)
+    transition.reset()
     cameraArm.reset();preview.reset();e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
-    onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=0;catchFrom=null;stepped=false
+    onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
     balance.lift=balance.pitch=balance.roll=0
     for(const v of uniforms.ripples.value)v.w=0
     Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:''})
@@ -236,7 +239,13 @@ export function expedition(scene,heads,space){
     if(step.shore){
        m.heading=e.heading
        m.duration+=.36*ease((rise-1.65)/1.45)
-    }else e.heading=step.heading
+    }else{
+       if(!step.rail){
+          m.stride=planStride(m,terrain,local(foot,room),travel)
+          leading=sin(e.stride+.34)>=0?-1:1
+          m.heading=e.heading
+       }else e.heading=step.heading
+    }
  }
  function action(yaw,grabOnly=false){
    const l=local(foot,room)
@@ -401,7 +410,7 @@ export function expedition(scene,heads,space){
       const t=m.t,u=m.down?1-t:t
       const start=m.advance??.39
       const finish=1-(m.settle??(m.scramble?.01:.03))
-      const forwardPull=parapet?ease((u-.36)/.49):ease((u-start)/(finish-start))
+      const forwardPull=m.stride?transfer(m.stride,t):parapet?ease((u-.36)/.49):ease((u-start)/(finish-start))
       const f=m.down?1-forwardPull:forwardPull
       last.copy(foot)
       foot.lerpVectors(m.start,m.end,f)
@@ -414,7 +423,11 @@ export function expedition(scene,heads,space){
          const step=hypot(foot.x-last.x,foot.z-last.z)*(1-m.effort)
          e.speed=dt?step/dt:0;e.stride+=3.29*step
       }
-      if(parapet){
+      if(m.stride){
+         e.heading=target(m.heading,m.scramble.heading,ease(t/.27))
+         foot.y=m.start.y+m.stride.up
+         if(!m.stride.pull&&t===1)e.stride+=PI
+      }else if(parapet){
          // A hand on the coping, a foot across, then a short drop onto
          // the paving. Use this same path in reverse to catch the rail.
          const lip=(m.scramble?.rail?m.end.y+m.scramble.rail:crest(m.r))+.09
@@ -692,7 +705,11 @@ export function expedition(scene,heads,space){
     // into a jump should not make the lens pump in and out.
     if(!stepped)wetPose=+e.swim
     const pullOver=e.mantle?(e.mantle.down?1-e.mantle.t:e.mantle.t):0
-    const wide=e.grip||e.mantle?(1-ease((pullOver-.34)/.52))*(e.mantle?.effort??1):0
+    // Keep the two boots and the next foothold in the same frame
+    // across a succession of short bounds. After landing, give the
+    // next step a chance to start before resuming the shoulder view.
+    showLanding=m?.stride&&!m.stride.pull ? .17 : max(0,showLanding-dt)
+    const wide=showLanding?1:e.grip||e.mantle?(1-ease((pullOver-.34)/.52))*(e.mantle?.effort??1):0
     framing+=(wide-framing)*(1-Math.exp(-dt*5.55))
     const here=local(foot,room)
     if(!e.jump&&!e.mantle&&!e.grip&&foot.y>=14.98&&foot.y<17&&hiveLanding(room,here.x,here.z)){
@@ -725,7 +742,8 @@ export function expedition(scene,heads,space){
     }
     stepped=true
     wetPose+=((e.swim?1:0)-wetPose)*(1-Math.exp(-dt*7.4))
-    reachPose+=((e.grip||e.mantle?(e.mantle?.effort??1):0)-reachPose)*(1-Math.exp(-dt*13))
+    const reach=e.grip||e.mantle?(e.mantle?.effort??1):0
+    reachPose+=clamp(reach-reachPose,-dt/.233,dt/.29)
     if(wetPose<.0001)wetPose=0
     if(reachPose<.0001)reachPose=0
     return w
@@ -737,10 +755,11 @@ export function expedition(scene,heads,space){
     const afloat=e.swim&&!climb
     const wet=!stepped?+afloat:wetPose
     const progress=m?(m.down?1-m.t:m.t):0
-    const spring=catchFrom?.leap?sin(PI*entering):0
-    const grip=(!stepped?+climb:reachPose)*(1-wet)*(1-ease((progress-.46)/.42))*(1-.62*spring)
+    const step=m?.stride
+    const spring=step?.air??(catchFrom?.leap?sin(PI*entering):0)
+    const grip=(!stepped?+climb:ease(reachPose))*(1-wet)*(1-ease((progress-.46)/.42))*(1-.62*spring)
     const wall=e.grip||m?.r
-    const distance=wall?.height?gap(local(foot,room),wall):m?.scramble?.lip??.424
+    const distance=wall?.height?gap(local(foot,room),wall):step?m.scramble.lip-step.travel*step.at:m?.scramble?.lip??.424
     const wave=balance.lift
     p.position.y+=wet*wave
     p.position.y+=wet*(.031*sin(4.26*t)+.019*cos(t*2.89+foot.x*.54))
@@ -749,14 +768,18 @@ export function expedition(scene,heads,space){
     // the woman's profile and the bees. Shift back when looking away.
     const study=room.kind==='tides'?ease(1-abs(foot.y-15))*ease(1-hypot(l.x+20.6,l.z-8.87)/1.84)*
        ease((cos(yaw-niche.outlook.yaw)-.38)/.56)*ease((pitch+.19)/.64)*(1-grip):0
+    transition.begin(t,wall||m)
     player.pose({
        time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:absorb,
-       climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,leading,velocity:e.velocity,
-       reach:m?sin(PI*m.t)*(m.effort??1):0,wallY:foot.y,curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,
+       climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,leading,velocity:step?.velocity??e.velocity,
+       stepUp:step?.plant?step:null,
+       ground:terrain&&(!climb||step&&!step.pull)?{...l,sole:terrain.sole,y:foot.y,dx:sin(e.heading),dz:cos(e.heading)}:null,
+       reach:m?sin(PI*m.t)*(m.effort??1):0,wallY:foot.y,course:m?.down?m.end.y:m?.start.y,curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,
        top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,
        lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),
        mantle:progress,gap:clamp(distance,.18,.67),waterline:draft,swell:balance,swimPace:!stepped?e.speed:pace
     })
+    transition.apply()
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
     const compact=cam.aspect<1
     const wide=!stepped?grip:framing*(1-wet)

@@ -47,9 +47,24 @@ export function rubbleField(blocks=[]){
    const k=j*N+i
    return max(map[k],map[k+1],map[k-1],map[k+N],map[k-N],map[k+N+1],map[k-N-1],map[k+N-1],map[k-N+1])
  }
+ // The collision field above is widened by a shoe. For individual
+ // ankles use the original slope instead. Ignore a different shelf far
+ // above or below the sole, and interpolate across the sample grid.
+ function sole(x,z,y){
+   const u=x*cells+edge,v=z*cells+edge,i=floor(u),j=floor(v)
+   if(i<0||j<0||i>=N-1||j>=N-1)return y
+   const k=j*N+i
+   function sample(n){
+      const delta=map[n]-y,d=Math.abs(delta)
+      return d>=.4?y:y+delta*ease((.4-d)/.2)
+   }
+   const a=sample(k)*(1-u+i)+sample(k+1)*(u-i)
+   const b=sample(k+N)*(1-u+i)+sample(k+N+1)*(u-i)
+   return a*(1-v+j)+b*(v-j)
+ }
  // Traverse each crossed cell, including a corner cut shorter than a
  // shoe. Sampling at equal distances can miss it on the way to a grab.
- function summit(p,q,rise=0){
+ function summit(p,q,rise=0,profile){
     const x=p.x*cells,z=p.z*cells,dx=q.x*cells-x,dz=q.z*cells-z
     let i=Math.round(x),j=Math.round(z)
     const endX=Math.round(x+dx),endZ=Math.round(z+dz)
@@ -61,7 +76,9 @@ export function rubbleField(blocks=[]){
        const b=j===endZ?Infinity:(j+.5*sz-z)/dz
        if(a<=b)i+=sx
        if(b<=a)j+=sz
-       peak=max(peak,height(i/cells,j/cells)-rise*min(a,b))
+       const t=min(a,b),y=height(i/cells,j/cells)-rise*t
+       if(profile&&y>peak)profile.push({at:t,height:y})
+       peak=max(peak,y)
     }
     return peak
  }
@@ -136,5 +153,5 @@ export function rubbleField(blocks=[]){
    }
    return best
  }
- return {add,height,move,ledge,clear,summit,reach}
+ return {add,height,sole,move,ledge,clear,summit,reach}
 }

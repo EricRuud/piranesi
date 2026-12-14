@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {boreHeight,purchase,stepTarget,swimStroke} from '../src/motion.js'
+import {boreHeight,changePose,purchase,stepTarget,swimStroke} from '../src/motion.js'
+import {planStride,transfer} from '../src/scramble.js'
+import {rubbleField} from '../src/rubble.js'
 import {contactSample} from '../src/contacts.js'
 import {traveller} from '../src/travellers.js'
 import {columnFace} from '../src/grips.js'
@@ -96,6 +98,50 @@ test('boot soles stay above the paving through stops and bent-knee landings',()=
      if(speed<3)assert.ok(low<.028,'neither shoe is carrying weight at a walk')
    }
  }
+})
+
+test('the first gap is a bound, a low slab is a step and a high ledge takes both hands',()=>{
+ for(const [kind,lip,travel,height] of [['bound',1.58,1.75,1.03],['plant',.09,.91,.47],['pull',1.43,1.83,2.27]]){
+   const field=rubbleField()
+   field.add(new T.BoxGeometry(),null,0,height/2,lip+1,2,height,2)
+   const m={start:{y:0},end:{y:height},duration:Math.max(.49,.45*travel,.36+.265*height),
+      scramble:{x:0,z:travel,lip}}
+   const s=planStride(m,field,{x:0,z:0},travel)
+   assert.ok(s[kind])
+   let previous=0,high=0
+   for(let j=0;j<=180;j++){
+      const z=transfer(s,j/180)*travel
+      assert.ok(z>=previous)
+      assert.ok(s.up>=field.height(0,z)-.001)
+      if(kind==='bound'&&j===72)assert.ok(z>.45&&s.up>.66)
+      if(kind==='plant')assert.ok((z-previous)*180/m.duration<=5.601)
+      high=Math.max(high,s.up);previous=z
+   }
+   assert.ok(high>height+(kind==='bound'?.12:0))
+   assert.equal(previous,travel)
+   assert.ok(Math.abs(s.up-height)<.001)
+ }
+})
+
+test('catching stone out of a sprint blends the limbs but preserves the position and the final hold',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry()),blend=changePose(body)
+ const ankle=body.sides[0].foot,position=new T.Vector3()
+ blend.begin(0,null)
+ body.pose({speed:6.35,stride:1.9})
+ blend.apply()
+ const prev=ankle.getWorldPosition(new T.Vector3())
+ const hold={height:12},pose={wallY:2.55,climb:1}
+ for(let i=1;i<=30;i++){
+   blend.begin(i/120,hold)
+   body.pose(pose)
+   blend.apply()
+   ankle.getWorldPosition(position)
+   assert.ok(position.distanceTo(prev)<.1)
+   assert.equal(body.root.position.length(),0)
+   prev.copy(position)
+ }
+ body.pose(pose)
+ assert.ok(ankle.getWorldPosition(position).distanceTo(prev)<1e-7)
 })
 
 test('the jump can lead with either leg and opens the knee before landing',()=>{

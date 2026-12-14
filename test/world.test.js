@@ -523,6 +523,26 @@ test('bridge rails support a traverse, a pull-up and a transfer down the nearest
  }
 })
 
+test('the camera and footing follow a full orbit of the rotunda and fountain in either direction',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const kind of ['s1','water']){
+    const hall=atlas.find(h=>h.kind===kind)
+    space.enter(hall)
+    const [d]=space.decks()
+    for(const sign of [-1,1]){
+       const run=walkFrom(space,walker,hall,0,d.walk,.18-sign*Math.PI/2,14,1/30,d.top)
+       let angle=0
+       for(let i=0;i<100;i++){
+          const p=run(.115,{forward:1,sprint:true})
+          assert.equal(p.y,d.top)
+          assert.ok(Math.abs(Math.hypot(p.x,p.z)-d.walk)<.162)
+          angle=p.yaw
+       }
+       assert.ok(sign*angle>Math.PI*1.72)
+    }
+ }
+})
+
 test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='s2')

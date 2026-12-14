@@ -47,6 +47,7 @@ export function traversal(walker){
    const face=grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
    const falling=walker.velocity<0
    const water=walker.tick(dt,{...input,forward})
+   if(walker.arc&&!look)yaw+=walker.arc
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52
    if(approach?.cancelled)cancelled=true
    if(mantle?.r&&!mantle.down&&!manual){

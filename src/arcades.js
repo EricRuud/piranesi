@@ -1,6 +1,7 @@
 // Walkable galleries below the great upper pavement. Each pier knows
 // which edge it carries. The same edge is used for a descent.
 import {ease} from './motion.js'
+import {ringGap,ringBalance,ringExit,ringPassage} from './rounds.js'
 const {abs,hypot,min,max,sign,atan2,sin,cos,sqrt}=Math
 
 export function landing(pier,deck,x,z,dx,dz,depth=.82){
@@ -9,6 +10,7 @@ export function landing(pier,deck,x,z,dx,dz,depth=.82){
 }
 
 export function deckGap(deck,x,y,z){
+ if(deck.walk)return ringGap(deck,x,y,z)
  const across=abs(x-deck.x)-deck.w
  const along=abs(z-deck.z)-deck.d
  const slab=max(across,along,deck.bottom-y,y-deck.top)
@@ -52,6 +54,7 @@ export function deckBalance(decks,p,y,dx,dz){
    if(d.w>.8&&!d.rail||abs(y-d.top)>.006||deckGap(d,p.x,y,p.z)>.087)continue
    const speed=hypot(dx,dz)
    if(speed<.01)return
+   if(d.walk)return ringBalance(d,p,dx,dz)
    if(d.rail){
       const assist=ease((.5-abs(dz)/speed)/.245)
       const centre=(d.z-p.z)*min(2.9,speed*1.16)
@@ -68,6 +71,7 @@ export function deckBalance(decks,p,y,dx,dz){
 export function deckExit(decks,blocks,p,y,facing){
  for(const d of decks){
     if(d.top+(d.rail||0)-y>2.63||d.top-y<.08)continue
+    if(d.walk)return ringExit(d,p,facing)
     const x=p.x-d.x,z=p.z-d.z
     const u=abs(x)-d.w,v=abs(z)-d.d
     const gap=max(u,v)
@@ -87,6 +91,7 @@ export function deckExit(decks,blocks,p,y,facing){
 // last few inches of the edge are a solid stop, even on a slow frame.
 export function deckPassage(decks,p,old,y,line,dt){
  for(const deck of decks){
+    if(deck.walk){ringPassage(deck,p,old,y,line,dt);continue}
     if(y>=deck.top-.064){
        if(deck.rail&&y<deck.top+deck.rail&&abs(p.x)<deck.w+.35&&abs(p.z-deck.z)<1.69){
           const u=old.z-deck.z,v=p.z-deck.z
@@ -133,8 +138,8 @@ export function arcadeHold(b,dx,dz){
  const direction=deck.rail&&dz>0?-1:1
  if(direction<0)end={x:end.x,z:2*b.z-end.z}
  // A brief view down the gallery makes the new route legible.
- const yaw=deck.d>deck.w?(end.z>deck.z?0:Math.PI):sign(end.x)*Math.PI/2
- return {block:b,angle:atan2(dx,dz),direction,base:max(0,b.min),width:.12,height:b.climb,end,outlook:{yaw,pitch:-.18}}
+ const yaw=deck.walk?atan2(-end.z,end.x):deck.d>deck.w?(end.z>deck.z?0:Math.PI):sign(end.x)*Math.PI/2
+ return {block:b,angle:atan2(dx,dz),direction,base:max(0,b.min),width:.12,height:b.climb,end,outlook:{yaw,pitch:deck.walk?-.345:-.18}}
 }
 
 // Turn to the open side of the pier before the arch begins. Climb

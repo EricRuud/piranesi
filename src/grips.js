@@ -111,8 +111,13 @@ export function masonry(h,blocks,p,y,heading,terrain){
    const dx=x/d,dz=z/d
    if(b.landing){
      const r=arcadeHold(b,dx,dz)
-     r.from=min(b.max-3.94,max(y,b.min)+.9)
+     // A rising tide can meet the pier halfway up. Take hold on
+     // the near face before turning towards the circular cornice.
+     const latest=b.landing.deck.walk?b.max-1.56:b.max-3.94
+     r.from=min(latest,max(y,b.min)+.9)
      arcadeFace(r,y)
+     if(b.landing.deck.walk&&y>latest-.9&&
+        dx*b.landing.dx+dz*b.landing.dz<.45)continue
      offer(r,d-b.r)
      continue
    }

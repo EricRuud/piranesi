@@ -389,6 +389,7 @@ export function expedition(scene,heads,space){
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,time=0}){
     const startY=foot.y
+    e.arc=0
     e.impact=null
     e.turn*=Math.exp(-6*dt)
     // Weight arrives at the foot first, then the hips and shoulders.
@@ -610,9 +611,10 @@ export function expedition(scene,heads,space){
        if(e.steady)forward=0
        const mag=hypot(right,forward),scale=(e.swim?(sprint?2.56:1.74)*(1+.089*sin(e.stride*2)):(sprint?6.35:2.84))/max(1,mag)
        let dx=(cos(yaw)*right-sin(yaw)*forward)*scale,dz=(-sin(yaw)*right-cos(yaw)*forward)*scale
+       let curve=0
        if(mag&&decks.length&&!e.jump&&!e.swim){
           const along=deckBalance(decks,l,foot.y,dx,dz)
-          if(along){dx=along.dx;dz=along.dz}
+          if(along){dx=along.dx;dz=along.dz;curve=along.arc}
        }
        // Short push-off, harder braking, only slight steering while airborne.
        const k=1-Math.exp(-dt*(fall>.066?2.04:e.swim?3.56:mag?8.7:13.2))
@@ -678,6 +680,10 @@ export function expedition(scene,heads,space){
        }
        const bank=foot.y<-.095&&lowerBounds(room,local(last,room),l,foot.y)
        foot.x=l.x+room.x*span;foot.z=l.z+room.z*span
+       if(curve){
+          const old=local(last,room)
+          e.arc=curve*atan2(l.x*old.z-l.z*old.x,l.x*old.x+l.z*old.z)
+       }
        w=localTide(phase,room,foot)
        floor=max(stepY,stoneFloor(blocks,l,foot.y),deckFloor(decks,l.x,foot.y,l.z),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
        if(pit&&dt&&floor<=0&&floor>foot.y-.26&&hypot(l.x,l.z)<pit.r+.5){

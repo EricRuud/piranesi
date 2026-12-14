@@ -134,15 +134,19 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
  }
  if(style==='rotunda'){
     const n=12,R=9.42
+    const deck={inner:8.258,outer:10.19,bottom:10.021,top:11.51,walk:9.784,dome:true}
+    decks.push(deck)
     for(let j=0;j<n;j++){
        const a=tau*j/n,t=a+PI/n
-       pillar(R*sin(t),R*cos(t),0,7.61,.538,porphyry)
+       const post=pillar(R*sin(t),R*cos(t),0,7.61,.538,porphyry)
+       landing(post,deck,deck.outer*sin(t),deck.outer*cos(t),-sin(t),-cos(t),deck.outer-deck.walk)
        arcade(R*cos(PI/n)*sin(a),7.61,R*cos(PI/n)*cos(a),R*sin(PI/n)-.449,a)
        box(R*sin(t),9.26,R*cos(t),.71,3.2,.71,pearl,t)
     }
     for(const [outer,inner,y,d,c] of [[10.025,8.356,10.021,.257,pearl],[9.85,8.58,10.277,.58,porphyry],[10.19,8.258,10.836,.21,limestone],[10.08,8.344,11.017,.266,vein],[9.686,8.661,11.27,.24,pearl]]){
        roundel(outer,inner,d,y,c)
     }
+    roundel(10.115,9.67,.223,11.283,pearl)
     stone(coffers(true,near),0,11.49,0,1,1,1,limestone)
     roundel(3.78,3.12,.32,17.34,vein)
     roundel(3.64,3.245,.44,17.61,pearl)
@@ -260,9 +264,12 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
     }
     for(let s of [-1,1])arcade(s*5.53,4.937,0,3.18,PI/2)
  }else if(style==='spring'){
+    const deck={inner:6.76,outer:8.177,bottom:10.813,top:11.682,walk:7.49}
+    decks.push(deck)
     for(let i=0;i<8;i++){
        const a=i*PI*.25+PI*.125
-       pillar(7.53*sin(a),7.53*cos(a),0,10.83,.437,verde)
+       const post=pillar(7.53*sin(a),7.53*cos(a),0,10.83,.437,verde)
+       landing(post,deck,deck.outer*sin(a),deck.outer*cos(a),-sin(a),-cos(a),deck.outer-deck.walk)
        if(near)round(7.53*sin(a),11.026,7.53*cos(a),.783,.34,pearl)
     }
     roundel(7.989,6.987,.637,10.813,pearl)

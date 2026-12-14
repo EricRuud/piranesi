@@ -13,7 +13,7 @@ uniform sampler2D viewTex,depthTex,reflected,shade;
 uniform highp sampler3D swell;
 uniform mat4 inverseView,lightMatrix;
 uniform vec3 eye,sun;
-uniform vec4 walker,ripples[5];
+uniform vec4 walker,ripples[5],plunge;
 uniform float time,level,surge,lake,night,phase,overcast;
 const mat2 ROT=mat2(.8,.6,-.6,.8);
 ${vapour}
@@ -314,7 +314,7 @@ void main(){
    if(surge>.01||front.w>0.)slope+=vec2(bore(q+vec2(.078,0.))-chop,bore(q+vec2(0.,.078))-chop)/.078;
    // A footprint stays where the foot landed. Its expanding wave
    // changes reflection and refraction, then dies away independently.
-   float trail=0.;
+   float trail=0.,froth=0.;
    if(walker.w>=0.&&dist<14.){
      for(int j=0;j<5;j++){
         vec4 stepInfo=ripples[j];
@@ -322,11 +322,28 @@ void main(){
         if(age<0.||age>1.48||stepInfo.w==0.)continue;
         vec2 dir=q-stepInfo.xy;
         float radius=length(dir);
-        float front=radius-.08-age*(1.81-.29*age);
+        float broken=.039*sin(4.1*dir.x+3.47*dir.y+clock)+.058*noise(q*4.6);
+        float front=radius-.08-age*(1.81-.29*age)+broken;
         float amp=stepInfo.w*exp(-12.*front*front-1.98*age)*smoothstep(0.,.068,age);
         float ring=front*27.+.83*sin(6.*dir.x+3.*dir.y);
         slope+=.167*amp*cos(ring)*dir/max(radius,.01);
         trail+=amp*smoothstep(.38,1.,sin(ring));
+     }
+     // The cavity closes behind a swimmer. A wider broken crest
+     // travels ahead while patches of air drift apart at the centre.
+     float age=time-plunge.z;
+     if(plunge.w>0.&&age>=0.&&age<2.15){
+        vec2 dir=q-plunge.xy;
+        float d=length(dir);
+        float cells=noise(dir*5.3+vec2(.43,-.29)*age);
+        float edge=d-.25-age*(2.74-.54*age)+.34*(cells-.5);
+        float strength=plunge.w*exp(-1.49*age);
+        float front=exp(-9.*edge*edge);
+        slope+=dir/max(.03,d)*strength*front*(.72*cos(14.*edge)+.38*cells);
+        float bubbles=noise(dir*18.43+cells+age);
+        float pool=1.-smoothstep(.31,.91+age*.94,d+.28*cells);
+        froth=strength*(.72*front+pool*1.16)*smoothstep(.23,.91,.62*bubbles+.7*cells);
+        trail+=.55*front*strength*bubbles;
      }
    }
    float incidence=max(abs(r.y),breaker*.65);
@@ -395,6 +412,8 @@ void main(){
      color=mix(color,pearl*(1.-night*.74),clamp(air,0.,.93));
    }
    color+=vec3(.165,.188,.18)*trail*(1.-.7*night);
+   whiteWater=max(whiteWater,min(1.,froth));
+   color=mix(color,vec3(.88,.963,1.)*(1.-.67*night),min(.93,froth));
    color=mix(color,ref,smoothstep(37.,102.,dist));
    if(engraved>1.5){
      float foot=dist*pixelAngle/max(.069,incidence);
@@ -402,7 +421,9 @@ void main(){
      waterInk=true;
    }
  }
- if(walker.w>=0.){
+ // A contact shadow belongs on the paving. Submerged knees and shoes
+ // are depth samples behind the water and must not darken the foam.
+ if(walker.w>=0.&&walker.y>=level-.14){
     vec3 local=p-walker.xyz;
     float spot=dot(local.xz,local.xz);
     if(abs(local.y)<.14)color*=1.-.51*exp(-spot*6.4);

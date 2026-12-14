@@ -166,9 +166,9 @@ export function ambience(){
  const noise=feather.getChannelData(0)
  for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1
  const bank=new Map(),previousTake={}
- function step({water,s,force,grip,swimming}){
+ function step({water,s,force,grip,swimming,plunge=0}){
    if(ctx.state!=='running')return
-   const kind=grip?'grip':swimming?'swim':water?'wade':'walk'
+   const kind=plunge?'plunge':grip?'grip':swimming?'swim':water?'wade':'walk'
    const last=previousTake[kind]??0
    const take=(last+1+Math.floor(Math.random()*9))%10
    previousTake[kind]=take
@@ -182,10 +182,10 @@ export function ambience(){
    const t=ctx.currentTime,pan=ctx.createStereoPanner()
    pan.pan.value=.117*s+.041*(Math.random()-.5)
    const src=ctx.createBufferSource(),env=ctx.createGain(),send=ctx.createGain()
-   send.gain.value=.33
+   send.gain.value=.33+.31*plunge
    src.buffer=bank.get(key)
-   src.playbackRate.value=.96+.091*Math.random()+s*.017
-   env.gain.value=Math.min(1.27,force)*(.78+.24*Math.random())
+   src.playbackRate.value=.96+.091*Math.random()+s*.017+(plunge?.19-.31*plunge:0)
+   env.gain.value=(plunge?.269+.96*plunge:Math.min(1.27,force))*(.78+.24*Math.random())
    src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
    src.start(t)
  }

@@ -28,12 +28,12 @@ function write(a){const ret=[off,a.byteLength];off+=a.byteLength;fs.writeSync(fi
 // A shot recycles a single Three scene and buffer pool. Only matrices and
 // material state need to change on each exposure.
 const matrices=new WeakMap()
-function attribute(attr){
+function attribute(attr,count=attr?.count){
  if(!attr)return null
  const record=matrices.get(attr)
- if(record?.version===attr.version)return record.buffer
- const buffer=write(attr.array)
- matrices.set(attr,{version:attr.version,buffer})
+ if(record?.version===attr.version&&record.count===count)return record.buffer
+ const buffer=write(attr.array.subarray(0,count*attr.itemSize))
+ matrices.set(attr,{version:attr.version,count,buffer})
  return buffer
 }
 const shots=viewName==='sequence'?JSON.parse(fs.readFileSync(join(dir,'queue.json'))):[{args:views[viewName]||args.map(Number),file:process.env.SURVEY_OUT}]
@@ -129,6 +129,7 @@ for(const capture of shots){
  let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
  if(expeditionMode){
    data.walker=U.walker.value.toArray()
+   data.plunge=U.plunge.value.toArray()
    data.ripples=U.ripples.value.map(v=>v.toArray())
  }
  let mirror=cam.clone();mirror.position.y=2*w.height-cam.position.y;mirror.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ');mirror.updateMatrixWorld()
@@ -165,7 +166,7 @@ for(const capture of shots){
   }
   let key=mat.id+':'+!!m.instanceMatrix
   common.mats[key]=[mat.vertexShader,mat.fragmentShader,Object.keys(mat.defines||{}),!!m.instanceMatrix,mat.side]
-  data.meshes.push([g.id,key,m.matrixWorld.elements.slice(),attribute(m.instanceMatrix),attribute(m.instanceColor),mask])
+  data.meshes.push([g.id,key,m.matrixWorld.elements.slice(),attribute(m.instanceMatrix,m.count),attribute(m.instanceColor,m.count),mask])
  })
  if(!common.sea){
   const r={setRenderTarget(){},render(s){if(s!==scene)common.sea=s.children[0].material.fragmentShader}}

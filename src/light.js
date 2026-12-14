@@ -7,6 +7,7 @@ import * as T from '../vendor/three.module.min.js'
 import {image,volume,surfaceMap} from './load.js'
 export const uniforms={
   engraved:{value:2},front:{value:new T.Vector4()},
+  plunge:{value:new T.Vector4(0,0,-10,0)},
   ripples:{value:Array.from({length:5},()=>new T.Vector4(0,0,-10,0))},
   walker:{value:new T.Vector4(0,0,0,-1)},cold:{value:0},
   sun:{value:new T.Vector3(.51,1.,-.38).normalize()}, shade:{value:null},lightMatrix:{value:new T.Matrix4()},
@@ -331,6 +332,18 @@ void main(){
  float dist=length(ray);
  ray/=dist;
  vec3 n=normalize(N);
+ #ifdef SPRAY
+ // Small silver strokes, with gaps where the water is almost clear.
+ // Leave the rim of each drop bright even in shadow.
+ float rimLight=1.-abs(dot(n,ray));
+ float sparkle=pow(max(0.,dot(n,normalize(sun-ray))),7.);
+ float gloss=.42*rimLight+.37*max(.0,dot(n,sun))+.64*sparkle;
+ float alpha=clamp(.49+.66*gloss,.0,1.)*smoothstep(.32,1.14,dist);
+ if(fract(dot(floor(gl_FragCoord.xy),vec2(.543,.236)))>alpha)discard;
+ vec3 bead=mix(tint*vec3(.482,.656,.72),vec3(1.),min(1.,gloss+.27));
+ gl_FragColor=vec4(bead*(1.-night*.68),0.);
+ return;
+ #endif
  #ifdef TRAVELLER
  // A short boom can pass through a raised elbow before reaching the
  // head. Thin the ink in screen space so overlapping folds and back
@@ -968,7 +981,7 @@ export async function setupLight(scene){
   uniforms.drift={value:drift}
   uniforms.shimmer={value:shimmer}
   Object.assign(uniforms,{luna:{value:luna},cloud:{value:cloud},swell:{value:swell},irradiance:{value:irradiance},marble:{value:marble},relief:{value:relief},sky:{value:sky}})
-  for(const name of ['stone','pavement','statue','relief','kelp','plain','fish','bird','traveller','botany']){
+  for(const name of ['stone','spray','pavement','statue','relief','kelp','plain','fish','bird','traveller','botany']){
     materials[name]=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms,defines:{[name.toUpperCase()]:1},vertexColors:['fish','statue','bird','traveller','botany'].includes(name),side:['kelp','fish','bird','relief','botany','traveller','statue'].includes(name)?T.DoubleSide:T.FrontSide})
   }
   const dome=new T.Mesh(new T.SphereGeometry(180,48,32),new T.ShaderMaterial({

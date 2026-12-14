@@ -220,3 +220,18 @@ test('in a long fall the shoulders open, counterbalance the knees and fold befor
     assert.ok(wide>1.51&&closing<.94)
  }
 })
+
+test('the sound of a plunge peaks on impact and decays into softer bubbles',()=>{
+ for(const rate of [44100,48000])for(let i=0;i<4;i++){
+    const a=contactSample(rate,'plunge',i)
+    let first=0,tail=0
+    for(let j=0;j<a.length;j++){
+       assert.ok(Math.abs(a[j])<.15)
+       if(j<.2*rate)first+=a[j]*a[j]
+       if(j>.58*rate)tail+=a[j]*a[j]
+    }
+    assert.ok(first>rate*.00008)
+    assert.ok(tail>0&&tail<first*.075)
+    assert.equal(Math.abs(a[0])+Math.abs(a.at(-1)),0)
+ }
+})

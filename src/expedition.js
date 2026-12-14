@@ -18,6 +18,7 @@ import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
 import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
 import {domeFace,domeGrip} from './rounds.js'
+import {entry,spray} from './spray.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
@@ -89,6 +90,7 @@ export function expedition(scene,heads,space){
  const cameraArm=shoulder(),preview=previewBoom()
  const player=traveller(scene,heads[0]),guide=traveller(scene,heads[1],true)
  const transition=changePose(player)
+ const splash=spray(scene)
  const balance={pitch:0,roll:0,lift:0}
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
@@ -108,6 +110,7 @@ export function expedition(scene,heads,space){
  }
  function display(on){
     visible=on
+    if(!on)splash.hide()
     player.root.visible=on&&e.active
     guide.root.visible=on&&e.active&&room?.kind==='meeting'
     for(const [r,obj] of walls)obj.visible=on&&e.active&&ledges(room).includes(r)
@@ -124,6 +127,7 @@ export function expedition(scene,heads,space){
  }
  function start(h,x,z,yaw,level=0,phase){
     e.active=true;visible=bodyShown=true;enter(h)
+    splash.reset()
     transition.reset()
     cameraArm.reset();preview.reset();e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
     onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
@@ -758,6 +762,11 @@ export function expedition(scene,heads,space){
          if(fall>.09){
            e.compression=min(1,-e.velocity*.13)
            contact(time,level>floor+.012,leading,.65+e.compression)
+           const power=entry(-e.velocity,level-floor)
+           if(power){
+              e.impact.plunge=power
+              splash.hit(time,foot,w.height+surge.rise+boreHeight(foot.x,foot.z,phase,w.surge),vx,vz,power)
+           }
          }
          foot.y=support;e.velocity=0;fall=0
          if(pendingJump>0&&!swimming&&dt>0)launch()
@@ -783,7 +792,7 @@ export function expedition(scene,heads,space){
        const run=clamp((e.speed-3)/3.6,0,1)
        if(!e.jump)e.stride+=e.swim?dt*(2.14+1.57*e.speed):travelled*(3.29-run*1.27)
        const step=Math.floor(e.stride/PI+(e.swim?0:.5))
-       if(step!==previousStep&&!e.impact&&!e.jump&&!cooldown){
+       if(step!==previousStep&&!e.impact&&!e.jump&&!fall&&!cooldown){
          contact(time,level>floor+.014,(step%2?-1:1)*(e.swim?-1:1),e.swim?.27+e.speed*.31:.69+.51*run)
        }
        previousStep=step
@@ -893,7 +902,7 @@ export function expedition(scene,heads,space){
     p.rotation.set(inclination,e.heading,0,'YXZ')
     const distance=wall?.height?gap(local(foot,room),wall):step?m.scramble.lip-step.travel*step.at:m?.scramble?.lip??.424
     const wave=balance.lift
-    p.position.y+=wet*wave
+    p.position.y+=wet*wave-(afloat?splash.dip(t,foot.y-floor):0)
     p.position.y+=wet*(.031*sin(4.26*t)+.019*cos(t*2.89+foot.x*.54))
     const l=local(foot,room)
     // A low view from the outside shoulder leaves space for the hive,
@@ -957,6 +966,7 @@ export function expedition(scene,heads,space){
     // Near the pavement the same low view would enter the stone.
     const low=foot.y+.32-wide*1.16*ease((foot.y-.34)/2.67)
     const water=phase!==undefined&&stepped?localTide(phase,room,foot):null
+    splash.draw(t,water?.height??-9,visible&&e.active)
     const front=water&&arrivalFront(room,phase)
     function eyeHeight(x,z){
        const base=afloat?foot.y+1.56:low+(foot.y+1.56-low)*wet

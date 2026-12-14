@@ -5,7 +5,7 @@ import * as T from '../vendor/three.module.min.js'
 import {atlas,at,hall,span,tide,cycle,sheltered,localTide} from '../src/atlas.js'
 import {loadStone,replacements,models} from '../src/load.js'
 import {world} from '../src/house.js'
-import {setupLight} from '../src/light.js'
+import {setupLight,uniforms} from '../src/light.js'
 import {life} from '../src/life.js'
 import {sea} from '../src/sea.js'
 import {expedition} from '../src/expedition.js'
@@ -677,6 +677,35 @@ test('reversing after a missed edge clears the opening without snapping back ont
       }
       assert.ok(previous<14)
    }
+ }
+})
+
+test('a gallery fall disturbs the water only at entry and leaves the wake behind',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0]
+ for(const phase of [14,103,121])for(const fps of [15,60,120]){
+    const dt=1/fps
+    const run=walkFrom(space,walker,h,.13,20.045,0,phase,dt,24)
+    let mark,entries=0
+    assert.equal(uniforms.plunge.value.w,0)
+    for(let i=0;i<fps*3;i++){
+       const at=run(dt,{forward:1,sprint:true})
+       const hit=walker.impact
+       if(hit?.water)assert.ok(at.y<=tide(phase,h.kind).height+.51)
+       if(hit?.plunge){
+          entries++
+          assert.ok(hit.plunge>.5&&hit.plunge<=1)
+          mark=uniforms.plunge.value.clone()
+          assert.equal(mark.w,hit.plunge)
+          assert.ok(Math.hypot(mark.x-walker.foot.x,mark.y-walker.foot.z)<.46)
+       }
+    }
+    assert.equal(entries,phase===14?0:1)
+    if(mark){
+       assert.ok(walker.swim)
+       assert.deepEqual(uniforms.plunge.value,mark)
+       assert.ok(Math.hypot(mark.x-walker.foot.x,mark.y-walker.foot.z)>1)
+    }
  }
 })
 

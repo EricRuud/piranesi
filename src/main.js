@@ -145,7 +145,7 @@ function sceneLink(){
     yaw=bearing;onFoot(x,z);pitch=-.1
     return
  }
- const index={EastWash:0,Breaker:0,Blast:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,HighWater:0,SeaStairs:0,Shaft:40,Ruins:16,Visitor:13,Ascent:0,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
@@ -155,6 +155,7 @@ function sceneLink(){
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
+   if(name==='HighWater'){phase=103;yaw=0;onFoot(.13,20.045,24);pitch=-.49}
    if(name==='Ruins'){yaw=Math.PI/2;onFoot(-1.17,-2.4);pitch=-.11}
    if(name==='Ascent'){yaw=0;onFoot(3.52,-16.2)}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}

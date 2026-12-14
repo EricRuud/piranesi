@@ -2,7 +2,7 @@
 // try looking down over it before moving the eye inside the character.
 // The boom retracts immediately for safety, then eases back out once clear.
 import {ease} from './motion.js'
-const {min,max,exp}=Math
+const {abs,min,max,exp}=Math
 export function shoulder(){
  let last=null,reach=1,lift=0,linger=0,rebound=0
  function reset(){last=null;reach=1;lift=linger=rebound=0}
@@ -83,6 +83,27 @@ export function endBay(point,y,lens,yaw,tilt,halfWidth){
  const cost=-shift*(sign*s+margin*c*a)
  const room=max(0,margin*depth-sign*right)
  lens.z+=shift*(cost>room?room/cost:1)
+}
+
+// Marked courses project into the hall and have a short landing on
+// the reverse. Sweep both volumes, easing the lens in before it grazes
+// an outside corner. The preview uses this same test on future poses.
+export function railReach(rails,x,y0,z,arm,limit){
+ for(const r of rails){
+    const dx=x-r.x,dz=z-r.z
+    if(abs(dx)>7||abs(dz)>7||y0>r.height+4)continue
+    const start=-(r.dx*dx+r.dz*dz),depth=-(r.dx*arm.x+r.dz*arm.z)
+    const across=r.dx*dz-r.dz*dx,along=r.dx*arm.z-r.dz*arm.x
+    for(let i=1;i<=18&&(i-1)/18<limit;i++){
+       const t=i/18,v=abs(across+t*along),d=start+t*depth,y=y0+t*arm.y
+       const face=max(v-r.width-.31,d-.15,-d-1.21)
+       const ledge=max(v-r.width-.29,d+.26,-d-2.31,r.height-y-.36)
+       const gap=max(-y-.08,y-r.height-.082,min(face,ledge))
+       if(gap<=0)return (i-1)/18
+       if(gap<.28)limit=min(limit,(i-1)/18+gap/.28)
+    }
+ }
+ return limit
 }
 
 // Anticipate a side-on collision before a new part of a doorway enters

@@ -1,4 +1,4 @@
-import {doorway,endBay,previewBoom,shoulder} from './shoulder.js'
+import {doorway,endBay,previewBoom,railReach,shoulder} from './shoulder.js'
 import {
   stairCoping,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
   stairReach,stairVault,stairWash,upperBounds,upperFloor
@@ -792,6 +792,10 @@ export function expedition(scene,heads,space){
        return max(base,water.height+wash.clearance+.24+max(0,crest))
     }
     const clearance=(x,z)=>eyeHeight(x+room.x*span,z+room.z*span)
+    function sightline(origin,arm,block){
+       const limit=clip?clip(origin,arm,block):1
+       return railReach(rails,origin.x-room.x*span,origin.y,origin.z-room.z*span,arm,limit)
+    }
     function probe(tilt,final,reach){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
        lens.y=max(lens.y,low-aim.y)
@@ -800,16 +804,9 @@ export function expedition(scene,heads,space){
        // Test the elevated sightline as well as the natural boom.
        // The tide may have raised the camera into the stair railing.
        stairLens(room,l,lens,aim.y+lens.y)
-       let limit=clip?clip(aim,lens,wall?.block):1
+       let limit=sightline(aim,lens,wall?.block)
        if(water&&aim.y<water.height+4)limit=stairReach(room,l,aim.y,lens,limit,clearance)
-       for(const r of rails){
-         if(foot.y>r.height-1.46)continue
-         for(let i=1;i<=12;i++){
-           const q={x:l.x+lens.x*i/12,z:l.z+lens.z*i/12}
-           if(abs(side(q,r))<r.width+.31&&gap(q,r)<.13&&gap(q,r)>-1.4){limit=min(limit,(i-1)/12);break}
-         }
-       }
-       return final?preview.limit(t,aim,lens,limit,clip,wall?.block,reach):limit
+       return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach):limit
     }
     const {tilt,fraction}=cameraArm.sample(t,bearing,probe)
     cam.position.copy(aim).addScaledVector(lens,fraction)

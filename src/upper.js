@@ -75,13 +75,15 @@ export function stairWash(h,p,from,y,water,dt){
 
 // The person and the lens use the same sloping soffit. There is room to
 // walk under the middle of a flight, but not through its last few treads.
-export function stairStone(h,x,y,z){
+export function stairGap(h,x,y,z){
  const across=abs(abs(x)-16)
- if(across>2.34||abs(z)>20||!sideStair(h,x))return false
+ if(across>2.94||abs(z)>20.6||!sideStair(h,x))return Infinity
  const above=y-.6*(20-z)
- if(across>1.78&&above>-.36&&above<1.22)return true
- return across<2.12&&above> -1.08&&above<.09
+ const rail=max(1.78-across,across-2.34,-.36-above,above-1.22)
+ const flight=max(across-2.12,-1.08-above,above-.09)
+ return max(abs(z)-20,min(rail,flight))
 }
+export function stairStone(h,x,y,z){return stairGap(h,x,y,z)<=0}
 
 // As the gap under a stair gets shallower, a swimmer can still turn
 // toward either bank. Clear the soffit before the tide reaches head
@@ -124,12 +126,17 @@ export function stairCoping(h,start,end,y){
 // the flight. Tuck in parallel to the rail.
 export function stairLens(h,p,ray,y){
  const side=sign(p.x),bank=abs(p.x)-16
- if(abs(bank)<2.37||abs(bank)>3.5||!sideStair(h,p.x))return
+ if(abs(bank)<2.29||abs(bank)>3.7||!sideStair(h,p.x))return
  const z=p.z+ray.z
- if(abs(p.z)>21.6||abs(y-.6*(20-z))>4.5)return
+ const height=abs(y-.6*(20-z))
+ if(abs(p.z)>21.6||height>4.5)return
  const normal=side*sign(bank)
  const push=2.42-abs(bank)-ray.x*normal
- if(push>0&&push<1.15)ray.x+=normal*push*min(1,(1.15-push)/.55)*ease((21.6-abs(p.z))/1.38)
+ if(push>0&&push<1.15){
+    const bankWeight=ease((abs(bank)-2.29)/.17)*ease((3.7-abs(bank))/.52)
+    const blend=ease((4.5-height)/2.1)*ease((21.6-abs(p.z))/1.38)
+    ray.x+=normal*push*min(1,(1.15-push)/.55)*blend*bankWeight
+ }
 }
 
 // A retracted lens still has to clear the local waterline. Its path
@@ -141,13 +148,10 @@ export function stairReach(h,p,y,ray,limit,minimum){
  for(let i=1;i<=18;i++){
    const t=i/18
    if(t-1/18>=limit)break
-   const x=p.x+t*ray.x,z=p.z+t*ray.z,across=abs(abs(x)-16)
-   if(across>=2.85||abs(z)>20.46)continue
+   const x=p.x+t*ray.x,z=p.z+t*ray.z
+   if(abs(abs(x)-16)>=2.85||abs(z)>20.46)continue
    const high=max(y+t*ray.y,minimum(x,z))
-   const above=high-.6*(20-z)
-   const rail=max(1.73-across,across-2.39,-.41-above,above-1.27)
-   const flight=max(across-2.17,-1.13-above,above-.14)
-   const gap=max(0,abs(z)-20,min(rail,flight))
+   const gap=max(0,abs(z)-20,stairGap(h,x,high,z)-.05)
    limit=min(limit,(i-1)/18+gap/.46)
  }
  return limit

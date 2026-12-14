@@ -211,6 +211,33 @@ test('approaching the ruined pier before grabbing still leads to the broken crow
  }
 })
 
+test('rotating on either edge of a marked handhold eases the lens past the corner',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),eye=new T.Vector3()
+ const h=atlas[5],dt=1/90
+ space.enter(h)
+ for(const side of [-1,1]){
+    const path=traversal(walker)
+    let yaw=0,pitch=-.05
+    walker.start(h,3.52+side*1.055,-19.13,yaw,0,14)
+    path.act(yaw,pitch,'grab')
+    for(let i=0;i<540;i++){
+       const time=i*dt,look=time>1.25
+       if(look)yaw+=(time<3.57?1:-1)*side*1.94*dt
+       const f=path.move(dt,{yaw,pitch,time,phase:14,forward:0,right:0,grapple:time<1,look,collision:space.collide})
+       yaw=f.yaw;pitch=f.pitch
+       walker.pose(time,cam,yaw,pitch,space.clip,14)
+       assert.ok(walker.grip)
+       if(look){
+          assert.ok(cam.position.distanceTo(eye)<.22,'lens jumped at '+time+'s on side '+side)
+          const x=cam.position.x-h.x*span-3.52,z=cam.position.z-h.z*span+19.62
+          assert.ok(Math.abs(x)>1.28||z>.1||z< -1.1)
+       }
+       eye.copy(cam.position)
+    }
+ }
+})
+
 test('the northern wave can wash over a grip without breaking an ascent or swamping the lens',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const cam=new T.PerspectiveCamera(52,16/9,.065,245)

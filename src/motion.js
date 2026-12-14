@@ -144,15 +144,25 @@ export function stepTarget(phase,run){
  const swing=sin(PI*v)**2
  const roll=.57*ease((u-.67)/.33)*(1-ease(v/.89))-.19*(1-ease(u/.205)+ease((v-.74)/.26))
  const z=span*(.5-u+ease(v))-travel*(1-stance)*v*(1-v)*(1-2*v)
- const y=.104+max(0,.192*sin(roll))+(.121+run*.215)*swing
+ const y=.103*cos(roll)+max(.221*sin(roll),-.089*sin(roll))+(.121+run*.215)*swing
  return {z,y,roll}
 }
 const pitchAxis=new T.Vector3(1,0,0)
-export function strideLeg(limb,hip,scale,phase,run,weight){
+export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0){
  const {thigh,shin,foot,s}=limb
- const {y,z,roll}=stepTarget(phase,run)
+ const step=stepTarget(phase,run)
+ const stride=move*(1-jump),still=(1-move)*(1-jump)
+ // Swing the leading knee up and let the other leg trail, then
+ // extend the front shoe to receive the weight on the way down.
+ const front=s===leading
+ const tuck=1-flight*flight
+ const z=front?.19+.147*move+.084*tuck-.104*flight:-.155-.267*move-.134*flight
+ const y=front?.195+.21*tuck+.034*flight:.237+.135*tuck-.052*flight
+ const roll=step.roll*stride+jump*(front?.19+.38*flight:.67+.183*flight)
+ const spread=.142*still+(.124-.047*run)*stride+.148*jump
  inverse.copy(hip.quaternion).invert()
- dest.set(s*(.124-.047*run),y,z).divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
+ dest.set(s*spread,.103*still+step.y*stride+y*jump,.021*s*still+step.z*stride+z*jump)
+ dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(.068*s,.017,1)
  solve(thigh,shin,dest,axis,.427,weight)
  inverse.copy(hip.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert()

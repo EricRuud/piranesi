@@ -80,6 +80,44 @@ test('planted ankle moves backwards a metre for every metre travelled',()=>{
  }
 })
 
+test('boot soles stay above the paving through stops and bent-knee landings',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const point=new T.Vector3()
+ for(const speed of [0,.7,1.8,2.84,4.5,6.35])for(const land of [0,.36,.61]){
+   for(let frame=0;frame<64;frame++){
+     body.pose({stride:frame*Math.PI/32,time:frame/60,speed,land})
+     body.root.updateMatrixWorld()
+     let low=Infinity
+     for(const {foot} of body.sides)for(const z of [-.084,.207]){
+        point.set(0,-.097,z).applyMatrix4(foot.matrixWorld)
+        low=Math.min(low,point.y)
+     }
+     assert.ok(low>-.004,'sole below paving by '+(-low))
+     if(speed<3)assert.ok(low<.028,'neither shoe is carrying weight at a walk')
+   }
+ }
+})
+
+test('the jump can lead with either leg and opens the knee before landing',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ for(const leading of [-1,1]){
+   const front=body.sides.find(side=>side.s===leading)
+   const back=body.sides.find(side=>side.s!==leading)
+   const frames=[4,0,-4].map(velocity=>{
+     body.pose({speed:5.8,jump:1,leading,velocity})
+     body.root.updateMatrixWorld()
+     const shoe=front.foot.getWorldPosition(new T.Vector3())
+     const trailing=back.foot.getWorldPosition(new T.Vector3())
+     assert.ok(shoe.z>trailing.z+.48)
+     assert.ok(back.fore.getWorldPosition(new T.Vector3()).z>front.fore.getWorldPosition(new T.Vector3()).z)
+     return shoe
+   })
+   assert.ok(frames[1].y>frames[0].y+.09)
+   assert.ok(frames[1].y>frames[2].y+.14)
+   assert.ok(frames[2].z>frames[0].z+.13)
+ }
+})
+
 test('the crawl passes the crown and the hip, clears the water, and loops continuously',()=>{
  const arm=new T.Group(),fore=new T.Group()
  arm.position.set(.214,.405,0);fore.position.y=-.308

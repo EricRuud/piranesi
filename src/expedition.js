@@ -90,7 +90,7 @@ export function expedition(scene,heads,space){
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
  const e={foot,steady:false,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
- let pendingJump=0
+ let pendingJump=0,leading=-1,absorb=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  function resetMotion(){vx=vz=climbing=shimmy=0}
  function contact(t,water,s,force){
@@ -137,7 +137,7 @@ export function expedition(scene,heads,space){
           e.swim=1
        }
     }
-    fall=pendingJump=0
+    fall=pendingJump=absorb=0
  }
  function stop(){e.active=false;e.topic='';display(false);uniforms.walker.value.w=-1}
  function near(yaw){
@@ -329,6 +329,8 @@ export function expedition(scene,heads,space){
     const startY=foot.y
     e.impact=null
     e.turn*=Math.exp(-6*dt)
+    // Weight arrives at the foot first, then the hips and shoulders.
+    absorb+=(e.compression-absorb)*(1-Math.exp(-21*dt))
     e.compression*=Math.exp(-9*dt)
     cooldown=max(0,cooldown-dt)
     let w=localTide(phase,room,foot),l=local(foot,room)
@@ -569,7 +571,7 @@ export function expedition(scene,heads,space){
        if(e.swim&&swimming||foot.y<support||e.velocity<=0&&foot.y-support<=(fall===0?.25:.001)){
          if(fall>.09){
            e.compression=min(1,-e.velocity*.13)
-           contact(time,level>floor+.012,1,.65+e.compression)
+           contact(time,level>floor+.012,leading,.65+e.compression)
          }
          foot.y=support;e.velocity=0;fall=0
          if(pendingJump>0&&!swimming&&dt>0)launch()
@@ -577,6 +579,18 @@ export function expedition(scene,heads,space){
        pendingJump=max(0,pendingJump-dt)
        e.swim=+(swimming&&foot.y<=support+.01)
        e.jump=+(e.velocity>0||fall>.066)
+       if(e.jump){
+         // Lead with whichever knee was already coming forward. While
+         // tucked, set up that same heel to land at the start of stance.
+         if(!airPose)leading=sin(e.stride+.34)>=0?-1:1
+         const clearance=max(0,foot.y-support)
+         const remaining=(e.velocity+Math.sqrt(e.velocity**2+29*clearance))/14.5
+         airPose=min(ease(fall/.217),ease(remaining/.237))
+         if(airPose===1){
+            const angle=leading<0?PI/2:3*PI/2
+            e.stride=target(e.stride,angle+.016,1)
+         }
+       }
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
        const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))
@@ -637,7 +651,7 @@ export function expedition(scene,heads,space){
     const treadY=stairHeight(room,here.x,here.z,foot.y)
     const flight=treadY!==null&&abs(foot.y-treadY)<.35&&!e.swim&&!e.grip&&!e.mantle
     onFlight+=((flight?1:0)-onFlight)*(1-Math.exp(-dt*3.5))
-    airPose+=(e.jump-airPose)*(1-Math.exp(-dt*17))
+    if(!e.jump)airPose=0
     pace+=(e.speed-pace)*(1-Math.exp(-dt*6.7))
     if(e.swim){
        const wave=swell(front,foot,e.heading,phase,w)
@@ -680,8 +694,8 @@ export function expedition(scene,heads,space){
     const study=room.kind==='tides'?ease(1-abs(foot.y-15))*ease(1-hypot(l.x+20.6,l.z-8.87)/1.84)*
        ease((cos(yaw-niche.outlook.yaw)-.38)/.56)*ease((pitch+.19)/.64)*(1-grip):0
     player.pose({
-       time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,
-       climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,
+       time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:absorb,
+       climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,leading,velocity:e.velocity,
        reach:m?sin(PI*m.t)*(m.effort??1):0,wallY:foot.y,curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,
        top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,
        lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),
@@ -717,9 +731,9 @@ export function expedition(scene,heads,space){
     const overhang=wide*ease((foot.y-11.48)/1.76)*ease((16.78-foot.y)/2.25)*
        ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
     const bearing=clamp(pitch-.167*wet+bias+overhang*max(0,-.56-pitch),-1.12,1.07)
-    aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.042*(e.compression||0)
+    aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb
     if(!climb&&!afloat&&e.speed>.1){
-       const weight=min(1,e.speed/4.)
+       const weight=min(1,e.speed/4.)*(1-airPose)
        aim.y+=weight*(.016*cos(2*e.stride-.44)-.014*max(0,cos(2*e.stride))**4)
        offset+=.016*weight*sin(e.stride)
     }

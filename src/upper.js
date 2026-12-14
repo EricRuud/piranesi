@@ -33,9 +33,26 @@ export function stairHeight(h,x,z,y){
 // The person and the lens use the same sloping soffit. There is room to
 // walk under the middle of a flight, but not through its last few treads.
 export function stairStone(h,x,y,z){
- if(abs(abs(x)-16)>2.12||abs(z)>20||!sideStair(h,x))return false
+ const across=abs(abs(x)-16)
+ if(across>2.34||abs(z)>20||!sideStair(h,x))return false
  const above=y-.6*(20-z)
- return above> -1.08&&above<.09
+ if(across>1.78&&above>-.36&&above<1.22)return true
+ return across<2.12&&above> -1.08&&above<.09
+}
+
+// The long transverse arches are hollow underneath. A solid rectangle
+// here would obscure a whole bay. Include the carved soffit and the
+// projecting trim at both edges of each curved band.
+export function archStone(h,x,y,z){
+ if(y<16.55||y>28.65||h.kind==='ruin'||h.kind==='lake')return false
+ const a=abs(x),b=abs(z)
+ if(abs(b-(b>12?18:6))<1.13){
+    const r=x*x+(y-16.68)**2
+    if(r>10.4**2&&r<11.98**2)return true
+ }
+ if(abs(a-12)>1.39||b>18.12||y>22.45)return false
+ const r=(b-(b>6?12:0))**2+(y-16.65)**2
+ return r>4.42**2&&(abs(a-12)<1.18||r<5.15**2)
 }
 
 export function upperBounds(h,old,p,y){

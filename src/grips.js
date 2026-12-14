@@ -1,7 +1,7 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
 import {ease,fluting} from './motion.js'
-import {projection} from './springing.js'
+import {jamb,projection,corbelFace} from './springing.js'
 const {hypot,abs,min,max,sign,sin,cos,atan2}=Math
 
 // The parapet is a second handhold above the pavement. A climb finishes
@@ -93,7 +93,9 @@ export function masonry(h,blocks,p,y,heading,terrain){
      const along=p.x*dz-p.z*dx,d=21.64-(p.x*dx+p.z*dz)
      if(abs(along)<6.5||d>3.55||h.kind==='moon'&&dx===-1)continue
      const shift=min(20.6,max(7.49,abs(along)))*sign(along)
-     const exit=(dx?min(slot.last-.86,max(slot.first+.86,abs(shift))):min(9.28,abs(shift)))*sign(along)
+     // Inside the great arch there is room for the body and the boom
+     // at the inner jamb. Higher up, its curved soffit closes the corner.
+     const exit=(dx?min(slot.last-.86,max(slot.first+.86,abs(shift))):jamb)*sign(along)
      const edge=dx?slot.outer:19.9
      const r={dx,dz,wall:{start:shift,exit,edge,from:min(17.9,max(2.6,y))},width:.54,height:24,
        end:{x:(edge+.73)*dx+exit*dz,z:(edge+.73)*dz-exit*dx}}
@@ -109,7 +111,7 @@ export function wallFace(r,y){
  const {start,exit,edge,from}=r.wall
  const along=start+(exit-start)*ease((y-from)/(19.9-from))
  const relief=21.53+.92*ease((abs(along)-8.1)/1.31)
- const depth=relief+(edge-relief)*ease((y-18.74)/2.33)
+ const depth=r.dz?corbelFace(y+1.69)+(relief-21.53):relief+(edge-relief)*ease((y-18.74)/2.33)
  r.x=depth*r.dx+along*r.dz
  r.z=depth*r.dz-along*r.dx
 }

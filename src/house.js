@@ -1,6 +1,6 @@
-import {sidePaving,stairStone,upperFloor} from './upper.js'
+import {archStone,sidePaving,stairStone,upperFloor} from './upper.js'
 import {outerGallery,radiusAt} from './grips.js'
-import {springing} from './springing.js'
+import {corbels,springing} from './springing.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
@@ -282,6 +282,12 @@ function room(h,near,adjacent){
      for(let s of [-1,1])wall(s*7.8,29,23.3,1.6,10,1.4)
    }
  }
+ if(near&&!ruin)corbels(box,(x,d)=>{
+   put(consoleStone(),M.statue,x,16.67,22.21*d,1.34,1.84,1.01,white,d>0?pi:0)
+   for(const edge of [-1,1]){
+     put(emblem(motif),M.statue,x+1.047*edge,21.87,21.66*d,.791,.791,.63,white,edge*pi/2)
+   }
+ })
  function pedestal(x,y,z,r,b){
    box(x,y+b*.43,z,r*1.69,b*.86,r*1.69,grey)
    box(x,y+.14,z,r*2,.28,r*2)
@@ -639,7 +645,7 @@ export function world(scene){
      const edge=y>=23.56?22.56:22.3
      if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
      if(y<24.03&&y>22.84&&upperFloor(current,x,z))return (i-1)/18
-     if(stairStone(current,x,y,z))return (i-1)/18
+     if(stairStone(current,x,y,z)||archStone(current,x,y,z))return (i-1)/18
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
      if(r.rubble&&r.rubble.height(x,z)>y-.1)return (i-1)/18

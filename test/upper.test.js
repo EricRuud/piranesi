@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {atlas} from '../src/atlas.js'
-import {sidePaving,stairHeight,stairOpening,stairStone,stairVault,upperBounds,upperFloor} from '../src/upper.js'
+import {archStone,sidePaving,stairHeight,stairOpening,stairStone,stairVault,upperBounds,upperFloor} from '../src/upper.js'
 
 test('the treads, upper paving and camera agree on the stairwell opening',()=>{
  for(const h of [atlas[0],atlas[1],atlas[5]])for(const s of [-1,1]){
@@ -20,6 +20,19 @@ test('the treads, upper paving and camera agree on the stairwell opening',()=>{
  assert.equal(stairHeight(atlas[0],16,15,0),null)
  assert.ok(stairStone(atlas[0],16,2.45,15))
  assert.ok(!stairStone(atlas[0],16,1.65,15))
+ assert.ok(stairStone(atlas[0],-18,7.43,8.6))
+ assert.ok(!stairStone(atlas[0],-18,8.4,8.6))
+})
+
+test('the shoulder stops at the arches but can see through open bays',()=>{
+ for(const x of [-8.66,8.66])for(const z of [-18,-6,6,18]){
+    assert.ok(archStone(atlas[5],x,22.8,z+.24))
+    assert.ok(!archStone(atlas[5],x,19.8,z+.24))
+    assert.ok(!archStone(atlas[5],x,22.8,z+1.39))
+    assert.ok(!archStone(atlas[16],x,22.8,z+.24))
+ }
+ assert.ok(archStone(atlas[5],-12,21.7,0))
+ assert.ok(!archStone(atlas[5],-12,19.2,0))
 })
 
 test('the upper balustrade and the sides of a stair stop movement from either direction',()=>{

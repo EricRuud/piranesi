@@ -71,6 +71,15 @@ export function traversal(walker){
      const change=turn(atan2(grip.dx,grip.dz)-face)
      orbit+=change
    }
+   const wall=walker.grip||walker.mantle?.r
+   if(wall?.wall&&wall.dz&&!manual){
+      // The transverse arch almost touches the gallery. Look down
+      // its length before reaching the lip. Unwind on descent.
+      const straight=atan2(-wall.dx,-wall.dz)
+      const across=Math.sign(wall.end.x)*Math.PI/2
+      const u=ease((walker.foot.y-16.9)/4.06)
+      orbit=turn(straight+u*turn(across-straight)-yaw)
+   }
    if(orbit){
      // Bound the automatic turn even at a sprint or an oblique catch.
      const correction=2.18*dt*Math.tanh(orbit*2.58)

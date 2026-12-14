@@ -2,7 +2,7 @@
 // before bearing and world translation. Each elbow or knee moves in the
 // plane defined by its socket, end target and preferred bend direction.
 import * as T from '../vendor/three.module.min.js'
-import {projection} from './springing.js'
+import {corbelFace,projection} from './springing.js'
 const {sin,cos,PI,min,max,sqrt,floor}=Math
 const tau=2*PI
 export function ease(x){x=min(1,max(0,x));return x*x*(3-2*x)}
@@ -76,7 +76,8 @@ function traverse(v,s,rate){
 export function fluting(y){
  return 1.17*.98*(1-.16*min(1,max(0,(y+.1)/15.3)))
 }
-export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0,curve=0,rail=false){
+export function onStone(limb,hip,chest,scale,hold){
+ const {y,top,distance,weight,v,mantle,curve,rail,corbel}=hold
  const {arm,fore,s,thigh,shin,foot}=limb
  const hand=purchase(y,s,true),boot=purchase(y,s,false)
  const fingers=traverse(v,s,rail?.rate||0),toe=traverse(v,-s,rail?.rate||0)
@@ -84,6 +85,7 @@ export function onStone(limb,hip,chest,scale,y,top,distance,weight,v=0,mantle=0,
  const high=rail?top-.006+.04*hand.lift:min(hand.height,top-.025)
  const radius=fluting(y)
  const bendAt=(x,h)=>{
+    if(corbel)return min(.41,corbelFace(h)-corbelFace(y+1.69))
     if(top>25&&!rail&&y>14.64)return (projection(y+.93)-projection(h))*ease((y-14.64)/.78)
     const level=fluting(h-1)
     return curve*(radius-sqrt(max(.001,level*level-x*x)))

@@ -519,12 +519,20 @@ export function expedition(scene,heads,space){
     // the woman's profile and the bees. Shift back when looking away.
     const study=room.kind==='tides'?ease(1-abs(foot.y-15))*ease(1-hypot(l.x+20.6,l.z-8.87)/1.84)*
        ease((cos(yaw-niche.outlook.yaw)-.38)/.56)*ease((pitch+.19)/.64)*(1-grip):0
-    player.pose({time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,reach:m?sin(PI*m.t):0,wallY:foot.y,curve:wall?.curve,rail:wall?.rail,top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?1.214:clamp(surface-foot.y,.98,1.36)})
+    player.pose({
+       time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,
+       climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,
+       reach:m?sin(PI*m.t):0,wallY:foot.y,curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,
+       top:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,
+       lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),
+       mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?draft:clamp(surface-foot.y,.98,1.36)
+    })
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
     const compact=cam.aspect<1
     const wide=surface===null?grip:framing*(1-wet)
     let boom=1.674+.083*min(surface===null?e.speed:pace,7)+1.23*wide+.404*wet
     let offset=(compact?.23:.536)*(1-.54*wet-.31*wide)
+    if(wall?.wall&&wall.dz)offset*=1-ease((foot.y-17)/4)*ease((24-foot.y)/.45)
     boom+=.91*study
     offset-=1.11*study
     if(guide.root.visible){

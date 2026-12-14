@@ -9,6 +9,27 @@ function ramp(t){
 export function projection(h){
  return 1.73-.42*ramp((h-16.64)/2.1)-.66*ramp((h-20.6)/3.29)
 }
+// Cross galleries project over the doorway. Put a stepped corbel under
+// each end. The little string courses project beyond the rough stone.
+export const jamb=7.18
+export function corbelFace(h){
+ return 21.53-1.63*ramp((h-20.48)/2.24)
+}
+export function corbels(box,ornament){
+ for(const s of [-1,1])for(const d of [-1,1]){
+    const x=s*jamb
+    for(let i=0;i<12;i++){
+       const top=17.136+.5*i
+       const face=corbelFace(top),depth=22.82-face
+       const w=1.8+.064*(i%2)+.255*ramp((i-6)/5)
+       box(x,top-.248,d*(face+.5*depth+.03),w,.491,depth-.06,i%3?0xe0d2b7:0xc4b69d)
+       box(x,top-.036,d*(face+.5*depth),w+.088,.091,depth,0xfff1d5)
+       for(const edge of [-1,1])box(x+edge*(w/2-.095),top-.284,d*(face+.061),.084,.394,.089,0xb5a387)
+    }
+    box(x,22.82,d*21.32,2.35,.372,2.97,0xd3c7ad)
+    ornament(x,d)
+ }
+}
 export function springing(box,x,z){
  const s=sign(x)
  box(x,16.197,z,3.246,.204,3.62,0xe3d7c1)

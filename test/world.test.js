@@ -236,6 +236,29 @@ test('on arrival in a flooded well the first press cannot start a submerged stai
  assert.ok(!walker.stairs&&walker.swim&&walker.foot.y>15)
 })
 
+test('the shoulder turns between the transverse arch and the gallery, in both directions',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const step=1/30
+ for(const s of [-1,1])for(const d of [-1,1]){
+    const run=walkFrom(space,walker,atlas[5],s*16,d*21.21,d>0?Math.PI:0,14,step)
+    const eye=new T.Vector3()
+    for(let i=0;i<19*30;i++){
+       const down=i>=14*30
+       const {yaw,pitch}=run(step,{action:i===14*30?'press':null,grapple:!down,forward:down?-1:0,sprint:true})
+       walker.pose(i*step,cam,yaw,pitch,space.clip,14)
+       if(i===13*30)assert.equal(walker.foot.y,24)
+       if(walker.foot.y>17){
+          const distance=Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)
+          assert.ok(distance>1.1,'boom collapsed at '+walker.foot.y)
+          assert.ok(eye.distanceTo(cam.position)<.43,'boom jumped at '+walker.foot.y)
+       }
+       eye.copy(cam.position)
+    }
+    assert.ok(walker.grip&&walker.foot.y<17)
+ }
+})
+
 test('a sideways step beside a jamb slides along it without losing forward progress',()=>{
  const space=world(new T.Scene()),h=atlas[5]
  space.enter(h)

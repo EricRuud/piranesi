@@ -457,6 +457,8 @@ function controls(){
     pitch=clamp(pitch-y*.0043,walker.active?-1.12:-1.48,walker.active?1.07:1.48)
  })
  key.pad($('stick'),endTour)
+ const centre=()=>{if(walker.active&&!walker.topic&&!book.open&&!still)path.centre(yaw,pitch)}
+ $('centre').onclick=centre
  const grab=()=>path.act(yaw,pitch,'grab')
  for(const id of ['hand','grapple']){
     key.button($(id),'Grab',grab)
@@ -498,7 +500,7 @@ function controls(){
          perform(false);return
        }
        if(e.code==='KeyE'){key.add('KeyE');grab();return}
-       if(e.code==='KeyQ')return
+       if(e.code==='KeyQ'){centre();return}
      }
      if(!book.open&&e.code==='KeyP'){holdView();return}
      if(!book.open&&(e.code==='BracketLeft'||e.code==='BracketRight')){

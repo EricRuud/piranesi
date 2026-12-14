@@ -228,6 +228,17 @@ advance(35)
 const hang=height()
 advance(52)
 assert.ok(Math.abs(height()-hang)<.002)
+const facing=els.bearing.textContent
+for(const centre of [()=>press('KeyQ'),()=>els.centre.onclick()]){
+   press('ArrowRight',65)
+   assert.notEqual(els.bearing.textContent,facing)
+   centre()
+   advance(75,40)
+   assert.equal(els.bearing.textContent,facing)
+   assert.match(els.action.textContent,/Drop/)
+   assert.ok(Math.abs(height()-hang)<.002)
+}
+console.log('keyboard and touch centre on the handhold without releasing it')
 down('ShiftLeft','KeyE')
 advance(202,60)
 up('ShiftLeft','KeyE')

@@ -84,7 +84,8 @@ for(const capture of shots){
     if(capture.input){
        const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,turn=0,tilt=0,live=false}=capture.input
        if(action){
-          if(live)path.act(follow.yaw,follow.pitch,action===true?'press':action)
+          if(live&&action==='centre')path.centre(follow.yaw,follow.pitch)
+          else if(live)path.act(follow.yaw,follow.pitch,action===true?'press':action)
           else expeditionMode.action(yaw)
        }
        const n=Math.max(1,Math.ceil(60*seconds))

@@ -11,6 +11,27 @@ export function traversal(walker){
  let clock
  const cancelLook=()=>{align=landing=null;orbit=0;manual=true}
  const reset=()=>{cancelLook();buffer=miss=0;manual=cancelled=false;clock=undefined}
+ function face(delta,pitch,tilt=.125){
+   manual=false;landing=null;orbit=delta
+   align={pitch,tilt,t:0,duration:max(.44,.54*abs(delta),.9*abs(pitch-tilt))}
+ }
+ // Return to the current handhold, or the direction of the last
+ // stride. Only move the view. Never queue a jump or release a grip.
+ function centre(yaw,pitch){
+   cancelLook()
+   manual=false
+   const wall=walker.grip||walker.mantle?.r
+   if(wall){
+      face(turn(atan2(-wall.dx,-wall.dz)-yaw),pitch,wall.dome?-.28:wall.rail?-.17:.125)
+      return
+   }
+   const stair=walker.stairs?.direction||0
+   const delta=turn(walker.heading-Math.PI-.13*stair-yaw)
+   const tilt=stair?(stair>0?-.45:.015):walker.swim?-.055:-.18
+   // Capture the heading once. Following a changing strafe direction
+   // here would send both walker and camera around in a circle.
+   landing={yaw,pitch,delta,tilt,t:0,duration:max(.32,.48*abs(delta),.78*abs(pitch-tilt))}
+ }
  function act(yaw,pitch,mode='press'){
    // A fresh press is intentional, even while falling. Repeated samples
    // of the button that was already held when we dropped are not.
@@ -24,9 +45,7 @@ export function traversal(walker){
      miss=buffer=0
      if(walker.approach){manual=false;landing=null}
      if(walker.grip||walker.mantle?.r){
-       const delta=turn(facing-yaw)
-       manual=false;landing=null;orbit=delta
-       align={pitch,t:0,duration:max(.44,.54*abs(delta),.9*abs(pitch-.125))}
+       face(turn(facing-yaw),pitch)
      }
    }else if(mode==='press'&&walker.velocity>0){
      // Leave the hands open through the apex of a jump, even on a tap.
@@ -73,9 +92,9 @@ export function traversal(walker){
          landing={yaw,pitch,delta:turn(target-yaw),tilt:outlook?.pitch??-.095,t:0}
       }
       if(landing){
-         if(!walker.steady&&abs(input.forward)+abs(input.right)>.2)landing=null
+         if(!landing.duration&&!walker.steady&&abs(input.forward)+abs(input.right)>.2)landing=null
          else{
-            landing.t=min(1,landing.t+dt/1.16)
+            landing.t=min(1,landing.t+dt/(landing.duration??1.16))
             const u=ease(landing.t)
             yaw=landing.yaw+u*landing.delta
             pitch=landing.pitch+u*(landing.tilt-landing.pitch)
@@ -106,7 +125,7 @@ export function traversal(walker){
    if(align){
      align.t=min(1,align.t+dt/align.duration)
      const f=ease(align.t)
-     pitch=align.pitch+f*(.125-align.pitch)
+     pitch=align.pitch+f*(align.tilt-align.pitch)
      if(align.t===1)align=null
    }
    if(walker.stairs&&!look&&abs(walker.stairs.rate)>.05){
@@ -142,5 +161,5 @@ export function traversal(walker){
    if(impact)walker.impact=impact
    return result
  }
- return {act,move,reset,cancelLook,seeking:()=>miss>0}
+ return {act,move,reset,cancelLook,centre,seeking:()=>miss>0}
 }

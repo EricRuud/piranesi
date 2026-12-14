@@ -330,6 +330,40 @@ test('the shoulder draws in before reaching a corner without weakening the hard 
  assert.equal(path.limit(10,aim,lens,1,corner,null,.15),1)
 })
 
+test('centring the view takes the short turn without steering the feet or releasing the hands',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ for(const fps of [15,30,60,120]){
+   let yaw=Math.PI-.17,pitch=.51
+   const walker={heading:.1,action(){assert.fail('unexpected action')},tick(){}}
+   const path=traversal(walker)
+   function advance(seconds,look=false){
+      for(let i=0;i<fps*seconds;i++){
+         const f=path.move(1/fps,{yaw,pitch,forward:0,right:1,look})
+         assert.ok(Math.abs(f.yaw-yaw)<3.14/fps)
+         yaw=f.yaw;pitch=f.pitch
+      }
+   }
+   path.centre(yaw,pitch)
+   walker.heading=2
+   advance(1)
+   assert.ok(Math.abs(yaw-Math.PI-.1)<.0001)
+   assert.ok(Math.abs(pitch+.18)<.0001)
+   const grip=walker.grip={dx:-1,dz:0}
+   path.centre(yaw,pitch)
+   advance(2.6)
+   assert.equal(walker.grip,grip)
+   assert.ok(Math.abs(yaw-Math.PI/2)<.0001)
+   assert.ok(Math.abs(pitch-.125)<.0001)
+   yaw=-1.41
+   path.centre(yaw,pitch)
+   advance(.15)
+   const paused=yaw
+   advance(.1,true)
+   advance(2)
+   assert.equal(yaw,paused)
+ }
+})
+
 test('tapping Space mid-mantle preserves a manual look through landing',async()=>{
  const {traversal}=await import('../src/traversal.js')
  const walker={

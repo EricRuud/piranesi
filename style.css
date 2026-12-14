@@ -127,8 +127,10 @@ dd{text-align:right;color:var(--red);font-style:italic}
  #speech{padding:16px}#answers button{font-size:15px}
 }
 #touch #grapple{bottom:0;font:italic 16px var(--french);width:60px}
-#touch #grapple,#touch #sprint,.walking #up,.walking #down{display:none}
-.walking #touch #grapple,.walking #touch #sprint{display:grid}
+#touch #centre{right:49px;top:0}
+#centre svg{width:25px;height:25px}
+#touch #grapple,#touch #sprint,#touch #centre,.walking #up,.walking #down{display:none}
+.walking #touch #grapple,.walking #touch #sprint,.walking #touch #centre{display:grid}
 @media(max-width:680px){
  #atlas span,#full,.insignia svg{display:none}
  #atlas,nav button{width:36px;height:37px}

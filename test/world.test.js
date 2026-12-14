@@ -259,6 +259,26 @@ test('reach the eye of the dome, walk its rim and descend one storey at a time',
  }
 })
 
+test('taking the dome rim a fraction late lowers the feet onto the first course without a snap',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [24,60,120]){
+    const dt=1/fps
+    const run=walkFrom(space,walker,atlas[26],0,3.87,Math.PI,14,dt,18.05)
+    // Just outside the collar, within a hand’s breadth of the top.
+    walker.foot.set(atlas[26].x*span,17.956,atlas[26].z*span+4.91)
+    const start=run(dt,{action:'press'})
+    assert.equal(start.near,'vault')
+    let last=start
+    for(let i=0;i<fps*1.2;i++){
+       const at=run(dt)
+       assert.ok(Math.hypot(at.z-last.z,at.y-last.y)<dt*6)
+       last=at
+    }
+    assert.equal(last.near,'climbing')
+    assert.ok(last.z>5.4)
+ }
+})
+
 test('letting go on the dome slides to the walk and a fresh press can brake the slide',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const rate of [15,60,120])for(const action of ['press','grab']){

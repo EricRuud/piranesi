@@ -351,6 +351,9 @@ export function expedition(scene,heads,space){
        // the lip. Do not dive to the base of a full climbing pose.
        pull(r,r.end||point(r,-.87,v*.83),r.height)
      }else if(foot.y>=r.height-.1){
+       // A boot can just miss the rim and still be in reach of the
+       // coping. Set both hands on the lower course before dropping.
+       if(r.dome)domeFace(r,transfer)
        pull(r,point(r,.424,v),transfer,true)
      }
      else{

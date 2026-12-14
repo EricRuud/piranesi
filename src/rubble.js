@@ -1,10 +1,11 @@
 // Project the actual transformed triangles once, as the room is assembled.
 // Only fallen masonry is solid all the way down. Exclude the suspended
 // arches, ceilings and their decoration so you can still pass beneath them.
+import {radiusAt} from './grips.js'
 import * as T from '../vendor/three.module.min.js'
 const {min,max,floor,ceil,hypot,cos,sin}=Math
 const cells=12,edge=24*cells,N=2*edge+1
-export function rubbleField(){
+export function rubbleField(blocks=[]){
  const map=new Float32Array(N*N).fill(-Infinity)
  const transform=new T.Object3D()
  const a=new T.Vector3(),b=a.clone(),c=a.clone()
@@ -84,6 +85,9 @@ export function rubbleField(){
         if(lip>(climb?1.64:1.18))break
         if(d-lip<(climb?.15:.21)||h<peak-.23||h<y+.34)continue
         if(height(x+.16*dz,z-.16*dx)>h+.27||height(x-.16*dz,z+.16*dx)>h+.27)continue
+        // A stone buried in the foot of a pier can look like a flat
+        // landing in the height field. Leave space for both shoulders.
+        if(blocks.some(b=>h>=b.min&&h<b.max&&(x-b.x)**2+(z-b.z)**2<(radiusAt(b,h)+.31)**2))continue
         const rank=Math.abs(angle)*1.25+d-.23*min(h-y,2.6)
         if(rank<score){score=rank;best={x,z,height:h,heading,lip}}
      }

@@ -20,7 +20,7 @@ export function traversal(walker){
      if(walker.grip||walker.mantle?.r){
        const delta=turn(facing-yaw)
        manual=false;landing=null;orbit=delta
-       align={pitch,t:0,duration:max(.44,.54*abs(delta))}
+       align={pitch,t:0,duration:max(.44,.54*abs(delta),.9*abs(pitch-.125))}
      }
    }else if(mode==='press'&&walker.velocity>0){
      // Leave the hands open through the apex of a jump, even on a tap.
@@ -39,6 +39,15 @@ export function traversal(walker){
    const grip=walker.grip,mantle=walker.mantle
    const face=grip?.block?.column||grip?.block?.arch?atan2(grip.dx,grip.dz):null
    const water=walker.tick(dt,{...input,forward})
+   if(mantle?.r&&!mantle.down&&!manual){
+      // As the weight passes onto the upper foot, look down over the
+      // coping. Otherwise the rail can completely hide the landing.
+      const level=mantle.r.block?.column&&mantle.r.height===24
+      const target=level?-.37:mantle.r.block?.arch?-.31:-.11
+      mantle.firstPitch??=pitch
+      pitch=mantle.firstPitch+(target-mantle.firstPitch)*ease((mantle.t-.23)/.77)
+      align=null
+   }
    if(!walker.grip&&!walker.mantle){
       align=null;orbit=0
       if(mantle?.r?.wall&&!mantle.down&&!manual){
@@ -79,8 +88,8 @@ export function traversal(walker){
      const direction=walker.stairs.direction
      const target=walker.heading-Math.PI+.446*direction
      const k=1-Math.exp(-5*dt)
-     yaw+=k*turn(target-yaw)
-     pitch+=k*((direction>0?-.45:.015)-pitch)
+     yaw+=max(-2.18*dt,min(2.18*dt,k*turn(target-yaw)))
+     pitch+=max(-1.54*dt,min(1.54*dt,k*((direction>0?-.45:.015)-pitch)))
    }
    return {yaw,pitch,water}
  }

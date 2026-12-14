@@ -9,6 +9,15 @@ export function crest(r){
  return r.block?.column&&r.height===24?25.62:r.height
 }
 
+// The shaft narrows above its base. The feet, camera and automatic
+// scramble must all leave room for the same piece of stone.
+export function radiusAt(b,y){
+ if(b.plinth&&y>=b.climb-.1)return b.r*.4
+ if(b.column&&y>1.68&&y<14.9)return 1.21
+ if(b.column&&y>25.1)return 1.13
+ return b.r
+}
+
 export function masonry(h,blocks,p,y,heading,terrain){
  const fx=sin(heading),fz=cos(heading)
  let best=null,score=Infinity
@@ -44,7 +53,7 @@ export function masonry(h,blocks,p,y,heading,terrain){
    }
    if(b.column&&b.climb===24&&abs(y-24)<.08&&abs(x)<1.24&&abs(abs(z)-2.26)<.95){
      const r={block:b,height:24,width:.55,exit:-sign(z),angle:sign(b.x)*Math.PI/2}
-     r.end={x:b.x,z:b.z+2.26*r.exit}
+     r.end=columnLanding(r)
      columnFace(r,crest(r)-1.51)
      return r
    }
@@ -58,8 +67,11 @@ export function masonry(h,blocks,p,y,heading,terrain){
      // Swing around the capital, away from the stacked figures on the
      // inward face, and step beside the upper shaft on the gallery.
      r.angle=atan2(dx,dz)
+     // A catch from water or a pile of debris starts on the near face
+     // too. Otherwise the first arm movement can cross a whole shaft.
+     r.turnFrom=min(10.04,max(.1,y))
      r.exit=sign(-dz||-b.z)
-     if(b.climb===24)r.end={x:b.x,z:b.z+2.26*r.exit}
+     if(b.climb===24)r.end=columnLanding(r)
    }
    if(b.arch){
      r.exit=sign(-dz||1)
@@ -116,12 +128,18 @@ export function outerGallery(tile,s){
  slab(inner,outer,-24,-last)
 }
 
+// Clear the top rail by a full step on landing. The first shaft of
+// the upper order is directly behind us if we stop at its centre line.
+function columnLanding({block,exit}){
+ return {x:block.x+sign(block.x)*.84,z:block.z+2.26*exit}
+}
+
 // Follow the taper of the shaft and the projecting cornice. Keep a
 // constant reach to the surface as the character moves around the column.
 export function columnFace(r,y){
  const b=r.block
  const end=atan2(0,-r.exit),arc=atan2(sin(end-r.angle),cos(end-r.angle))
- const angle=r.angle+arc*ease((y-.1)/2.77)
+ const angle=r.angle+arc*ease((y-(r.turnFrom??.1))/2.77)
  const radius=1.17+.29*(1-ease((y-.65)/.97))+.54*ease((y-13.9)/1.32)
  r.dx=sin(angle);r.dz=cos(angle)
  r.x=b.x-radius*r.dx;r.z=b.z-radius*r.dz

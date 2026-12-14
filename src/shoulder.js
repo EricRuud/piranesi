@@ -24,7 +24,10 @@ export function shoulder(){
       want=lift
    }
    const speed=want<lift?9:4.6
-   lift=last===null?want:lift+(want-lift)*(1-exp(-speed*dt))
+   // Looking up at a ceiling must not allow a single obstruction to
+   // pitch the view all the way to the floor within a few frames.
+   const change=(want-lift)*(1-exp(-speed*dt))
+   lift=last===null?want:lift+max(-1.98*dt,min(1.59*dt,change))
    if(Math.abs(lift)<.001)lift=0
    const tilt=max(-1.12,pitch+lift)
    const limit=probe(tilt)
@@ -35,4 +38,21 @@ export function shoulder(){
    return {tilt,fraction:reach*ease((reach-.09)/.3)}
  }
  return {sample,reset}
+}
+
+// Near the doorpost there can be room for the walker but no room for
+// the shoulder on one side. Tuck the boom towards the centre of the
+// passage before the lens reaches the stone, keeping the same bearing.
+export function doorway(point,lens){
+ const across=Math.abs(point.x)>Math.abs(point.z)
+ const depth=Math.abs(across?point.x:point.z)
+ if(depth<20.2)return
+ const side=across?'z':'x',along=point[side]
+ const d=Math.abs(along)
+ if(d<4.25||d>7.42)return
+ const out=Math.sign(along)*lens[side]
+ const excess=d+out-6.52
+ if(excess<=0||out<=0)return
+ const weight=ease((depth-20.2)/2.03)*ease((7.42-d)/.9)
+ lens[side]-=Math.sign(along)*min(1.12,excess)*weight
 }

@@ -146,7 +146,7 @@ function walkFrom(space,walker,h,x,z,yaw,phase=14,step=1/60){
        pitch=f.pitch;yaw=f.yaw
        assert.ok(Number.isFinite(walker.foot.length()+pitch+yaw))
     }
-    return {x:walker.foot.x-h.x*span,y:walker.foot.y,z:walker.foot.z-h.z*span,yaw,near:walker.near(yaw)}
+    return {x:walker.foot.x-h.x*span,y:walker.foot.y,z:walker.foot.z-h.z*span,yaw,pitch,near:walker.near(yaw)}
  }
  run(0)
  return run
@@ -178,4 +178,40 @@ test('normal play reaches the gallery, broken crown and niche and can climb back
      else assert.equal(base.y,0,description)
    }
  }
+})
+
+test('a sideways step beside a jamb slides along it without losing forward progress',()=>{
+ const space=world(new T.Scene()),h=atlas[5]
+ space.enter(h)
+ for(const s of [-1,1])for(const t of [-1,1])for(const axis of ['x','z']){
+   const side=axis==='x'?'z':'x'
+   const from=new T.Vector3(h.x*span,0,h.z*span)
+   from[axis]+=23.1*s;from[side]+=6.45*t
+   const to=from.clone()
+   to[axis]+=.18*s;to[side]+=.23*t
+   space.collide(to,from)
+   assert.ok(Math.abs(to[axis]-from[axis]-.18*s)<.001)
+   assert.ok(Math.abs(to[side]-from[side]-.07*t)<.001)
+ }
+})
+
+test('landings clear the railing and stepping off a wall does not snap to the walking margin',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[5],camera=new T.PerspectiveCamera(52,16/9,.065,245)
+ const run=walkFrom(space,walker,h,bedside[0],bedside[2],bedside[4])
+ let view=run(15,{action:'grab',grapple:true,sprint:true})
+ assert.equal(view.y,24)
+ walker.pose(15,camera,view.yaw,view.pitch,space.clip,14)
+ // The near edge of the coping must fall below the line of sight to
+ // the shoulders, even after the boom settles.
+ const edge=-11.83+h.x*span
+ const foot=walker.foot
+ const ratio=(edge-foot.x)/(camera.position.x-foot.x)
+ assert.ok(ratio>0&&ratio<1)
+ assert.ok(25.49+(camera.position.y-25.49)*ratio>25.71)
+ const side=walkFrom(space,walker,h,19,11,-Math.PI/2)
+ const start=side(3,{action:'grab',grapple:true})
+ assert.ok(walker.grip&&start.x>21.7)
+ const end=side(1/60,{action:'press'})
+ assert.ok(Math.abs(start.x-end.x)<.08)
 })

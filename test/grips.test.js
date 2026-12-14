@@ -145,3 +145,49 @@ test('the shoulder camera looks over a low obstacle and recovers smoothly after 
  arm.reset()
  assert.equal(arm.sample(0,0,clear).fraction,1)
 })
+
+test('a scramble leaves shoulder room where a tall pier interrupts the rubble',()=>{
+ const pillar={x:0,z:0,r:1.44,min:0,max:8}
+ const blocks=[],field=rubbleField(blocks)
+ field.add(new T.BoxGeometry(),null,0,.5,0,2,1,2.4)
+ const start={x:0,z:1.82}
+ assert.ok(field.ledge(start,0,Math.PI))
+ blocks.push(pillar)
+ assert.equal(field.ledge(start,0,Math.PI),null)
+ assert.equal(field.ledge(start,0,Math.PI,true),null)
+})
+
+test('catching a column from a fallen shaft starts on the near face',()=>{
+ const b={...column,climb:16.68},start={x:b.x+2.15,z:b.z}
+ const grip=masonry({kind:'ruin'},[b],start,5.4,-Math.PI/2)
+ assert.equal(grip.block,b)
+ assert.ok(Math.abs(grip.z-start.z)<.01)
+ assert.ok(grip.x>b.x+1)
+ columnFace(grip,10)
+ assert.ok(Math.abs(grip.x-b.x)<.01)
+})
+
+test('the lens tucks around jambs on either side of each doorway',async()=>{
+ const {doorway}=await import('../src/shoulder.js')
+ for(const s of [-1,1])for(const t of [-1,1])for(const axis of ['x','z']){
+    const side=axis==='x'?'z':'x'
+    const lens={[axis]:-s*2,[side]:t*.87}
+    doorway({[axis]:19.5*s,[side]:6.25*t},lens)
+    assert.equal(lens[side],t*.87)
+    doorway({[axis]:22.47*s,[side]:6.25*t},lens)
+    assert.ok(Math.abs(lens[side]-.27*t)<.001)
+    assert.equal(lens[axis],-s*2)
+ }
+})
+
+test('a steep upward look near a low ceiling cannot whip the camera down in one frame',async()=>{
+ const {shoulder}=await import('../src/shoulder.js')
+ const arm=shoulder()
+ let previous=arm.sample(0,1,()=>1)
+ for(let i=1;i<=120;i++){
+   const sample=arm.sample(i/60,1,angle=>angle<-.5?1:.1)
+   assert.ok(Math.abs(sample.tilt-previous.tilt)<=2/60)
+   previous=sample
+ }
+ assert.ok(previous.tilt<-.5)
+})

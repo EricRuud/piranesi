@@ -1,4 +1,4 @@
-import {galleryOpening,outerGallery} from './grips.js'
+import {galleryOpening,outerGallery,radiusAt} from './grips.js'
 import {well,buildWell} from './wells.js'
 import {rubbleField} from './rubble.js'
 import {beachLetters,messages} from './traces.js'
@@ -99,7 +99,7 @@ function room(h,near,adjacent){
  const ball=(x,y,z,w,a,d,c,r,rx,rz)=>put(sphere,M.stone,x,y,z,w,a,d,c,r,rx,rz)
  const blocks=[],figures=[]
  const lake=kind==='lake',ruin=lake||kind==='ruin',moon=kind==='moon'
- const rubble=ruin&&near?rubbleField():null
+ const rubble=ruin&&near?rubbleField(blocks):null
  const stairCount=kind==='tides'?3:h.name.includes('Vestibule')?1:0
  const stairs=stairCount===3?[-8,0,8]:stairCount?[0]:[]
  const style=order(h)
@@ -630,18 +630,12 @@ export function world(scene){
  }
  // Sweep the boom through the same bounds as the feet. A camera behind
  // the walker must stop before an intervening statue or wall.
- function radiusAt(b,y){
-   if(b.plinth&&y>=b.climb-.1)return b.r*.4
-   if(b.column&&y>1.68&&y<14.9)return 1.21
-   if(b.column&&y>25.1)return 1.13
-   return b.r
- }
  function clip(eye,delta,gripped){
    const r=loaded.get(current.x+','+current.z+'true')
    for(let i=1;i<=18;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
-     if(Math.abs(z)>edge&&Math.abs(x)>6.37||Math.abs(x)>edge&&Math.abs(z)>6.37)return (i-1)/18
+     if(Math.abs(z)>edge&&Math.abs(x)>6.62||Math.abs(x)>edge&&Math.abs(z)>6.62)return (i-1)/18
      if(y<24.03&&y>22.84&&!galleryOpening(x,z)&&(Math.abs(z)>19.89||Math.abs(x)>11.4)&&!['lake','ruin'].includes(current.kind))return (i-1)/18
      const shaft=well(current)
      if(shaft&&eye.y<.06&&Math.hypot(x,z)>shaft.r-.13&&Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z)<shaft.r-.13)return (i-1)/18
@@ -665,11 +659,21 @@ export function world(scene){
        if(d<radius){x=b.x+(x-b.x)*radius/d;z=b.z+(z-b.z)*radius/d}
      }
    }
-   if(current.kind==='moon'&&pos.y<4.3&&Math.abs(z)<18.66)x=Math.max(-12.61,x)
    const edge=pos.y>=23.56?22.24:21.22
-   if(Math.abs(z)>edge&&(Math.abs(x)>6.52||current.kind==='moon'))
-     z=Math.sign(z)*edge
-   if(Math.abs(x)>edge&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=Math.sign(x)*edge
+   const px=previous?previous.x-r.group.position.x:0
+   const pz=previous?previous.z-r.group.position.z:0
+   // From inside a doorway slide along its jamb. Local coordinates may
+   // differ by a few ulps after returning from distant world positions.
+   if(Math.abs(px)>edge&&Math.abs(pz)<=6.52001&&Math.abs(x)>edge)z=Math.max(-6.52,Math.min(6.52,z))
+   if(Math.abs(pz)>edge&&Math.abs(px)<=6.52001&&Math.abs(z)>edge)x=Math.max(-6.52,Math.min(6.52,x))
+   // A grip or a fall can place the body just inside the usual margin.
+   // Let it move back out from there without a single-frame displacement.
+   function boundary(q,prior){
+     return Math.sign(q)*Math.min(Math.abs(q),Math.max(edge,Math.abs(prior)))
+   }
+   if(current.kind==='moon'&&pos.y<4.3&&Math.abs(z)<18.66)x=Math.max(Math.min(px,-12.61),x)
+   if(Math.abs(z)>edge&&(Math.abs(x)>6.52||current.kind==='moon'))z=boundary(z,pz)
+   if(Math.abs(x)>edge&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=boundary(x,px)
    pos.x=r.group.position.x+x;pos.z=r.group.position.z+z
  }
  function season(cold){

@@ -1,4 +1,4 @@
-import {shoulder} from './shoulder.js'
+import {doorway,shoulder} from './shoulder.js'
 import {galleryOpening,wallFace,archFace,crest,masonry,columnFace,stoneFloor} from './grips.js'
 import {arrivalFront,frontAt} from './breaker.js'
 import {well,wellFloor,wellExit,winding,tread} from './wells.js'
@@ -221,9 +221,14 @@ export function expedition(scene,heads,space){
  function constrain(l){
     for(const r of ledges(room)){
        const u=gap(l,r),v=side(l,r)
-       if(foot.y>=r.height-.27||abs(v)>r.width+.46||u< -2.05||u>.37)continue
-       if(u>-.39)Object.assign(l,point(r,.37,v))
-       else Object.assign(l,point(r,u,Math.sign(v||1)*(r.width+.46)))
+       const edge=r.width+.46
+       if(foot.y>=r.height-.27||abs(v)>=edge||u<=-1.47||u>=.37)continue
+       // Entering a room from behind the marked pier should stop at
+       // the back of the stone, never flick the player out to one side.
+       const old=local(last,room),d=gap(old,r)
+       if(d>=.3699)Object.assign(l,point(r,.37,v))
+       else if(d<=-1.4699)Object.assign(l,point(r,-1.47,v))
+       else Object.assign(l,point(r,u,Math.sign(side(old,r)||1)*edge))
     }
     if(room.kind==='meeting'&&foot.y<1.1){
        const d=hypot(l.x-visitor.x,l.z)
@@ -305,7 +310,9 @@ export function expedition(scene,heads,space){
           delta/=hypot(1,6*t*(1-t)*(exit-start)/(19.9-from))
        }
        const sideStep=shimmy*dt
-       const v=clamp(side(l,a)+sideStep,-a.width,a.width)
+       const cornerBay=a.block?.column&&a.height===24&&abs(a.block.z)===18&&Math.sign(a.block.z)===a.exit
+       const width=cornerBay?a.width-.42*ease((foot.y-17)/2.22):a.width
+       const v=clamp(side(l,a)+sideStep,-width,width)
        if(a.block?.column||a.block?.arch){
          if(a.block.column)columnFace(a,foot.y)
          else archFace(a,foot.y)
@@ -479,6 +486,7 @@ export function expedition(scene,heads,space){
     const rails=ledges(room)
     function probe(tilt){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)
+       doorway(l,lens)
        let limit=clip?clip(aim,lens,wall?.block):1
        for(const r of rails){
          if(foot.y>r.height-1.46)continue

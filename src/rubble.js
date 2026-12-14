@@ -80,10 +80,15 @@ export function rubbleField(blocks=[]){
     }
     p.x=x;p.z=z
  }
- function reach(p,prev,feet,distance){
+ function reach(p,prev,feet,distance,landing){
     const f=min(1,distance/max(.0001,hypot(p.x-prev.x,p.z-prev.z)))
     p.x=prev.x+(p.x-prev.x)*f;p.z=prev.z+(p.z-prev.z)*f
     move(p,prev,feet,.014)
+    // Sliding the shoulders around a corner can put a taller broken
+    // edge between the hips and the chosen foothold. Stay on this face.
+    if(landing&&summit(p,landing)>landing.height+.23){
+       p.x=prev.x;p.z=prev.z
+    }
  }
  function ledge(p,y,facing,climb=false){
    // Find a landing beyond the obstruction, biased towards the line

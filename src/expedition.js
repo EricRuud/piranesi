@@ -273,7 +273,9 @@ export function expedition(scene,heads,space){
        pull(r,point(r,.424,v),crest(r)-1.51,true)
      }
      else{
-       if(foot.y<0&&r.block?.min<0)r.base=foot.y-.16
+       // A shaft or slab can continue down into the flooded steps.
+       // Begin at the swimmer's reach, even several metres below zero.
+       if(foot.y<0&&(r.block?.min<0||r.rock))r.base=foot.y-.16
        const height=min(crest(r)-1.51,max((r.base??0)+.108,foot.y+(leap?.845:e.swim?.52:0)))
        if(r.wall){
          r.wall.from=max(r.wall.from,min(18.5,height))
@@ -438,7 +440,8 @@ export function expedition(scene,heads,space){
             // The contact point can shift as a column tapers. Follow
             // the free side of a slab until the feet clear its edge.
             const q=local(foot,room)
-            terrain.reach(q,l,min(foot.y,to.y),dt*8.15)
+            terrain.reach(q,l,min(foot.y,to.y),dt*8.15,a.rock&&a.end)
+            if(foot.y<-.095)lowerBounds(room,l,q,foot.y)
             foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
          }
          e.heading=target(catchFrom.heading,atan2(a.dx,a.dz),ease(entering))
@@ -483,7 +486,8 @@ export function expedition(scene,heads,space){
        if(terrain&&(a.block||a.rock)){
          // Wait for the feet to clear any stone wedged against this pier
          // before moving around it. Do not snap to the far side of a slab.
-         terrain.reach(q,l,foot.y,dt*4.5)
+         terrain.reach(q,l,foot.y,dt*4.5,a.rock&&a.end)
+         if(foot.y<-.095)lowerBounds(room,l,q,foot.y)
        }
        foot.x=q.x+room.x*span;foot.z=q.z+room.z*span
        foot.y+=delta;e.stride+=delta*6.283+sideStep*3.1
@@ -568,16 +572,24 @@ export function expedition(scene,heads,space){
             l.x*=(pit.r-.145)/r;l.z*=(pit.r-.145)/r
           }
        }
-       let blocked=false
+       let blocked=false,stepY=-Infinity
+       const maxRise=dt*5.6
        if(terrain){
           const old=local(last,room)
-          terrain.move(l,old,foot.y)
-          blocked=hypot(l.x-old.x,l.z-old.z)<.58*dt*scale
+          terrain.move(l,old,foot.y,e.jump?max(0,(e.velocity-7.25*dt)*dt):.34)
+          // Before transferring weight onto a high step, lift the
+          // leading foot. Keep sliding along the edge in the meantime.
+          const nextY=terrain.height(l.x,l.z)
+          if(!e.jump&&nextY>foot.y+maxRise&&nextY<=foot.y+.341){
+             stepY=foot.y+maxRise
+             terrain.move(l,old,foot.y,maxRise)
+          }else blocked=hypot(l.x-old.x,l.z-old.z)<.58*dt*scale
        }
        const bank=foot.y<-.095&&lowerBounds(room,local(last,room),l,foot.y)
        foot.x=l.x+room.x*span;foot.z=l.z+room.z*span
        w=localTide(phase,room,foot)
-       floor=max(stoneFloor(blocks,l,foot.y),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
+       floor=max(stepY,stoneFloor(blocks,l,foot.y),pavement(room,l.x,l.z,foot.y),terrain?.height(l.x,l.z)??-Infinity)
+       if(terrain&&!e.jump&&!e.swim&&floor>foot.y-.26)floor=max(floor,foot.y-maxRise)
        const surge=frontAt(arrivalFront(room,phase),foot.x,foot.z,w.height)
        const level=w.height<=-8?-Infinity:w.height+surge.lift
        const swimLine=level-draft

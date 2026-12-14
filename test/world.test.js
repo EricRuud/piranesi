@@ -444,6 +444,20 @@ test('grabs clear narrow slabs, a buried shaft and the ruined sea stair exit',as
  }
 })
 
+test('a rock beside the ruined sea stair can be caught and held below the bank',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[47],-2,-4.09,2.36388)
+ const start=run(0)
+ assert.ok(start.y< -3&&walker.swim)
+ const caught=run(.62,{action:'grab'})
+ assert.ok(walker.grip?.rock&&caught.y< -2.36)
+ const wait=run(.7)
+ assert.equal(wait.y,caught.y)
+ assert.ok(wait.x> -2.96)
+ const top=run(4.1,{forward:1})
+ assert.ok(top.y>1&&!walker.swim)
+})
+
 test('sprinting diagonally along a railing cannot squeeze into a gallery column',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const run=walkFrom(space,walker,atlas[33],-12.1,-4,5.192,14,1/15,24)

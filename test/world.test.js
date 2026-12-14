@@ -543,6 +543,25 @@ test('the camera and footing follow a full orbit of the rotunda and fountain in 
  }
 })
 
+test('a swimmer inside the rotunda follows the rising water into the eye of the dome',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas.find(h=>h.kind==='nw'),cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const path=traversal(walker)
+ space.enter(h)
+ walker.start(h,1.175,6.613,.176,0,105)
+ const [d]=space.decks()
+ for(let i=0;i<=450;i++){
+    const time=i/30,phase=105+time,yaw=.176,pitch=-.18
+    path.move(i?1/30:0,{yaw,pitch,phase,time,forward:0,right:0,collision:space.collide})
+    walker.pose(time,cam,yaw,pitch,space.clip,phase)
+    const p=walker.foot,eye=cam.position
+    assert.ok(deckGap(d,eye.x-h.x*span,eye.y,eye.z-h.z*span)>0)
+    for(let j=.1;j<1.74;j+=.19)assert.ok(deckGap(d,p.x-h.x*span,p.y+j,p.z-h.z*span)>0)
+ }
+ assert.ok(walker.swim&&walker.foot.y>15.5)
+ assert.ok(Math.hypot(walker.foot.x-h.x*span,walker.foot.z-h.z*span)<2)
+})
+
 test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='s2')

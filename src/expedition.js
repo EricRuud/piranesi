@@ -16,7 +16,7 @@ import {batch} from './house.js'
 import {materials,uniforms} from './light.js'
 import {ease,boreHeight,changePose} from './motion.js'
 import {planStride,transfer} from './scramble.js'
-import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit} from './arcades.js'
+import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
 const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
@@ -911,6 +911,7 @@ export function expedition(scene,heads,space){
        if(water&&aim.y<water.height+4){
           limit=stairReach(room,l,aim.y,lens,limit,clearance)
           if(shaft)limit=wellReach(shaft,l,aim.y,lens,limit,clearance)
+          if(decks.length)limit=deckReach(decks,l,aim.y,lens,limit,clearance)
        }
        return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach):limit
     }

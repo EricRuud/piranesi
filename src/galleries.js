@@ -134,13 +134,15 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
  }
  if(style==='rotunda'){
     const n=12,R=9.42
-    const deck={inner:8.258,outer:10.19,bottom:10.021,top:11.51,walk:9.784,dome:true}
+    const deck={inner:8.258,outer:10.19,bottom:10.021,top:11.51,walk:9.784,dome:true,crown:4.22,peak:18.05,oculus:3.67}
+    const half=R*sin(PI/n),chord=R*cos(PI/n)
+    const arch=deck.arch={angle:tau/n,half,chord,radius:half-.449,base:7.61}
     decks.push(deck)
     for(let j=0;j<n;j++){
        const a=tau*j/n,t=a+PI/n
-       const post=pillar(R*sin(t),R*cos(t),0,7.61,.538,porphyry)
+       const post=pillar(R*sin(t),R*cos(t),0,arch.base,.538,porphyry)
        landing(post,deck,deck.outer*sin(t),deck.outer*cos(t),-sin(t),-cos(t),deck.outer-deck.walk)
-       arcade(R*cos(PI/n)*sin(a),7.61,R*cos(PI/n)*cos(a),R*sin(PI/n)-.449,a)
+       arcade(chord*sin(a),arch.base,chord*cos(a),arch.radius,a)
        box(R*sin(t),9.26,R*cos(t),.71,3.2,.71,pearl,t)
     }
     for(const [outer,inner,y,d,c] of [[10.025,8.356,10.021,.257,pearl],[9.85,8.58,10.277,.58,porphyry],[10.19,8.258,10.836,.21,limestone],[10.08,8.344,11.017,.266,vein],[9.686,8.661,11.27,.24,pearl]]){
@@ -150,6 +152,7 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
     stone(coffers(true,near),0,11.49,0,1,1,1,limestone)
     roundel(3.78,3.12,.32,17.34,vein)
     roundel(3.64,3.245,.44,17.61,pearl)
+    roundel(deck.crown,3.58,.267,deck.peak-.267,pearl)
     if(near){
        for(let i=0;i<76;i++){
          const a=tau*i/76

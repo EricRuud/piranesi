@@ -1,7 +1,7 @@
 // Walkable galleries below the great upper pavement. Each pier knows
 // which edge it carries. The same edge is used for a descent.
 import {ease} from './motion.js'
-import {ringGap,ringBalance,ringExit,ringPassage} from './rounds.js'
+import {ringGap,ringFloor,ringBalance,ringExit,ringPassage} from './rounds.js'
 const {abs,hypot,min,max,sign,atan2,sin,cos,sqrt}=Math
 
 export function landing(pier,deck,x,z,dx,dz,depth=.82){
@@ -35,6 +35,10 @@ export function deckFloor(decks,x,y,z){
  let level=-Infinity
  for(const deck of decks){
     if(y<deck.top-.064||deck.top<level)continue
+    if(deck.walk){
+       level=max(level,ringFloor(deck,hypot(x,z),y))
+       continue
+    }
     if(deck.rail){
        const d=abs(z-deck.z),lip=deck.top+deck.rail
        const end=abs(abs(x)-deck.stop)<.26&&d<1.49
@@ -45,6 +49,22 @@ export function deckFloor(decks,x,y,z){
     if(deckGap(deck,x,deck.top,z)<.087)level=deck.top
  }
  return level
+}
+
+// A crest between the swimmer and the lens can lift the eye above
+// the original sightline and into the underside of an arch.
+export function deckReach(decks,p,y,ray,limit,minimum){
+ if(y<3.2)return limit
+ for(let i=1;i<=18&&(i-1)/18<limit;i++){
+    const t=i/18,x=p.x+t*ray.x,z=p.z+t*ray.z
+    const high=minimum(x,z)
+    if(y+t*ray.y>=high)continue
+    for(const d of decks){
+       const gap=deckGap(d,x,high,z)-.118
+       if(gap<.32)limit=min(limit,(i-1)/18+max(0,gap)/.32)
+    }
+ }
+ return limit
 }
 
 // Follow the coping when walking roughly parallel to it. A sidestep,

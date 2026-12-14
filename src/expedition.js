@@ -166,6 +166,7 @@ export function expedition(scene,heads,space){
     if(!r)return ''
     if(r===niche&&e.swim&&foot.y>=r.height-.1)return gap(l,r)<-.45?'besideHive':'toHive'
     if(r.rail)return 'rail'
+    if(r.next)return 'storey'
     if(r.step)return r.plinth?'step':'rubble'
     return foot.y>=r.height-.1?'descend':gap(l,r)>=1.65?'leap':r.block||r.wall||r.rock?'grapple':'wall'
  }
@@ -228,7 +229,7 @@ export function expedition(scene,heads,space){
  function pull(r,end,height,down=false){
     resetMotion()
     e.mantle={start:foot.clone(),end:new T.Vector3(room.x*span+end.x,height,room.z*span+end.z),t:0,r,down}
-    if(r?.block?.landing&&!down){e.mantle.lip=height;e.mantle.settle=.09}
+   if(r?.block?.landing){e.mantle.lip=r.height;e.mantle.settle=.09}
     if(terrain&&!down){
        const over=terrain.summit(local(foot,room),end)
        if(over>height-.25){
@@ -271,7 +272,7 @@ export function expedition(scene,heads,space){
       if(!grabOnly){e.approach=null;cooldown=.22}
       return yaw
    }
-   if(grabOnly&&(e.grip||e.mantle||e.stairs||cooldown||e.steady))return yaw
+   if(grabOnly&&(e.grip||e.mantle||e.stairs||cooldown))return yaw
    if(!grabOnly)e.steady=0
    if(e.mantle)return yaw
    if(e.grip){
@@ -288,7 +289,9 @@ export function expedition(scene,heads,space){
      e.velocity=e.speed=0
      return yaw
    }
-   const r=reach(l,yaw)
+   const hold=reach(l,yaw)
+   if(grabOnly&&e.steady&&!hold?.next)return yaw
+   const r=grabOnly&&hold?.next||hold
    // Reaching the next flight with E still held must not keep pulling
    // the walker backwards onto the very ledge they just left.
    const leaving=grabOnly&&edge&&e.speed>.25&&cos(e.heading-edge.heading)<-.12
@@ -455,7 +458,8 @@ export function expedition(scene,heads,space){
          // Pass the highest point first, then settle onto the foothold.
          const lift=ease(u/(m.scramble?.56:.449))
          const sink=ease((u-finish)/m.settle)
-         foot.y=m.start.y+(m.lip-m.start.y)*lift+(m.end.y-m.lip)*sink+.112*sin(t*PI)
+         const from=m.down?m.end.y:m.start.y,to=m.down?m.start.y:m.end.y
+         foot.y=from+(m.lip-from)*lift+(to-m.lip)*sink+.112*sin(t*PI)
       }else{
          const raise=ease(u/(m.scramble?.57:.81))
          foot.y=m.start.y+rise*(m.down?1-raise:raise)+.112*sin(t*PI)
@@ -571,6 +575,7 @@ export function expedition(scene,heads,space){
           const base=max(a.base??0,delta<0&&lower<foot.y+.36?lower:-Infinity)
           if(foot.y<=base){
              e.grip=null;foot.y=base;cooldown=.15;resetMotion()
+             if(a.block?.landing&&forward<-.2)e.steady=-1
           }
        }
        }

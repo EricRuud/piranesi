@@ -270,6 +270,7 @@ const labels={
  toHive:'Space  ·  Swim to the hive',approaching:'Space  ·  Stop',besideHive:'Space  ·  Look up at the hive',
  home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
  rail:'Space  ·  Hang from rail',traverse:'A / D  ·  Traverse     W / S  ·  Up / Down     Space  ·  Drop',
+ storey:'E  ·  Climb higher     Space  ·  Descend',
  descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
  wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',
  downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',
@@ -277,7 +278,7 @@ const labels={
 }
 const touchLabels={
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
- rail:'Hang from rail',traverse:'Let go',
+ rail:'Hang from rail',traverse:'Let go',storey:'Descend',
  home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
  grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',
  rim:'Climb out',rubble:'Scramble',step:'Vault',vault:'Pulling up'
@@ -291,7 +292,7 @@ function route(){
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse','rim','rubble','step'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','wall','climbing','traverse','rim','rubble','step','storey'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return

@@ -457,6 +457,30 @@ test('the narrow coping under a barrel vault steadies a forward run but allows a
  }
 })
 
+test('a loggia offers a second ascent with E and separate, reversible storeys with Space',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='six')
+ const down={action:'press',forward:-1,sprint:true}
+ for(const dt of [1/15,1/60]){
+   const start=()=>walkFrom(space,walker,hall,-6.2,-6,Math.PI/2,14,dt)
+   for(const forward of [0,1]){
+      const run=start()
+      const high=run(14,{action:'grab',grapple:true,forward,sprint:true})
+      assert.equal(high.near,'descend')
+      assert.equal(high.y,21.024)
+      const low=run(6,down)
+      assert.equal(low.y,13.1755)
+      assert.equal(low.near,'storey')
+      assert.equal(run(8,down).y,0)
+   }
+   const run=start()
+   run(4,{action:'grab',grapple:true,sprint:true})
+   const low=run(4,{forward:1,sprint:true})
+   assert.equal(low.near,'storey')
+   assert.equal(run(8,down).y,0)
+ }
+})
+
 test('the incoming tide floats a swimmer out from under the gallery and within reach of its lip',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const hall=atlas.find(h=>h.kind==='s2')

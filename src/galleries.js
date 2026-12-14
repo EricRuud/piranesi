@@ -119,8 +119,8 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
          round(x,y+dy,z,r*w,d,accent)
       if(r>.39)put(foliage,M.statue,x,y+height-r*1.435,z,r*.939,r*.924,r*.939,accent)
    }
-   const pier={x,z,r:1.27*r,min:y-.12,max:y+height,climb:y+height}
-   if(y<5)blocks.push(pier)
+   const pier={x,z,r:1.27*r,min:y||-.12,max:y+height,climb:y+height}
+   blocks.push(pier)
    return pier
  }
  const roundel=(o,i,b,y,c)=>stone(annulus(o,i,b),0,y,0,1,1,1,c)
@@ -263,17 +263,40 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
  }else if(style==='loggia'){
     for(let s of [-1,1]){
        const x=s*8.39
-       for(let j=-3;j<=3;j++){
-         const z=6*j
-         if(j===0)continue
-         pillar(x,z,0,9.829,.491,0xb79377)
-         if(j!==-1&&j!==3)arcade(x,9.83,z+3,2.499,PI/2)
-         pillar(x,z,13.139,4.664,.33,0xb79377)
-         if(j!==-1&&j!==3)arcade(x,17.804,z+3,2.553,PI/2)
-       }
        for(let t of [-1,1]){
-         box(s*10.056,12.896,12.18*t,4.51,.559,13.34,pearl)
-         box(s*10.056,20.81,12.18*t,4.51,.428,13.34,pearl)
+         // Stop short of the four great shafts and their stacked figures.
+         // Above them, the higher course follows the inside of the vault.
+         const low={x:8.55*s,z:12.18*t,w:1.38,d:6.67,bottom:12.6165,top:13.1755}
+         const high={x:8.023*s,z:12.18*t,w:.74,d:6.67,bottom:20.596,top:21.024}
+         for(const deck of [low,high]){
+            decks.push(deck)
+            box(deck.x,(deck.bottom+deck.top)/2,deck.z,2*deck.w,deck.top-deck.bottom,2*deck.d,pearl)
+         }
+         for(let j=1;j<=3;j++){
+            const z=t*6*j
+            const first=pillar(x,z,0,9.829,.491,0xb79377)
+            const next=pillar(x,z,low.top,17.804-low.top,.33,0xb79377)
+            const offset=t*(j===3?-1:1)
+            landing(first,low,7.14*s,z+offset*.94,s,0,.435)
+            landing(next,high,7.23*s,z,s,0,.795)
+            first.landing.above=next
+            next.landing.below=first.landing.end
+            for(const [y,deck] of [[9.829,low],[17.804,high]]){
+               const edge=deck.x-s*deck.w
+               box(x,y+(deck.bottom-y)*.5,z,.873,deck.bottom-y,.93,pearl)
+               // Stepped brackets carry the projecting lip.
+               for(let k=0;k<7;k++){
+                  const length=(Math.abs(x-edge)-.4)*k/6+.4
+                  const side=deck===low?offset*.94*k/6:0
+                  box(x-s*(length-.4)*.5,y+.09+.183*k,z+side/2,length+.4,.197,1.03+Math.abs(side),k%2?vein:pearl)
+               }
+               box(edge+s*.229,(y+1.22+deck.bottom)/2,deck===low?z+offset*.94:z,.46,deck.bottom-y-1.22,.864,pearl)
+            }
+            if(j<3){
+               arcade(x,9.83,z+t*3,2.499,PI/2)
+               arcade(x,17.804,z+t*3,2.553,PI/2)
+            }
+         }
        }
        arcade(x,9.83,0,5.49,PI/2)
        arcade(x,17.804,0,5.49,PI/2)

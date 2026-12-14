@@ -84,7 +84,7 @@ export function arcadeHold(b,dx,dz){
  const {end,deck}=b.landing
  // A brief view down the gallery makes the new route legible.
  const yaw=deck.d>deck.w?(end.z>deck.z?0:Math.PI):sign(end.x)*Math.PI/2
- return {block:b,angle:atan2(dx,dz),width:.12,height:b.climb,end,outlook:{yaw,pitch:-.18}}
+ return {block:b,angle:atan2(dx,dz),base:max(0,b.min),width:.12,height:b.climb,end,outlook:{yaw,pitch:-.18}}
 }
 
 // Turn to the open side of the pier before the arch begins. Climb
@@ -106,9 +106,13 @@ export function arcadeFace(r,y){
 
 export function arcadeReturn(b,p,y){
  if(abs(y-b.climb)>.084)return null
- const {dx,dz,end}=b.landing
+ const {dx,dz,end,above,below}=b.landing
  if(hypot(p.x-end.x,p.z-end.z)>.97)return null
- const r=arcadeHold(b,dx,dz)
+ const r=below?arcadeHold(b,b.x-below.x,b.z-below.z):arcadeHold(b,dx,dz)
+ if(above&&hypot(p.x-above.x,p.z-above.z)<1.68){
+    r.next=arcadeHold(above,above.x-p.x,above.z-p.z)
+    arcadeFace(r.next,y)
+ }
  arcadeFace(r,b.climb-1.51)
  return r
 }

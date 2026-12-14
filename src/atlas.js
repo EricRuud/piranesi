@@ -1,0 +1,113 @@
+// x increases to the east, z to the south. A coordinate is an interpretation,
+// while the notes identify the textual anchors for each room.
+export const span = 48
+// The First Vestibule has one great stair up. Leave the opposite
+// corner open between the two guardians of the south-east.
+export function sideStair(h,side){
+  return h.name.includes('Vestibule')&&h.kind!=='ruin'&&(h.kind!=='bulls'||side<0)
+}
+export const atlas = [
+  [-2,-2,'Ninth Vestibule','Three tides ascend the stairs in succession. The Woman carrying a Beehive stands fifteen metres up the western wall.','tides'],
+  [0,0,'First Vestibule','Eight nine-metre Minotaurs guard the origin of the House. Look between the pair at the south-east corner.','bulls'],
+  [-1,0,'First Western Hall','Two Horned Giants struggle free of the wall on either side of the eastern door.','giants'],
+  [0,-1,'First Northern Hall','A winged horse and its colt face an old man holding a model ship. Crows descend from the high statues.','horse'],
+  [0,-2,'Second Northern Hall','The Angel caught on a rose bush conceals a collection of journals in the north-east corner.','journals'],
+  [0,-3,'Third Northern Hall','A bed among the statues, beneath a sky full of birds. A boy raises a pair of cymbals.','bed'],
+  [0,-5,'Fifth Northern Hall','The Gorilla rests on its knuckles. Its expression suggests both endurance and peace.','ape'],
+  [-3,-2,'Third North-Western Hall','The small red biscuit tin and the carefully sorted bones lie in a niche.','tin'],
+  [-4,-2,'Fourth North-Western Hall','At the western threshold, the Faun raises a finger to his lips. Beyond him is the Fifth North-Western Hall.','faun'],
+  [-6,-2,'Sixth North-Western Hall','Rooks gather to feed. A yellow slash marks a doorway. Faint white directions cross the paving nearby.','rooks'],
+  [-7,-2,'Twenty-Fourth Vestibule','A bank of marble pebbles partly blocks the descending stairs. Someone carried the whitest stones to the north-east corner.','beach'],
+  [-4,0,'Fourth Western Hall','A fox presides over a lesson in the north-west corner. Below the pavement a yellow leaf floats on the tide.','fox'],
+  [-6,0,'Sixth Western Hall','Birds crowd the shoulders of the statues and the high cornices.','flock'],
+  [-2,1,'Second South-Western Hall','An empty plinth marks a place of regular meetings.','meeting'],
+  [-3,1,'Third South-Western Hall','The first entries in the unfinished catalogue of statues were made in these halls.','catalogue'],
+  [1,-2,'Second North-Eastern Hall','The birds alight on three pairs of carvings, from a Trumpeter and a Ship to a child with a flower and a sack of grain.','trumpet'],
+  [2,0,'Derelict Halls','East of the Minotaurs the upper storeys have begun to fall. Shafts of light reach the broken pavement.','ruin'],
+  [19,0,'Drowned Halls','The tides cannot reach these freshwater lakes. Water lilies mark the shallows above the broken masonry.','lake'],
+  [0,38,'Thirty-Eighth Southern Hall','Look for the Elephant carrying a Castle. The route to the Coral Halls runs south and west from here.','south'],
+  [-1,39,'Coral Halls','The sea is long gone. Branches of coral still grow like antlers from the stone figures.','coral'],
+  [-37,36,'Forty-Third Vestibule','A film of water reaches the albatross nest. Visit the pair after the egg hatches, or go below at the lowest ebb to see what the sea leaves behind.','nest'],
+  [-52,0,'Fifty-Second Western Hall','Golden light falls on the Woman with a Dish.','gold'],
+  [-88,0,'Eighty-Eighth Western Hall','Herring gulls nest among the statues. Strips of paper are woven into their nests.','gulls'],
+  [-192,0,'192nd Western Hall','In this windowless hall a crowd of statues turns towards a single moonlit door in the east.','moon'],
+  [-1,-2,'Eighth Vestibule','A place for fishing from the steps. Seven fish, four lobsters and an old bucket trap lie by the water.','fish'],
+  [1,1,'First South-Eastern Hall','The eastern light pales as the first fallen blocks appear.','east'],
+  [-1,-1,'First North-Western Hall','The way west winds through these halls.','nw'],
+  [-2,-1,'Second North-Western Hall','Another doorway opens north towards the joining tides.','nw2'],
+  [-5,-2,'Fifth North-Western Hall','Look back to the eastern door for the Faun.','nw5'],
+  [-8,-2,'Eighteenth North-Western Hall','Beyond the marble beach lies a hall of fresh water.','water'],
+  [-37,37,'Thirty-Seventh South-Western Hall','The Forty-Third Vestibule gives access to the sea beneath this hall.','sw'],
+  [-1,1,'First South-Western Hall','One of the first halls of the catalogue.','sw1'],
+  [0,1,'First Southern Hall','The long southern passage leads towards the coral.','s1'],
+  [0,2,'Second Southern Hall','The Sixth Vestibule brings the waters here.','s2'],
+  [1,2,'Sixth Vestibule','The southern flood climbs this stair.','six'],
+  [0,-8,'Eighth Northern Hall','Strong tides reach this hall from two directions.','n8'],
+  [-1,-8,'Tenth Vestibule','The northern waters enter here.','ten'],
+  [1,-8,'Twelfth Vestibule','Here the eastern tide climbs the stairs.','twelve'],
+  [-3,2,'Twenty-Second Vestibule','A tide from here can be heard in the south-western halls.','twentytwo'],
+  [20,-20,'Twentieth North-Eastern Hall','A broken ceiling has changed the weather.','ruin'],
+  [18,18,'Eighteenth South-Eastern Hall','Look across the open court to a distant bank of windows.','court'],
+  [12,12,'Twelfth South-Eastern Hall','The doorway leads into the Seventeenth Vestibule.','flight'],
+  [12,13,'Seventeenth Vestibule','The birds spiral into the air like smoke from a chimney.','swirl'],
+  [0,19,'Nineteenth Southern Hall','The Hierophant stands among the southern statues.','hierophant'],
+  [6,6,'Sixth South-Eastern Hall','One empty plinth has become a resting place.','child'],
+  [-14,14,'Fourteenth South-Western Hall','The northern alcove is a place of remembrance.','alcove'],
+  [-45,0,'Forty-Fifth Vestibule','Sea life has made a home of the western steps.','mussels'],
+  [-77,0,'Seventy-Eighth Vestibule','Falling stone gathers at the base of the stairs.','ruin'],
+  [21,-21,'Twenty-First North-Eastern Hall','Clouds gather where the roof once stood.','ruin'],
+  [19,19,'Nineteenth South-Eastern Hall','A second Gardener attends to the rose bush.','pruning']
+].map(([x,z,name,note,kind])=>({x,z,name,note,kind}))
+const index=new Map(atlas.map(h=>[h.x+','+h.z,h]))
+const words='Zero First Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth Eleventh Twelfth Thirteenth Fourteenth Fifteenth Sixteenth Seventeenth Eighteenth Nineteenth Twentieth'.split(' ')
+export function hall(x,z){
+  const named=index.get(x+','+z)
+  if(named)return named
+  const d=Math.abs(x)+Math.abs(z)
+  const n=words[d] || d+([11,12,13].includes(d%100)?'th':({1:'st',2:'nd',3:'rd'}[d%10]||'th'))
+  const direction=z===0?(x<0?'Western':'Eastern'):(z<0?'North':'South')+(x===0?'ern':x<0?'-Western':'-Eastern')
+  const uncharted=x&&z?direction+' Gallery · '+Math.abs(x)+(x>0?'E':'W')+' '+Math.abs(z)+(z>0?'S':'N'):n+' '+direction+' Hall'
+  const kind=(x>=17&&x<=23&&Math.abs(z)<4)?'lake':x>1&&Math.abs(z)<5?'ruin':z>=39&&x<0&&x>-8?'coral':'hall'
+  return {x,z,name:kind==='lake'?'Drowned Halls':kind==='coral'?'Coral Halls':uncharted,kind,note:'An unrecorded stretch of the House. The route and numbering here are conjectural.'}
+}
+export function at(x,z){return hall(Math.round(x/span),Math.round(z/span))}
+export const cycle=180
+// Inferred dry routes. The sea still moves beneath the paving stones.
+// The full ninth-vestibule spring tide remains the reference clock.
+const highGround=new Set(['bed','child','alcove','tin','meeting','catalogue','rooks','fox','hierophant','water','court'])
+export const sheltered=kind=>highGround.has(kind)
+export function tide(t,kind){
+  if(kind==='lake'||kind==='coral')return {height:kind==='lake'?1.45:-9,name:kind==='lake'?'Still water':'Dry hall',surge:0}
+  t=((t%cycle)+cycle)%cycle
+  const rise=(a,b)=>{let u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)}
+  const first=rise(32,72),second=rise(83,101),third=rise(108,120)
+  const swell=second*(1-rise(104,115))+.94*third*(1-rise(121,136))
+  const h=-1.85+2.08*first+2.65*second+14*third-16.1*rise(122,144)-2.63*rise(144,180)
+  if(kind==='nest'){
+    // The wind exposes the lower pavement before the albatross arrives.
+    // Keep the receding and returning halves joined across midnight.
+    const retreat=1.-rise(22,56)+rise(146,180)
+    const level=.048-.11*Math.log1p(Math.exp((.048-h)/.11))-6.48*retreat
+    return {height:level,name:level<=-8?'Lowest tide':h>0?'Shallow wash':t<32?'Low tide':t<72?'Eastern tide':'Ebb tide',surge:0}
+  }
+  if(sheltered(kind))return {height:-2.35+2.61*Math.tanh((h+1.85)/28),name:'Dry hall',surge:0}
+  return {height:h,name:t<32?'Low tide':t<83?'Eastern tide':t<108?'Western tide':t<120?'Northern tide':t<130?'Joined tides':'Ebb tide',surge:swell}
+}
+
+// A single planar reflection is shared by the visible halls. Approaching
+// an arch, interpolate the waterline on both sides of that threshold.
+export function localTide(t,h,pos){
+ const here=tide(t,h.kind)
+ if(h.kind==='lake'||h.kind==='coral')return here
+ const x=pos.x-h.x*span,z=pos.z-h.z*span
+ const across=Math.abs(x)>Math.abs(z)
+ const d=Math.abs(across?x:z)
+ if(d<=19)return here
+ const next=hall(h.x+(across?Math.sign(x):0),h.z+(across?0:Math.sign(z)))
+ if(next.kind==='lake'||next.kind==='coral')return here
+ if(sheltered(h.kind)===sheltered(next.kind)&&h.kind!=='nest'&&next.kind!=='nest')return here
+ const there=tide(t,next.kind)
+ const u=Math.min(.5,(d-19)/10)
+ const f=u*u*(3-2*u)
+ return {...here,height:here.height+(there.height-here.height)*f,surge:here.surge+(there.surge-here.surge)*f}
+}

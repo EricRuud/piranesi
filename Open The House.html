@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open The House</title>
+<style>
+  body { min-height: 100dvh; margin: 0; display: grid; place-content: center;
+    text-align: center; background: #f2e3c5; color: #2a2016; font: italic 18px Baskerville, Georgia, serif }
+  a { color: #8b321d }
+</style>
+<main>
+  <h1>The House</h1>
+  <p><a href="./The%20House.html">Enter the Ninth Vestibule</a></p>
+  <p>For offline use, open this file in your browser from Finder.</p>
+</main>
+<script>
+  if (location.protocol === 'file:' || location.hostname === '127.0.0.1' ||
+      location.hostname === 'localhost') location.replace(document.querySelector('a').href)
+</script>
+</html>

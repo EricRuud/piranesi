@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: piranesi
+    runtime: static
+    buildCommand: npm run build && npm test && node tools/publish.mjs dist
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    headers:
+      - path: /assets/*.gz
+        name: Content-Type
+        value: application/octet-stream
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=3600
+      - path: /vendor/*
+        name: Cache-Control
+        value: public, max-age=86400
+      - path: /views/*.jpg
+        name: Cache-Control
+        value: public, max-age=3600

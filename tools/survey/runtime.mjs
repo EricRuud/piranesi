@@ -1,0 +1,194 @@
+// Exercise the offline bundle with simulated input, DOM and WebGL. The
+// generated shader strings include Three's WebGL2 headers and defines.
+import fs from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import assert from 'node:assert/strict'
+const html=fs.readFileSync('The House.html','utf8')
+const code=html.split('<script>')[1].split('</script>')[0]
+const js=JSON.parse(code.split(';const js=')[1].split(';\nconst imports={}')[0])
+const dir=fs.mkdtempSync(join(tmpdir(),'three-house-'))
+process.on('exit',()=>fs.rmSync(dir,{recursive:true,force:true}))
+const url=pathToFileURL(dir+'/').href
+for(const [name,src] of Object.entries(js)){
+ assert.match(name,/^(src|vendor)\/[a-zA-Z0-9/._-]+\.js$/)
+ assert.ok(!name.includes('..'))
+ fs.mkdirSync(dir+'/'+name.slice(0,name.lastIndexOf('/')),{recursive:true})
+ fs.writeFileSync(dir+'/'+name,src.replaceAll('"house:', '"'+url))
+}
+let count=0,prog=[]
+let enums=new Map()
+const gl=new Proxy({
+  getContextAttributes:()=>({alpha:false}),
+  getExtension:()=>null,
+  getParameter(v){
+   if(v===gl.VERSION)return 'WebGL 2.0'
+   if(v===gl.SCISSOR_BOX||v===gl.VIEWPORT)return [0,0,1200,800]
+   return 16
+  },
+  getShaderPrecisionFormat:()=>({precision:23}),getProgramParameter(a,p){return p===gl.LINK_STATUS?true:0},
+  getProgramInfoLog:()=>'',getShaderInfoLog:()=>'',getShaderParameter:()=>true,
+  createProgram(){let p=[];prog.push(p);return p},
+  createShader:k=>({k}),shaderSource(sh,s){sh.source=s},attachShader(p,s){p.push(s.source)},
+  drawElementsInstanced(){count++},drawElements(){count++},drawArrays(){count++},
+},{get(o,k){if(k in o)return o[k];if(k.toUpperCase()===k){if(!enums.has(k))enums.set(k,enums.size+1);return enums.get(k)}
+  return ()=>({})}})
+class Element{
+ set innerHTML(v){this.children=[]}
+ constructor(){this.width=1;this.height=1;this.style={};this.classList={toggle(){}};this.children=[];this.dataset={};this.value='';this.hidden=true}
+ addEventListener(k,handler){if(k==='load')setTimeout(()=>handler.call(this),1)}
+ removeEventListener(){} getContext(n){return n==='2d'?{createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}:gl}
+ setAttribute(){} querySelector(){return this} querySelectorAll(){return []} remove(){} append(a){this.children.push(a)} scrollIntoView(){}showModal(){this.open=true}close(){this.open=false}
+}
+const els=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]))
+global.document={getElementById:n=>els[n],createElement:()=>new Element(),createElementNS:()=>new Element()}
+Object.assign(global,{self:global,window:global,devicePixelRatio:1,innerWidth:1200,innerHeight:800,ProgressEvent:class{},assets:JSON.parse(code.split(';const js=')[0].slice('window.assets='.length))})
+let frame
+global.requestAnimationFrame=cb=>frame=cb
+await import(url+'src/main.js')
+for(let j=0;j<300&&!frame;j++)await new Promise(r=>setTimeout(r,50))
+if(!frame){console.log('FAIL',els.loading.textContent);process.exit(1)}
+let t=performance.now()
+function tick(){t+=17;frame(t)}
+console.log(els.room.textContent,els.stage.textContent,count)
+window.onkeydown({code:'KeyW'});for(let i=0;i<890;i++)tick()
+window.onkeyup({code:'KeyW'})
+console.log('walked to',els.room.textContent)
+assert.notEqual(els.room.textContent,'Ninth Vestibule')
+let total=0
+for(let i=0;i<els.list.children.length;i++){
+ els.atlas.onclick();els.list.children[i].onclick()
+ const views=els.vantage.children.map(child=>child.value)
+ assert.equal(views[0],'middle')
+ for(const view of views){
+   if(!els.book.open){els.atlas.onclick();els.list.children[i].onclick()}
+   els.vantage.value=view;els.travel.onclick();tick()
+   assert.equal(els.room.textContent,els.list.children[i].textContent)
+   total++
+ }
+}
+console.log(total,'atlas views')
+els.atlas.onclick();els.list.children[20].onclick()
+els.vantage.value=els.vantage.children.find(item=>item.textContent.includes('lowest tide')).value
+els.travel.onclick();tick();els.water.onclick()
+assert.equal(els.chartRoom.textContent,'Forty-Third Vestibule')
+assert.match(els.status.textContent,/Lowest tide/)
+assert.match(els.referenceNote.textContent,/dashed line/)
+els.clock.oninput({target:{value:'122'}})
+assert.match(els.status.textContent,/Shallow wash/)
+els.book.close();tick()
+els.water.onclick();els.winter.onclick()
+assert.equal(els.winter.textContent,'Leave winter')
+els.book.close()
+for(let i of [0,20,3,27,5,23,17,18,48]){
+ els.atlas.onclick();els.list.children[i].onclick();els.travel.onclick();tick()
+}
+els.water.onclick();els.winter.onclick();els.book.close();tick()
+assert.equal(els.winter.textContent,'Enter winter')
+els.water.onclick();els.clock.value=121;els.clock.oninput({target:els.clock});els.pause.onclick();for(let i=0;i<6;i++)tick()
+console.log('rooms',els.list.children.length,'tide',els.stage.textContent,'shaders',prog.length,'draws',count)
+els.book.close()
+const restored=els.room.textContent
+els.tour.onclick()
+let visited=new Set()
+for(let i=0;i<1100;i++){
+ t+=79;frame(t);visited.add(els.room.textContent)
+ if(i===460){
+   const room=els.room.textContent
+   window.onkeydown({code:'KeyP'});tick()
+   const draws=count
+   for(let j=0;j<220;j++){t+=79;frame(t)}
+   assert.equal(count,draws)
+   assert.equal(els.room.textContent,room)
+   window.onkeydown({code:'Escape'});tick()
+   assert.equal(els.room.textContent,room)
+   assert.ok(count>draws)
+ }
+}
+if(els.room.textContent!==restored||visited.size<8)throw Error('Tour did not restore the camera')
+console.log('guided visit',visited.size,'rooms, restored',restored)
+window.onkeydown({code:'KeyV'})
+for(let i=0;i<150;i++){t+=78;frame(t)}
+window.onkeydown({code:'KeyD'})
+for(let i=0;i<90;i++)tick()
+window.onkeyup({code:'KeyD'})
+if(els.room.textContent!=='Ninth Vestibule')throw Error('Tour failed to yield control')
+console.log('exploring after tour',els.room.textContent)
+const {plates}=await import(url+'src/plates.js')
+const {atlas}=await import(url+'src/atlas.js')
+for(const [name,[,[index,,,,,,,,,snow]]] of Object.entries(plates)){
+  window.location={hash:'#'+name}
+  window.onhashchange()
+  tick()
+  assert.equal(els.room.textContent,atlas[index].name,name)
+  assert.equal(els.winter.textContent,snow?'Leave winter':'Enter winter',name)
+}
+console.log(Object.keys(plates).length,'gallery links opened')
+assert.equal(els.pictures.children.length,Object.keys(plates).length)
+window.onkeydown({code:'BracketRight'});tick()
+assert.equal(els.room.textContent,atlas[0].name)
+window.onkeydown({code:'BracketLeft'});tick()
+assert.equal(els.room.textContent,atlas[23].name)
+els.help.onclick()
+assert.equal(els.pictures.value,'Moon')
+els.pictures.value='Nacre'
+els.picture.onclick();tick()
+assert.equal(els.room.textContent,atlas[1].name)
+assert.equal(els.book.open,false)
+console.log('picture controls and both wrap directions checked')
+const width=els.world.width
+for(const touch of [false,true]){
+  const hidden=els.hud.hidden
+  if(touch){els.help.onclick();els.still.onclick()}
+  else window.onkeydown({code:'KeyP'})
+  tick()
+  assert.ok(els.world.width>width)
+  assert.ok(els.hud.hidden)
+  const before=count
+  for(let i=0;i<30;i++)tick()
+  assert.equal(count,before)
+  if(touch)els.world.onpointerdown({})
+  else window.onkeydown({code:'KeyP'})
+  tick()
+  assert.equal(els.world.width,width)
+  assert.equal(els.hud.hidden,hidden)
+  assert.ok(count>before)
+}
+console.log('high-resolution still view holds and resumes by key and touch')
+function land(key){
+  window.location={hash:'#'+key};window.onhashchange();tick()
+}
+function press(code,n=1){
+ window.onkeydown({code})
+ for(let j=0;j<n;j++)tick()
+ window.onkeyup({code})
+}
+for(const [key,pattern] of [['Chalk',/White and blue/],['Stones',/Marble letters/]]){
+ land(key);press('KeyF');assert.equal(els.speech.hidden,false,key)
+ assert.match(els.who.textContent,pattern);press('Escape')
+}
+land('Visitor')
+press('KeyW',48);press('KeyF')
+assert.equal(els.speech.hidden,false,els.action.textContent)
+assert.match(els.words.textContent,/echo/)
+assert.match(els.answers.children[2].textContent,/name/)
+press('Digit3');assert.match(els.words.textContent,/stones/)
+press('Digit1');press('Escape')
+assert.ok(els.speech.hidden)
+for(const [key,n] of [['Niche',421],['Ascent',694]]){
+ land(key);press('KeyW',39)
+ assert.match(els.action.textContent,/Climb/,key)
+ press('Space')
+ assert.match(els.action.textContent,/Drop/,key)
+ press('KeyW',n)
+ assert.match(els.action.textContent,/Descend/,key+' '+els.action.textContent)
+ press('Space',56)
+ assert.match(els.action.textContent,/Drop/,key)
+ press('Space')
+}
+press('KeyC')
+assert.ok(els.action.hidden)
+press('KeyC')
+console.log('walk, messages, dialogue memory, both ascents, descents and lens switch checked')
+if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(prog))

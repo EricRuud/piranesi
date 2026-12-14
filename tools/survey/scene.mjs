@@ -1,0 +1,134 @@
+import {weather} from '../../src/vapour.js'
+import {focus} from '../../src/walk.js'
+import {outsidePass} from '../../src/sea.js'
+// Serialize the actual Three.js geometry and shaders for a noninteractive render.
+import fs from 'node:fs'
+import {join} from 'node:path'
+import {views} from './views.mjs'
+const dir=process.env.SURVEY_TMP
+const [viewName,...args]=process.argv.slice(2)
+if(!dir)throw Error('Use tools/survey/capture.mjs')
+
+const root='file://'+process.cwd()+'/'
+const [T,{loadStone,replacements},{uniforms:U,setupLight,lightField},{world},{sea,needsReflection},{atlas,tide},{life}]=await Promise.all(['vendor/three.module.min','src/load','src/light','src/house','src/sea','src/atlas','src/life'].map(a=>import(root+a+'.js')))
+global.window={assets:{}}
+global.ProgressEvent=class{}
+for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a))window.assets[a]='data:application/octet-stream;base64,'+fs.readFileSync('assets/'+a).toString('base64')
+T.TextureLoader.prototype.loadAsync=async url=>new T.Texture()
+await loadStone()
+await replacements()
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,16/9,.065,245)
+await setupLight(scene)
+const space=world(scene)
+const file=fs.openSync(join(dir,'mesh.dat'),'w');let off=0
+function write(a){const ret=[off,a.byteLength];off+=a.byteLength;fs.writeSync(file,a);return ret}
+// A shot recycles a single Three scene and buffer pool. Only matrices and
+// material state need to change on each exposure.
+const matrices=new WeakMap()
+function attribute(attr){
+ if(!attr)return null
+ const record=matrices.get(attr)
+ if(record?.version===attr.version)return record.buffer
+ const buffer=write(attr.array)
+ matrices.set(attr,{version:attr.version,buffer})
+ return buffer
+}
+const shots=viewName==='sequence'?JSON.parse(fs.readFileSync(join(dir,'queue.json'))):[{args:views[viewName]||args.map(Number),file:process.env.SURVEY_OUT}]
+global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
+const common={geoms:{},mats:{},frames:[]}
+const l=life(scene)
+const cast=process.env.SURVEY_CAST
+let expeditionMode
+let actor,visitor
+if(cast){
+ const {faces,traveller}=await import('../../src/travellers.js')
+ const heads=await faces()
+ if(process.env.SURVEY_PLAY){
+   const {expedition}=await import('../../src/expedition.js')
+   expeditionMode=expedition(scene,heads)
+   cam.fov=52;cam.updateProjectionMatrix()
+ }else{
+ actor=traveller(scene,heads[0])
+ visitor=traveller(scene,heads[1],true)
+ }
+}
+let lastRoom=null
+for(const capture of shots){
+ const [n=0,x=-1.25,y=2.25,z=16,pitch=.105,yaw=0,phase=73,t=7.8]=capture.args
+ const h=atlas[n],w=tide(phase,h.kind)
+ if(lastRoom!==h){
+   if(lastRoom!==null)throw Error('Each set of exposures must stay in the same room')
+   space.enter(h);l.enter(h,!!capture.args[8]);lastRoom=h
+ }
+ cam.position.set(x+h.x*48,y,z+h.z*48)
+ cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
+ const air=weather(h,t,!!capture.args[9]||process.env.SURVEY_WINTER==='1')
+ space.season(air.cold)
+ space.adjust(cam.position,focus[process.env.SURVEY_STOP])
+ if(expeditionMode){
+    const [opts]=JSON.parse(cast)
+    expeditionMode.start(h,x,z,yaw,y)
+    Object.assign(expeditionMode,opts)
+    expeditionMode.foot.y=y
+    expeditionMode.pose(t,cam,yaw,pitch,space.clip)
+    cam.updateMatrixWorld()
+ }else if(cast){
+   const [a,b]=JSON.parse(cast)
+   for(const [obj,m] of [[actor,a],[visitor,b]]){
+     obj.root.visible=!!m
+     if(m){
+       obj.root.position.set(h.x*48+m.x,m.y,h.z*48+m.z)
+       obj.root.rotation.y=m.a
+       obj.pose({time:t,...m})
+     }
+   }
+ }
+ const refreshShadow=l.update(t,w,air.cold,phase)
+ scene.updateMatrixWorld()
+ let data={reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ if(expeditionMode)data.walker=U.walker.value.toArray()
+ let mirror=cam.clone();mirror.position.y=2*w.height-cam.position.y;mirror.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ');mirror.updateMatrixWorld()
+ data.mirror=mirror.matrixWorldInverse.elements;data.mirrorEye=mirror.position.toArray()
+ const light=new T.OrthographicCamera(-40,40,40,-40,.1,170),c=new T.Vector3(48*h.x,8,48*h.z)
+ light.position.copy(c).addScaledVector(U.sun.value,85)
+ light.lookAt(c);light.updateMatrixWorld()
+ data.light=light.projectionMatrix.clone().multiply(light.matrixWorldInverse).elements
+ // Apply the same bounding sphere tests as Three's WebGLRenderer. Match
+ // each exposure independently, including the mirrored camera below the sea.
+ const passes=[light,mirror,cam].map(c=>new T.Frustum().setFromProjectionMatrix(
+    c.projectionMatrix.clone().multiply(c.matrixWorldInverse)))
+ const counts=[0,0,0],tris=[0,0,0]
+ const fixed=new Set()
+ l.visible(false);scene.traverseVisible(m=>fixed.add(m.id));l.visible(true)
+ scene.traverseVisible(m=>{
+  if(!m.isMesh||m.isSprite)return
+  const g=m.geometry,mat=m.material
+  let mask=0
+  for(let j=0;j<3;j++){
+    if(j===0&&!fixed.has(m.id))continue
+    if(j!==0&&outsidePass(m,passes[j],j===1?w.height:null))continue
+    if(m.frustumCulled&&!passes[j].intersectsObject(m))continue
+    mask|=1<<j
+    counts[j]++
+    tris[j]+=((g.index?.count||g.attributes.position.count)/3)*(m.count||1)
+  }
+  if(!mask)return
+  if(!common.geoms[g.id]){
+  const p=g.attributes.position,N=g.attributes.normal,uv=g.attributes.uv,col=g.attributes.color
+  const inter=new Float32Array(p.count*11)
+  for(let i=0;i<p.count;i++)inter.set([p.getX(i),p.getY(i),p.getZ(i),N.getX(i),N.getY(i),N.getZ(i),uv?.getX(i)||0,uv?.getY(i)||0,col?.getX(i)??1,col?.getY(i)??1,col?.getZ(i)??1],i*11)
+  common.geoms[g.id]=[write(inter),write(g.index?new Uint32Array(g.index.array):Uint32Array.from({length:p.count},(_,i)=>i))]
+  }
+  let key=mat.id+':'+!!m.instanceMatrix
+  common.mats[key]=[mat.vertexShader,mat.fragmentShader,Object.keys(mat.defines||{}),!!m.instanceMatrix,mat.side]
+  data.meshes.push([g.id,key,m.matrixWorld.elements.slice(),attribute(m.instanceMatrix),attribute(m.instanceColor),mask])
+ })
+ if(!common.sea){
+  const r={setRenderTarget(){},render(s){if(s!==scene)common.sea=s.children[0].material.fragmentShader}}
+  sea(r,scene,cam).draw(w)
+ }
+ if(process.env.SURVEY_PROFILE)console.log(capture.file,'draw calls',counts,'triangles',tris)
+ common.frames.push(data)
+}
+fs.closeSync(file)
+fs.writeFileSync(join(dir,'shot.json'),JSON.stringify(common))

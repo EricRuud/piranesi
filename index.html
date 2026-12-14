@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#efe3c7">
+<title>The House · Piranesi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="Explore the House. Drag to look around, walk with WASD, use Space to climb, and F to interact."></canvas>
+<div id="hud">
+<header>
+  <div class="insignia">
+    <svg viewBox="0 0 48 58"><path d="M2 52h44M5 48h38M8 44V24a16 16 0 0 1 32 0v20M12 44V24a12 12 0 0 1 24 0v20M5 24h10m18 0h10M5 27h10m18 0h10M24 0v12M20 4h8M2 44h12m20 0h12M14 37q5-4 10 0t10 0M14 42q5-4 10 0t10 0"/><circle cx="24" cy="25" r="4"/></svg>
+    <div><span class="caps" id="level">The House · Middle Halls</span><h1 id="room">Ninth Vestibule</h1></div>
+  </div>
+  <div id="compass"><svg viewBox="0 0 220 32"><defs><linearGradient id="fade"><stop stop-color="#3a2515" stop-opacity="0"/><stop offset=".5" stop-color="#3a2515"/><stop offset="1" stop-color="#3a2515" stop-opacity="0"/></linearGradient></defs><path d="M0 18H89M131 18H220" stroke="url(#fade)"/><path d="M30 15v6m12-5v4m12-4v4m12-6v8m12-6v4m64-4v4m12-6v8m12-6v4m12-4v4m12-5v6"/><path d="m107 3 3 3 3-3-3-3z" fill="currentColor"/></svg><span id="bearing">N</span></div>
+  <nav>
+    <button id="atlas" title="Atlas of the House (M)" aria-label="Atlas of the House"><svg viewBox="0 0 24 24"><path d="m2.5 5 6-2 7 2 6-2v16l-6 2-7-2-6 2zM8.5 3v16m7-14v16"/></svg><span>Atlas</span></button>
+    <button id="mode" aria-label="Switch walking and free camera" aria-pressed="true" title="Free camera (C)"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="M4 12l3-4 6-1 4 5h4M13 7l-3 8 5 2 1 5M10 15l-3 5-4 1"/></svg></button>
+    <button id="tour" aria-label="Toggle guided visit" aria-pressed="false" title="Guided visit (V)"><svg viewBox="0 0 24 24"><path id="tourIcon" d="M6 4l13 8-13 8z"/></svg></button>
+    <button id="sound" aria-label="Ambient sound" aria-pressed="false" title="Ambient sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="speaker" d="m16 10 5 5m0-5-5 5"/></svg></button>
+    <button id="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
+  </nav>
+</header>
+<button id="objective" hidden title="Open the atlas"><span id="arrow">↑</span><span><span id="aim"></span><small id="destination"></small></span></button>
+<button id="action" hidden></button>
+<section id="speech" hidden aria-live="polite">
+ <button id="leave" aria-label="Leave" title="Leave (Esc)">×</button>
+ <div id="who" class="caps"></div>
+ <p id="words"></p>
+ <div id="answers"></div>
+</section>
+<footer>
+  <button id="water" title="Table of tides (T)" aria-label="Open table of tides">
+    <svg viewBox="0 0 38 38"><path d="M2 19q4-4 8 0t8 0 8 0 8 0M2 25q4-4 8 0t8 0 8 0 8 0M2 31q4-4 8 0t8 0 8 0 8 0M10 14a8 8 0 0 1 16 0"/></svg>
+    <div><span id="stage">Eastern tide</span><span id="height" class="caps"></span></div>
+  </button>
+  <div id="guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span><svg viewBox="0 0 22 25"><rect x="4" y="1" width="14" height="22" rx="7"/><path d="M11 5v5"/></svg> Drag to look</span><span id="flyGuide"><kbd>Q</kbd><kbd>E</kbd> Down / up</span><span id="walkGuide"><kbd>⇧</kbd> Run &nbsp; <kbd>C</kbd> Camera</span></div>
+  <button id="help" aria-label="Controls" title="Controls (?)">?</button>
+</footer>
+<div id="touch"><button id="sprint">⇧</button><button id="down">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
+</div>
+<dialog id="book">
+  <button class="close" aria-label="Close">×</button>
+  <section id="map" hidden>
+    <div class="caps">Tab. I &ensp; · &ensp; Catalogue</div><h2>Atlas of the Halls</h2>
+    <div class="spread"><div id="list"></div><article><div id="plan"></div><h3 id="title"></h3><p id="notes"></p><div class="travel"><select id="vantage" aria-label="Choose a view"></select><button class="action" id="travel">Travel &nbsp; →</button></div></article></div>
+  </section>
+  <section id="table" hidden>
+    <div class="caps" id="chartRoom">Ninth Vestibule</div><h2>Table of Tides</h2>
+    <p id="status"></p>
+    <svg viewBox="0 0 360 82" aria-hidden="true"><path d="M0 55h360M0 31h360M0 7h360" stroke-opacity=".15"/><path id="reference" stroke-opacity=".45" stroke-dasharray="3 4"/><path id="plot"/><path id="needle" d="M0 1v80" stroke="#903116"/><circle id="reading" r="2.7" fill="#903116" stroke="none"/></svg>
+    <input id="clock" type="range" min="0" max="179.99" step=".01" aria-label="Time in tide cycle">
+    <div class="row"><button data-time="10">Low</button><button data-time="74">Eastern</button><button data-time="98">Western</button><button data-time="116">Northern</button><button data-time="122">Joined</button></div>
+    <p id="referenceNote" class="small"></p>
+    <div class="seasons"><button class="action" id="pause">Pause tide</button><button class="action" aria-pressed="false" id="winter">Enter winter</button></div>
+  </section>
+  <section id="keys" hidden>
+    <div class="caps">Tab. III &ensp; · &ensp; Field Guide</div><h2>Exploring the House</h2><div class="vignette" aria-hidden="true"></div>
+    <p>Look for gold chevrons on the north arch or beside the western niche in the Ninth Vestibule. Approach the wall and press Space to grip it. Find the visitor beside the empty plinth in the Second South-Western Hall. The atlas offers close views. A named tide sets the clock. Use the tide table to enter winter.</p>
+    <div class="caps shelf">A collection of views</div>
+    <div class="travel"><select id="pictures" aria-label="Choose a picture"></select><button class="action" id="picture">Enter &nbsp; →</button></div>
+    <p class="small">While exploring, press [ or ] to step through these views.</p>
+    <button class="action" id="still">Hold this view &nbsp; P</button>
+    <p class="small">Freeze the scene at higher resolution without the controls. Tap the picture or press P again to return.</p>
+    <dl><dt>Walk / free camera</dt><dd>C</dd><dt>Jump, climb or let go</dt><dd>Space</dd><dt>On a wall</dt><dd>W S to climb · A D sideways</dd><dt>Talk or read</dt><dd>F · 1–5 to reply</dd><dt>Show / hide directions</dt><dd>G</dd><dt>Move</dt><dd>W A S D &nbsp; / &nbsp; touch stick</dd><dt>Look around</dt><dd>Drag or arrow keys</dd><dt>Free camera · descend / rise</dt><dd>Q / E &nbsp; or &nbsp; ↓ / ↑ buttons</dd><dt>Free camera · float</dt><dd>F</dd><dt>Move faster</dt><dd>Shift</dd><dt>Atlas / tides</dt><dd>M / T</dd><dt>Guided visit</dt><dd>V to start or return. Move to take over.</dd><dt>Hide interface</dt><dd>H</dd><dt>Return to entrance</dt><dd>R</dd><dt>Close panel</dt><dd>Esc</dd></dl>
+    <p class="small">An interpretation of Susanna Clarke’s <em>Piranesi</em>. The connections between named halls are imagined where the journal leaves gaps.</p>
+  </section>
+</dialog>
+<div id="loading"><div class="caps">A Capriccio after Piranesi</div><h2>The House</h2><div class="print" aria-hidden="true"></div><p>Opening the doors…</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

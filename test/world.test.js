@@ -1,0 +1,127 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import * as T from '../vendor/three.module.min.js'
+import {atlas,at,hall,span,tide,cycle,sheltered,localTide} from '../src/atlas.js'
+import {loadStone,replacements,models} from '../src/load.js'
+import {world} from '../src/house.js'
+import {setupLight} from '../src/light.js'
+import {life} from '../src/life.js'
+import {sea} from '../src/sea.js'
+import {weather} from '../src/vapour.js'
+
+test('tide cycle is continuous, rises in three stages and leaves the lakes undisturbed',()=>{
+  assert.equal(tide(0).height,tide(cycle).height)
+  for(let i=0;i<=cycle;i+=.25){
+    assert.ok(Math.abs(tide(i).height-tide(i+.25).height)<.55)
+    assert.equal(tide(i,'lake').height,1.45)
+    assert.equal(tide(i,'coral').height,-9)
+  }
+  assert.ok(tide(74).height>0&&tide(74).height<.35)
+  assert.ok(tide(102).height>2&&tide(102).height<3)
+  assert.ok(tide(121).height>15)
+  assert.ok(tide(121,'nest').height>0&&tide(121,'nest').height<.05)
+  for(let i=0;i<=cycle;i+=.5){
+    assert.ok(tide(i,'nest').height<=.05)
+    assert.equal(tide(i,'nest').surge,0)
+  }
+})
+test('wind uncovers the lower pavement and the returning sea spares the nest',()=>{
+  const ebb=t=>tide(t,'nest').height
+  assert.equal(ebb(0),ebb(cycle))
+  assert.ok(ebb(4)<-8&&ebb(22)<-8)
+  assert.ok(ebb(30)>-8&&ebb(30)<-6.22)
+  assert.ok(ebb(36)>-6.22)
+  for(let i=0;i<=cycle;i+=.25){
+    assert.ok(Math.abs(ebb(i)-ebb(i+.25))<.112)
+    assert.ok(ebb(i)<.05)
+  }
+})
+test('atlas coordinates are unique and preserve key adjacencies',()=>{
+  for(const room of atlas)assert.equal(at(room.x*span,room.z*span),room)
+  assert.equal(hall(0,0).kind,'bulls')
+  assert.equal(hall(-1,0).kind,'giants')
+  assert.equal(hall(-2,-2).kind,'tides')
+  assert.equal(hall(-4,-2).kind,'faun')
+  assert.equal(hall(-5,-2).name,'Fifth North-Western Hall')
+  assert.equal(hall(0,-5).kind,'ape')
+})
+test('offline bundle contains loadable sculpts and every imported module',async()=>{
+  const file=await readFile('The House.html','utf8')
+  const script=file.split('<script>')[1].split('</script>')[0]
+  new Function(script)
+  const modules=JSON.parse(script.split(';const js=')[1].split(';\nconst imports={}')[0])
+  for(const [name,src] of Object.entries(modules)){
+    for(const dep of src.matchAll(/from "house:([^"]+)"/g))assert.ok(dep[1] in modules,name+': '+dep[1])
+    assert.doesNotMatch(src,/\bfrom\s*['"]\.\.?(?:\/)/)
+  }
+  global.window={assets:JSON.parse(script.split(';const js=')[0].slice('window.assets='.length))}
+  global.ProgressEvent??=class{}
+  for(const [name,data] of Object.entries(window.assets))
+    assert.ok(Buffer.from(data.split(',')[1],'base64').equals(await readFile('assets/'+name)),name+' has changed. Rebuild.')
+  await loadStone()
+  const orig=models.angel[0]
+  await replacements()
+  assert.notEqual(models.angel[0],orig)
+  for(const [key,sculpts] of Object.entries(models))for(const g of sculpts){
+    g.computeBoundingBox()
+    const small=['loose','relic','folded','monkey','rest','worn'].includes(key)
+    const size=g.boundingBox.getSize(new T.Vector3())
+    if(small){
+       assert.ok(size.y>.03&&size.y<.9&&size.length()>.16,key)
+    }else if(key==='waves')assert.ok(size.y>1.34&&size.x>2,key)
+    else assert.ok(g.boundingBox.max.y>1.5,key)
+    assert.ok(g.attributes.position.count>400)
+    if(g.index)for(const i of g.index.array)if(i>=g.attributes.position.count)assert.fail('Invalid triangle')
+  }
+})
+test('every atlas destination builds, moves and disposes its neighboring rooms',async()=>{
+  const original=T.TextureLoader.prototype.loadAsync
+  T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
+  global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(67,1.6,.065,245)
+  const shadow=await setupLight(scene)
+  T.TextureLoader.prototype.loadAsync=original
+  const space=world(scene),animals=life(scene)
+  const renderer={setRenderTarget(){},render(s,c){s.updateMatrixWorld();c.updateMatrixWorld()}}
+  const water=sea(renderer,scene,cam)
+  water.resize(1280,720)
+  const checked=new WeakSet()
+  for(const h of atlas){
+    space.enter(h);animals.enter(h)
+    const c=new T.Vector3(h.x*span,8,h.z*span)
+    cam.position.copy(c)
+    space.collide(cam.position);space.adjust(cam.position)
+    shadow(renderer,c)
+    for(const phase of [0,73,100,121]){
+      const w=tide(phase,h.kind)
+      const {cold}=weather(h,phase,phase>=100)
+      space.season(cold)
+      animals.update(phase,w,cold,phase);water.draw(w)
+    }
+    assert.equal(scene.children.length,15)
+    scene.traverseVisible(o=>{
+      if(o.matrixWorld.elements.some(a=>!Number.isFinite(a)))assert.fail(h.name)
+      if(o.isInstancedMesh&&o.instanceMatrix.array.some(a=>!Number.isFinite(a)))assert.fail(h.name)
+      if(o.isMesh&&!checked.has(o.geometry)){
+        checked.add(o.geometry)
+        for(const [key,attr] of Object.entries(o.geometry.attributes)){
+          if(attr.array.some(a=>!Number.isFinite(a)))assert.fail(h.name+' has invalid '+key)
+        }
+      }
+    })
+    space.season(false)
+  }
+})
+
+test('dry routes stay above the tide, with a continuous waterline across adjoining thresholds',()=>{
+  for(const h of atlas.filter(h=>sheltered(h.kind)||h.kind==='nest'))for(let i=0;i<=cycle;i+=2){
+    if(sheltered(h.kind))assert.ok(tide(i,h.kind).height<-.4,h.name)
+    for(const [a,b] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const next=hall(h.x+a,h.z+b)
+      if(['lake','coral'].includes(next.kind))continue
+      const pos={x:span*(h.x+a*.5),z:span*(h.z+b*.5)}
+      assert.ok(Math.abs(localTide(i,h,pos).height-localTide(i,next,pos).height)<.001)
+    }
+  }
+})

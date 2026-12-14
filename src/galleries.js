@@ -1,0 +1,248 @@
+import {fountain} from './springs.js'
+// The connective galleries are conjectural. Stay inside the same outer
+// envelope and preserve all four thresholds and the open axis of a stair.
+import * as T from '../vendor/three.module.min.js'
+import {foliage} from './orders.js'
+const {PI,sin,cos}=Math
+const tau=PI*2
+const profiles={
+ rotunda:['nw','s1','court'],
+ bridges:['ten','sw','twentytwo','n8'],
+ vault:['nw2','sw1','flight','east'],
+ aisles:['s2','twelve','nw5'],
+ spring:['water'],
+ loggia:['six','flock','gold']
+}
+export const orders=Object.keys(profiles)
+const designed=new Map(orders.flatMap(key=>profiles[key].map(k=>[k,key])))
+export function order(h){
+ if(h.kind==='hall'){
+   // A stable sequence, with pauses of plain, open nave between complex bays.
+   const k=Math.imul(h.x+715,1299721)^Math.imul(h.z-7919,48017)
+   const n=(k^(k>>>17))>>>0
+   return n%13<6?orders[n%13]:null
+ }
+ return designed.get(h.kind)
+}
+const limestone=0xfff7e4,porphyry=0x924d42,vein=0xbc995f,verde=0x628181,pearl=0xddd3c8
+const pieces=new Map()
+function lathe(points,n=96){
+ const id=JSON.stringify(points)+n
+ if(!pieces.has(id))pieces.set(id,new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),n))
+ return pieces.get(id)
+}
+function spandrel(radius,height,edge){
+ const key='span'+radius
+ if(pieces.has(key))return pieces.get(key)
+ const path=new T.Shape()
+ path.moveTo(-edge,0)
+ path.lineTo(-edge,height)
+ path.lineTo(edge,height)
+ path.lineTo(edge,0)
+ path.absarc(0,0,radius,0,PI,false)
+ path.closePath()
+ const g=new T.ExtrudeGeometry(path,{depth:1,bevelEnabled:false,curveSegments:32})
+ g.translate(0,0,-.5)
+ pieces.set(key,g)
+ return g
+}
+function annulus(outer,inner,h){
+ return lathe([[inner,0],[outer,0],[outer,h],[inner,h],[inner,0]])
+}
+// Individual masonry coffers in a cylindrical or hemispherical shell.
+// The recessed panels, beads and lips form a continuous vault below the roof.
+function coffers(spherical,detailed){
+ const key='coffers'+spherical+detailed
+ if(pieces.has(key))return pieces.get(key)
+ const g=new T.BufferGeometry(),points=[],ix=[]
+ const sectors=spherical?32:18,bands=spherical?5:16
+ const fn=(u,v,r)=>{
+    if(spherical){
+       let a=u*tau,b=v*1.192
+       return [r*cos(b)*sin(a),r*sin(b)*.721,r*cos(b)*cos(a)]
+    }
+    return [-r*cos(PI*u),r*sin(PI*u),17.96-v*35.92]
+ }
+ for(let i=0;i<sectors;i++)for(let j=0;j<bands;j++){
+    if(!spherical&&Math.abs(i-8.5)<2.4&&Math.abs(j-7.5)<3.6)continue
+    const ring=(shrink,depth)=>{
+      const pts=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]]
+      const ids=[]
+      for(let [a,b] of pts){
+        const u=(i+a+(.5-a)*shrink)/sectors,v=(j+b+(.5-b)*shrink)/bands
+        ids.push(points.length/3)
+        points.push(...fn(u,v,(spherical?8.94:11.09)+depth))
+      }
+      return ids
+    }
+    const join=(a,b)=>{
+      for(let k=0;k<8;k++){
+        const t=(k+1)%8
+        ix.push(a[k],b[k],a[t],b[k],b[t],a[t])
+      }
+    }
+    const inner=ring(0,0)
+    let rim=inner
+    for(let [inset,up] of (detailed?[[.091,0],[.133,-.08],[.168,-.073],[.231,.184],[.361,.207],[.401,.29],[.671,.309],[.791,.23],[.998,.18]]:[[.19,0],[.31,.25],[.998,.257]])){
+       const next=ring(inset,up)
+       join(rim,next)
+       rim=next
+    }
+    // Close each stone on its outer side to catch shadow and bounce rays.
+    const outer=ring(0,.481)
+    for(let k=0;k<8;k++){
+       const t=(k+1)%8
+       if((k<2&&j===0)||(k>=4&&k<6&&j===bands-1)||!spherical){
+          ix.push(inner[k],inner[t],outer[k],outer[k],inner[t],outer[t])
+       }
+    }
+    for(let k=1;k<7;k++)ix.push(outer[0],outer[k],outer[k+1])
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setIndex(ix)
+ g.computeVertexNormals()
+ pieces.set(key,g)
+ return g
+}
+export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks}){
+ const style=order(h)
+ if(!style)return
+ const stone=(g,...args)=>put(g,M.stone,...args)
+ function pillar(x,z,y,height,r,c,accent=limestone){
+   stone(column,x,y+height*.501,z,r,height*.953,r,c)
+   box(x,y+.16,z,r*2.71,.32,r*2.71,accent)
+   box(x,y+height-.1,z,r*2.77,.223,r*2.77,accent)
+   if(near){
+      for(let [dy,w,d] of [[.34,1.32,.106],[.448,1.116,.158],[height-r*1.61,.986,.128],[height-.24,1.186,.103]])
+         round(x,y+dy,z,r*w,d,accent)
+      if(r>.39)put(foliage,M.statue,x,y+height-r*1.435,z,r*.939,r*.924,r*.939,accent)
+   }
+   if(y<5)blocks.push({x,z,r:1.27*r,min:y-.12,max:y+height})
+ }
+ const roundel=(o,i,b,y,c)=>stone(annulus(o,i,b),0,y,0,1,1,1,c)
+ function arcade(x,y,z,r,angle=0,shade=vein){
+    stone(arc(r,.514),x,y,z,1,1,.919,limestone,angle)
+    if(near){
+       stone(arc(r+.051,.081),x,y,z,1,1,1.077,shade,angle)
+       stone(arc(r+.312,.142),x,y,z,1,1,1.016,shade,angle)
+       box(x,y+r+.279,z,.416,.687,1.197,shade,angle)
+    }
+ }
+ if(style==='rotunda'){
+    const n=12,R=9.42
+    for(let j=0;j<n;j++){
+       const a=tau*j/n,t=a+PI/n
+       pillar(R*sin(t),R*cos(t),0,7.61,.538,porphyry)
+       arcade(R*cos(PI/n)*sin(a),7.61,R*cos(PI/n)*cos(a),R*sin(PI/n)-.449,a)
+       box(R*sin(t),9.26,R*cos(t),.71,3.2,.71,pearl,t)
+    }
+    for(const [outer,inner,y,d,c] of [[10.025,8.356,10.021,.257,pearl],[9.85,8.58,10.277,.58,porphyry],[10.19,8.258,10.836,.21,limestone],[10.08,8.344,11.017,.266,vein],[9.686,8.661,11.27,.24,pearl]]){
+       roundel(outer,inner,d,y,c)
+    }
+    stone(coffers(true,near),0,11.49,0,1,1,1,limestone)
+    roundel(3.78,3.12,.32,17.34,vein)
+    roundel(3.64,3.245,.44,17.61,pearl)
+    if(near){
+       for(let i=0;i<76;i++){
+         const a=tau*i/76
+         box(9.217*sin(a),10.489,9.217*cos(a),.336,.654,1.487,limestone,a)
+       }
+       for(const r of [2.52,5.87,6.14,7.69])roundel(r,r-.096,.024,.001,porphyry)
+    }
+ }else if(style==='vault'){
+    stone(coffers(false,near),0,16.668,0,1,1,1,pearl)
+    for(let s of [-1,1]){
+       box(11.171*s,16.391,0,1.36,.595,36.8,limestone)
+       box(11.17*s,15.982,0,1.28,.22,36.8,vein)
+       for(let j=-4;j<=4;j++)if(j!==0){
+          pillar(6.26*s,4.14*j,0,6.96,.397,verde)
+          if(j!==-1&&j!==4)arcade(6.26*s,6.96,4.14*(j+.5),1.613,PI/2,verde)
+       }
+       for(let t of [-1,1])box(s*6.26,9.299,t*10.39,1.11,.544,13.76)
+       arcade(s*6.26,6.96,0,3.76,PI/2,verde)
+    }
+ }else if(style==='bridges'){
+    for(const [z,y] of [[-13,10.6],[.15,6.87],[13,13.53]]){
+       for(let s of [-1,1]){
+         box(s*6.48,y/2,z,1.56,y,2.33,pearl)
+         box(s*6.48,y-.14,z,1.92,.36,2.83,vein)
+         box(s*6.48,.321,z,2.08,.641,2.88,limestone)
+         blocks.push({x:s*6.48,z,r:1.116,min:0,max:y})
+         pillar(12.07*s,z,0,y,.741,pearl)
+         stone(arc(2.43,.621),s*9.22,y,z,1,1,2.206,pearl)
+         stone(spandrel(2.55,6.52,2.9),s*9.22,y,z,1,1,2.086,pearl)
+         if(near){
+            for(let r of [2.48,2.81])stone(arc(r,.186),s*9.22,y,z,1,1,2.441,vein)
+            for(let t of [-1,1]){
+               stone(lathe([[0,0],[.62,.02],[.491,.219],[.051,.286]]),s*9.23,y+4.872,z+1.043*t,1,1,1,limestone,0,t*PI/2)
+               stone(annulus(.907,.68,.255),s*9.23,y+4.872,z+1.032*t,1,1,1,vein,0,t*PI/2)
+            }
+         }
+       }
+       stone(spandrel(5.81,6.52,6.32),0,y,z,1,1,2.086,pearl)
+       stone(arc(5.63,1.01),0,y,z,1,1,2.267)
+       box(0,y+6.914,z,25.02,.81,2.767,vein)
+       box(0,y+7.409,z,25.23,.244,3.056)
+       if(near){
+          for(const r of [5.72,6.378])stone(arc(r,.14),0,y,z,1,1,2.69,vein)
+          for(let s of [-1,1]){
+             box(0,y+8.64,z+s*1.182,24,.231,.335)
+             for(let j=-20;j<=20;j++)round(.59*j,y+8.045,z+s*1.182,.102,1.067,pearl)
+          }
+          for(let x of [-6.48,6.48])statue(x<0?'gardener':'sage',x,y+7.493,z,2.628,0,.263,.603)
+       }
+    }
+ }else if(style==='aisles'){
+    for(let s of [-1,1])for(let t of [-1,1]){
+       const x=s*5.53
+       for(let j=0;j<4;j++){
+         const z=t*(3.64+j*5.17)
+         pillar(x,z,0,4.937,.481,0x797b73)
+         if(j<3)arcade(x,4.937,z+t*2.585,2.071,PI/2)
+         if(j>0&&s>0)arcade(0,4.937,z,5.069)
+       }
+       box(8.69*s,7.817,11.38*t,7.47,.581,16.09,pearl)
+       box(8.69*s,7.489,11.38*t,7.63,.168,16.25,vein)
+       // The return arches carry each gallery onto the outer piers.
+       for(let j=0;j<4;j++){
+          const z=t*(3.64+5.17*j)
+          pillar(11.88*s,z,0,4.937,.486,0x797b73)
+          stone(arc(2.762,.494),8.708*s,4.937,z,1,.812,.914,pearl)
+          if(near)stone(arc(2.819,.106),8.708*s,4.937,z,1,.812,1.098,vein)
+       }
+       if(near)for(let j=0;j<28;j++)box(x,7.51,t*(3.88+.543*j),1.371,.28,.31,0xe0cbae)
+    }
+    for(let s of [-1,1])arcade(s*5.53,4.937,0,3.18,PI/2)
+ }else if(style==='spring'){
+    for(let i=0;i<8;i++){
+       const a=i*PI*.25+PI*.125
+       pillar(7.53*sin(a),7.53*cos(a),0,10.83,.437,verde)
+       if(near)round(7.53*sin(a),11.026,7.53*cos(a),.783,.34,pearl)
+    }
+    roundel(7.989,6.987,.637,10.813,pearl)
+    roundel(8.177,6.76,.243,11.439,verde)
+    roundel(3.328,3.019,.557,.014,verde)
+    roundel(3.389,2.931,.125,.544,pearl)
+    round(0,.21,0,3.019,.408,verde)
+    statue('dish',0,.416,0,5.33,0,1.038,1.48)
+    if(near)fountain({put,round,box,M})
+ }else if(style==='loggia'){
+    for(let s of [-1,1]){
+       const x=s*8.39
+       for(let j=-3;j<=3;j++){
+         const z=6*j
+         if(j===0)continue
+         pillar(x,z,0,9.829,.491,0xb79377)
+         if(j!==-1&&j!==3)arcade(x,9.83,z+3,2.499,PI/2)
+         pillar(x,z,13.139,4.664,.33,0xb79377)
+         if(j!==-1&&j!==3)arcade(x,17.804,z+3,2.553,PI/2)
+       }
+       for(let t of [-1,1]){
+         box(s*10.056,12.896,12.18*t,4.51,.559,13.34,pearl)
+         box(s*10.056,20.81,12.18*t,4.51,.428,13.34,pearl)
+       }
+       arcade(x,9.83,0,5.49,PI/2)
+       arcade(x,17.804,0,5.49,PI/2)
+    }
+ }
+}

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The House · A collection of views</title>
+<style>
+:root{color-scheme:light;--gold:#833721;--pale:#271e15;--margin:clamp(16px,3vw,60px)}
+*{box-sizing:border-box}
+body{margin:0;background:url("../assets/rag.svg"),linear-gradient(95deg,#e4d3b0,#f3e8cf 45%,#eadab9);color:var(--pale);font-family:Baskerville,Georgia,serif;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;padding:0 var(--margin)}
+header,footer,nav{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding:20px 0}
+header div{font-variant:small-caps;font-size:25px;letter-spacing:.1em}
+nav{gap:6px}
+a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+button{padding:.3em .55em;background:none;border:0;color:var(--gold);font-size:22px}
+a:hover,button:hover{text-decoration:underline}
+main{min-height:0;display:flex;align-items:center;justify-content:center}
+#full{display:contents}
+#image{max-width:100%;max-height:100%;width:auto;height:auto;box-shadow:0 1px 4px #2719094d;outline:3px double #241911;outline-offset:4px;cursor:zoom-in}
+#full:focus-visible img{outline:2px solid var(--gold)}
+small,#count{color:var(--gold);font:600 11px/1.45 "Times New Roman",serif;letter-spacing:.19em;text-transform:uppercase}
+#count{margin:0 5px}
+h1{font-size:clamp(20px,2.1vw,34px);font-weight:400;font-style:italic;margin:4px 0 0}
+footer{padding:19px 0;gap:12px}
+#enter{color:var(--gold);padding:12px 19px;border:3px double #442d1e;font-variant:small-caps;letter-spacing:.055em;white-space:nowrap}
+#enter:hover{color:#fff4d9;background:var(--gold)}
+#strip{display:flex;gap:7px;overflow-x:auto;padding:3px 0 15px;scrollbar-width:thin;scrollbar-color:#7c5c4155 transparent}
+#strip img{display:block;height:clamp(38px,6.7vh,76px);aspect-ratio:16/9;opacity:.58;object-fit:cover}
+#strip a[aria-current] img,#strip a:hover img{opacity:1}
+#strip a[aria-current]{outline:2px solid var(--gold);outline-offset:-1px}
+@media(max-width:580px){
+ header div{font-size:20px}
+ footer{align-items:start;flex-direction:column;padding:15px 0}
+ #enter{padding:8px 16px;font-size:15px}
+ #count,small{font-size:9px;letter-spacing:.11em}
+}
+@media(max-height:530px){
+ header{padding:2px 0}header div{font-size:17px}
+ #strip{display:none}footer{padding:6px 0;flex-direction:row;align-items:center}
+ #enter{font-size:14px;padding:8px 10px}h1{font-size:17px;margin:0}
+}
+</style>
+<header>
+  <div>The House <i>· Vedute</i></div>
+  <nav aria-label="Turn the page">
+    <button id="prev" aria-label="Previous view">←</button>
+    <span id="count"></span>
+    <button id="next" aria-label="Next view">→</button>
+  </nav>
+</header>
+<main><a id="full" title="Open the full-size image"><img id="image" alt=""></a></main>
+<footer>
+  <div aria-live="polite"><small id="location"></small><h1 id="title"></h1></div>
+  <a id="enter" href="../The%20House.html">Explore this view &nbsp; →</a>
+</footer>
+<div id="strip" aria-label="All views"></div>
+<script>
+const catalogue=[["Ninth","The first wash of water","Ninth Vestibule"],["SparrowWave","A flight of sparrows","Ninth Vestibule"],["GoldenBird","The Gardener","Ninth Vestibule"],["Bees","One bee at her eye","Ninth Vestibule"],["SparrowTop","On the hive","Ninth Vestibule"],["Kelp","The edge of the stair","Ninth Vestibule"],["Fish","Beneath the pavement","Ninth Vestibule"],["West","The western tide","Ninth Vestibule"],["Surge","The northern tide","Ninth Vestibule"],["Upper","Above the flood","Ninth Vestibule"],["Lantern","The open lantern","Ninth Vestibule"],["Guardians","The watchers","First Vestibule"],["Between","Between the Minotaurs","First Vestibule"],["Glimpse","Lights in the distance","First Vestibule"],["Nacre","The hollow beneath the stair","First Vestibule"],["Giants","The eastern door","First Western Hall"],["Horse","The winged horse and colt","First Northern Hall"],["Sail","A ship in the palm of a hand","First Northern Hall"],["Journals","The journals behind the Angel","Second Northern Hall"],["Patience","The Gorilla","Fifth Northern Hall"],["Faun","A finger raised to his lips","Fourth North-Western Hall"],["Lesson","The Fox and his pupils","Fourth Western Hall"],["Feeding","The rooks at my feet","Sixth North-Western Hall"],["Castle","The Elephant and the Castle","Thirty-Eighth Southern Hall"],["Gambit","The chess players","Third South-Western Hall"],["Perch","The reader’s shoulder","Sixth Western Hall"],["Twelfth","Through the southern doorway","Twelfth South-Eastern Hall"],["Whirl","A column of birds","Seventeenth Vestibule"],["Loggia","The high cornice","Sixth Western Hall"],["Bridges","A bridge over the sea","Tenth Vestibule"],["Aisles","The southward passage","Second Southern Hall"],["Vault","A hall of dry stone","Second North-Western Hall"],["Gallery","The vault overhead","Second North-Western Hall"],["Rotunda","A circle of porphyry","Eighteenth South-Eastern Hall"],["Coffers","The eye of the dome","Eighteenth South-Eastern Hall"],["Spring","The fountain","Eighteenth North-Western Hall"],["Overflow","Water from a marble dish","Eighteenth North-Western Hall"],["TidalPool","The marble beach","Twenty-Fourth Vestibule"],["Harvest","Seven fish and four lobsters","Eighth Vestibule"],["Lobsters","At the mouth of the trap","Eighth Vestibule"],["Staring","The white arm","Forty-Fifth Vestibule"],["Golden","An empty sea hall","Forty-Third Vestibule"],["Wrack","Seaweed in the wind","Forty-Third Vestibule"],["Wash","The first water returns","Forty-Third Vestibule"],["Swash","The water rises around the feet of the Kings","Forty-Third Vestibule"],["Dance","The greeting","Forty-Third Vestibule"],["Cradle","After the egg hatches","Forty-Third Vestibule"],["Fog","A cloud through the broken roof","Twenty-First North-Eastern Hall"],["Winter","A morning of snow","Ninth Vestibule"],["Pinions","Snow on the wings of the Angel","Ninth Vestibule"],["Hive","Winter in the western niche","Ninth Vestibule"],["Icicles","The frozen dish","Ninth Vestibule"],["Arm","Ice on the outstretched arm","Forty-Fifth Vestibule"],["Drowned","Fresh water in the ruins","Drowned Halls"],["Lilies","White lilies","Drowned Halls"],["Coral","The old sea","Coral Halls"],["Crown","A crown of coral","Coral Halls"],["Family","A father and child","192nd Western Hall"],["Crowd","The assembly","192nd Western Hall"],["Moon","Moonrise in the east","192nd Western Hall"]]
+const el=id=>document.getElementById(id)
+const strip=el('strip')
+const pad=i=>String(i).padStart(2,'0')
+const items=catalogue.map(([key,title,room])=>{
+  const a=document.createElement('a'),im=new Image()
+  a.href='#'+key
+  im.loading='lazy'
+  im.src=key+'.jpg'
+  im.alt=title+' · '+room
+  a.title=im.alt
+  a.append(im)
+  strip.append(a)
+  return a
+})
+let active=0
+function show(){
+  items[active].removeAttribute('aria-current')
+  active=Math.max(0,catalogue.findIndex(([key])=>'#'+key===location.hash))
+  const [key,title,room]=catalogue[active]
+  el('image').src=key+'.jpg'
+  el('image').alt=title
+  el('full').href=key+'.jpg'
+  el('location').textContent=room
+  el('title').textContent=title
+  el('count').textContent='Pl. '+pad(active+1)+' of '+catalogue.length
+  el('enter').href=(location.protocol==='file:'?'../The%20House.html':'../index.html')+'#'+key
+  items[active].setAttribute('aria-current','true')
+  items[active].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function turn(step){location.hash=catalogue[(active+step+items.length)%items.length][0]}
+el('prev').onclick=()=>turn(-1)
+el('next').onclick=()=>turn(1)
+window.addEventListener('hashchange',show)
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    turn(e.key==='ArrowLeft'?-1:1)
+  }
+})
+show()
+</script>
+</html>

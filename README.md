@@ -1,0 +1,82 @@
+# The House
+
+An explorable Three.js interpretation of Susanna Clarke’s *Piranesi*.
+
+[Enter the House](http://127.0.0.1:3000/) or [open the picture gallery](http://127.0.0.1:3000/views/index.html) on this Mac while the preview is running.
+
+For offline play, double-click **Open The House.html** in Finder. Keep **The House.html** beside it. The second file bundles all the models, textures, code and sound in roughly 85 MiB. Open it in a recent desktop browser with WebGL 2. The editor's 1 MiB source preview cannot show it.
+
+The [offline gallery](views/index.html) has 60 pictures. Use the thumbnails or arrow keys, click a picture to see it full size, or choose **Explore this view**. You arrive inside the picture at its tide, season and moment in the birds’ flight. The water and birds keep moving. Keep the **views** folder beside **The House.html** for these links to work offline.
+
+![The first tide in the Ninth Vestibule](views/Ninth.jpg)
+
+## A first visit
+
+Switch on sound, then press **V** or click the play triangle. An 80-second visit passes through nine halls. Press **V** or **Esc** to return to your starting point. Move or drag to stay where you are and take over the camera.
+
+Press **P** at any moment, even during the visit, to hold a wave or a bird in flight. The scene redraws once at higher resolution, up to 8.3 megapixels, with the controls hidden. Tap the picture or press **P** again to carry on. The same command is available under **?**.
+
+The [film of the visit](A%20Walk%20through%20the%20House.mp4) plays independently of WebGL. The [Blender sculpture gallery](Sculptures.png) is also available offline.
+
+To explore on your own, try these routes.
+
+1. Start in the Ninth Vestibule. Press **H** and let the first wash run across the marble. The [western tide](views/West.jpg) rises past the plinths. The [northern tide](views/Surge.jpg) carries you up to the arches. Press **T** to set the sea back to low water.
+2. [Watch the sparrows](http://127.0.0.1:3000/#SparrowWave) sweep round the Ninth Vestibule. Press **]** once to join the eight that settle on the Gardener. When they leave, wait nine seconds and press **M**, choose **Ninth Vestibule**, then **The marble bees**. Turn around to see what the woman sees. Switch to [the open lantern](http://127.0.0.1:3000/#Lantern) to look up into the clouds.
+3. In the [First Western Hall](views/Giants.jpg), walk east between the Giants. In the First Vestibule, choose [Between the Minotaurs](http://127.0.0.1:3000/#Between) and walk towards the moving lights in the shadows. Look for the [white hollow](http://127.0.0.1:3000/#Nacre) beneath the western stair.
+4. Visit the Forty-Third Vestibule. Choose **The pair** at low tide and wait up to twenty seconds for the [greeting](views/Dance.jpg). Return via **After the egg hatches** to see the [chick](views/Cradle.jpg). Down in the [Lower Halls](http://127.0.0.1:3000/#Wrack), wait for the sea to return to the bare stones. Press **F** to come back to the surface.
+5. Press **M**, choose **Fourth Western Hall** and find **A yellow leaf** at low tide. Watch for fish beneath it. Descend among the lilies in the [Drowned Halls](views/Drowned.jpg). Then visit the [Coral Halls](views/Coral.jpg) to find the traces of a much older sea.
+6. Leave the [192nd Western Hall](views/Moon.jpg) for last. Turn your back to the moon and look at the [crowd](views/Crowd.jpg).
+
+On another visit, follow the birds through the [southern doorway](http://127.0.0.1:3000/#Twelfth) and into the [spiral](http://127.0.0.1:3000/#Whirl). Press **T**, choose **Low** and click **Enter winter**. Snow gathers on the [wings](http://127.0.0.1:3000/#Pinions) and stairs, and [icicles](http://127.0.0.1:3000/#Icicles) hang from the outstretched arms. The season stays on as you travel through the atlas. The moon, coral and freshwater halls keep their own climate. Choose **Leave winter** to return to sunlight.
+
+| Control | Action |
+| --- | --- |
+| W A S D or touch stick | Move relative to the direction of view |
+| Drag or arrow keys | Look around |
+| Shift | Travel faster |
+| Q / E or touch arrows | Dive or rise freely |
+| F | Resume walking and floating |
+| M | Open the atlas. Pick a room or an adjacent square, choose a view and travel. A view labelled with a tide changes the clock. |
+| T | Open the tide chart. The solid line follows the local water. A dashed line shows the Ninth Vestibule when it differs. Drag the slider, jump to a stage or pause the water level. |
+| [ / ] | Previous or next picture. Use **?** to choose a picture by name. These views set their own season and time. |
+| V | Start or leave the guided visit |
+| P | Hold or release a high-resolution still |
+| H | Hide or restore the interface |
+| R | Return to the Ninth Vestibule |
+| ? / Esc | Show controls or close a panel |
+
+## Mapping the journal
+
+The design draws on [the supplied edition](https://online.fliphtml5.com/cjxpc/akfs/), including [the statues on pages 16–17](https://online.fliphtml5.com/cjxpc/akfs/#p=16), and the [published opening excerpt](https://www.cbsnews.com/amp/news/book-excerpt-piranesi-by-susanna-clarke/). No copy of the novel is bundled.
+
+The First Vestibule is the origin. East increases x and south increases z. The Ninth Vestibule is two cells north and two west. The Faun stands at the door between the Fourth and Fifth North-Western Halls. The Gorilla is in the Fifth Northern Hall. The Angel and the journals are in the north-east corner of the Second Northern Hall. The high western niche, the three sea stairs, the still eastern lakes and the south-westward turn beyond the Thirty-Eighth Southern Hall are other anchors.
+
+The map interprets relative directions on a 48-metre grid. Some distances are compressed. The atlas offers 206 views across 49 named destinations, with procedurally arranged connecting halls and additional passages beyond the map. The proportions, architectural orders and many intersections are imagined. The single-door moon hall opens to the east.
+
+The lower pavement lies eight metres below the middle one. Upper galleries begin at 24 metres. The ordinary camera follows stairs and rises with the sea. Free vertical movement permits passage through masonry. The three-minute tide reaches about 17 metres in the Ninth Vestibule. In the Forty-Third Vestibule, it barely covers the middle pavement even at its height. At the lowest ebb it exposes the floor eight metres below. Sheltered rooms, the freshwater lakes and the dry coral galleries follow separate rules.
+
+The catalogue is selective. Repeated figures and architectural motifs help sustain the view into distant rooms. Some changes in detail, water level or weather are visible at thresholds. Birds can clip through stone and free flight can intersect the scenery. The animated sea uses a common water plane with moving waves, bores and foam. The flow between halls is an interpretation. There is no reenactment of the plot.
+
+## Working locally
+
+- Run `npm run dev` from this directory to serve **index.html** on the loopback interface. Run `npm run build` to regenerate **The House.html** and the **views/index.html** catalogue after changing code or assets. Both use modern Node.js and the included files. The gallery and the playable pictures share the camera settings in **src/plates.js**.
+- **src/atlas.js** holds the coordinates, room notes and tide curves. **src/arrival.js** sets the atlas views. **src/walk.js** defines the guided visit. **src/house.js** and **src/galleries.js** place the architecture. **src/light.js**, **src/sea.js** and **src/vapour.js** contain the main shaders.
+- [Sculptures.blend](Sculptures.blend) contains the 26 large sculpture groups and a hidden collection of six smaller memorial studies. The browser uses two resolutions of each carving. The [art and asset notes](ART.md) explain how to edit, export and regenerate them.
+- **vendor/** contains Three.js and its glTF helpers under the [MIT license](vendor/THREE-LICENSE).
+
+## Checking a build
+
+Run `npm test` after building. These tests check the atlas and its viewpoints, the tide cycle, every guided camera frame at 24 fps, the packaged assets, mesh indices, the angel override and room changes at four tide stages.
+
+The following optional checks exercise the embedded modules with a simulated DOM and WebGL renderer, then compile and link the resulting Three.js shader programs in ANGLE. They run from the project root.
+
+```sh
+work=$(mktemp -d)
+node tools/survey/runtime.mjs "$work/programs.json"
+python3 tools/survey/link.py "$work/programs.json"
+SURVEY_WIDTH=1920 node tools/survey/capture.mjs "$work/views" Ninth West Surge Cradle Moon
+SURVEY_ATLAS=73 SURVEY_LEVEL=upper node tools/survey/capture.mjs "$work/upper"
+SURVEY_ATLAS=73 SURVEY_LEVEL=lower node tools/survey/capture.mjs "$work/lower"
+```
+
+The offscreen tools use the macOS ANGLE libraries in a local Playwright Chromium installation. Set `ANGLE_DIR` to the directory with libEGL.dylib, libGLESv2.dylib and vk_swiftshader_icd.json if it differs from the default. Python rendering also needs NumPy and Pillow. The stills and film render the Three.js geometry, shaders, shadow and reflection passes offscreen. They omit the interface and browser particle layers. Some film shots were rendered during development and differ in small details. Device-specific frame rate and live browser behaviour remain unverified.

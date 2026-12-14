@@ -1,0 +1,14 @@
+# Large video and generated single-file offline bundle (rebuilt via `npm run build`)
+/A Walk through the House.mp4
+/The House.html
+
+# Static site publish output (rebuilt via `node tools/publish.mjs`)
+/dist/
+
+# Local caches and editor backups
+__pycache__/
+*.py[cod]
+*.blend1
+*.blend2
+.DS_Store
+node_modules/

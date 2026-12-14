@@ -1,0 +1,11 @@
+{
+  "name": "the-house",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "start": "node tools/serve.mjs",
+    "test": "node --test",
+    "build": "node tools/build.mjs"
+  }
+}

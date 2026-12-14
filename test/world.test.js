@@ -418,6 +418,22 @@ test('a climb rounds the engaged pier in the Second Southern Hall without crossi
  assert.ok(walker.grip?.block.column&&walker.foot.y>7)
 })
 
+test('letting go during a catch at the top of the north pier clears the face without a sideways shove',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[5],dt=1/60
+ const run=walkFrom(space,walker,h,4.8,-19.606,0,14,dt)
+ walker.foot.y=23.806
+ const before=run(.2,{action:'grab',grapple:true})
+ assert.ok(walker.grip)
+ const after=run(dt,{action:'press',grapple:true})
+ assert.ok(!walker.grip)
+ assert.ok(Math.hypot(after.x-before.x,after.z-before.z)<.06)
+ assert.ok(after.z>before.z)
+ const landed=run(2.54,{grapple:true})
+ assert.equal(landed.y,0)
+ assert.ok(!walker.grip)
+})
+
 test('landings clear the railing and stepping off a wall does not snap to the walking margin',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[5],camera=new T.PerspectiveCamera(52,16/9,.065,245)

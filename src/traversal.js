@@ -12,11 +12,14 @@ export function traversal(walker){
  const cancelLook=()=>{align=landing=null;orbit=0;manual=true}
  const reset=()=>{cancelLook();buffer=miss=0;manual=cancelled=false;clock=undefined}
  function act(yaw,pitch,mode='press'){
+   // A fresh press is intentional, even while falling. Repeated samples
+   // of the button that was already held when we dropped are not.
+   if(mode!=='follow')cancelled=false
    const automatic=mode!=='press'
    if(walker.mantle||automatic&&(walker.grip||walker.stairs||walker.approach))return
    const lettingGo=walker.grip||walker.stairs||walker.approach
    const facing=walker.action(yaw,automatic)
-   if(lettingGo){reset();return}
+   if(lettingGo){reset();cancelled=true;return}
    if(walker.stairs||walker.mantle||walker.grip||walker.approach){
      miss=buffer=0
      if(walker.approach){manual=false;landing=null}

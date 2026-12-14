@@ -241,6 +241,21 @@ advance(236,53)
 up('KeyS','ShiftLeft')
 assert.equal(height(),0)
 assert.doesNotMatch(els.action.textContent,/Drop/)
+// Drop while still squeezing the grab key. Only a fresh press should
+// take the stone again. Include physical key repeats before landing.
+land('')
+down('KeyE')
+advance(99)
+assert.ok(height()>1.4)
+press('Space')
+for(let i=0;i<14;i++){
+ window.onkeydown({code:'KeyE',repeat:true})
+ advance(6)
+}
+assert.equal(height(),0)
+up('KeyE')
+press('KeyE',84)
+assert.ok(height()>1)
 // The touch button supports grabbing without having to locate a timed prompt.
 land('')
 els.grapple.setPointerCapture=()=>{}

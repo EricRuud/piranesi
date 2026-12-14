@@ -332,7 +332,7 @@ export function expedition(scene,heads,space){
     e.jump=1
  }
  function floorCourse(y){return Math.floor((y+.112)*4)}
- function constrain(l){
+ function constrain(l,dt){
     upperBounds(room,local(last,room),l,foot.y)
     for(const r of ledges(room)){
        const u=gap(l,r),v=side(l,r)
@@ -340,10 +340,14 @@ export function expedition(scene,heads,space){
        if(foot.y>=r.height-.27||abs(v)>=edge||u<=-1.47||u>=.37)continue
        // Entering a room from behind the marked pier should stop at
        // the back of the stone, never flick the player out to one side.
-       const old=local(last,room),d=gap(old,r)
-       if(d>=.3699)Object.assign(l,point(r,.37,v))
-       else if(d<=-1.4699)Object.assign(l,point(r,-1.47,v))
-       else Object.assign(l,point(r,u,Math.sign(side(old,r)||1)*edge))
+       const old=local(last,room),d=gap(old,r),s=side(old,r)
+       // Letting go mid-catch can leave the heels just inside the
+       // clearance on any face. Ease out along the nearest normal.
+       const front=.37-d,back=d+1.47,end=edge-abs(s)
+       const step=dt*2.6
+       if(front<=min(end,back))Object.assign(l,point(r,min(.37,max(u,d+step)),v))
+       else if(back<=end)Object.assign(l,point(r,max(-1.47,min(u,d-step)),v))
+       else Object.assign(l,point(r,u,Math.sign(s||1)*min(edge,max(abs(v),abs(s)+step))))
     }
     if(room.kind==='meeting'&&foot.y<1.1){
        const d=hypot(l.x-visitor.x,l.z)
@@ -582,7 +586,7 @@ export function expedition(scene,heads,space){
        }
        const next=at(foot.x,foot.z)
        if(next.x!==room.x||next.z!==room.z){change(next);enter(next)}
-       l=local(foot,room);constrain(l)
+       l=local(foot,room);constrain(l,dt)
        const pit=well(room)
        if(pit)wellPassage(pit,local(last,room),l,foot.y,e.swim,e.jump,dt)
        let blocked=false,stepY=-Infinity

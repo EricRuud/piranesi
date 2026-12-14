@@ -206,3 +206,20 @@ test('the shoulder draws in before reaching a corner without weakening the hard 
  path.reset()
  assert.equal(path.limit(10,aim,lens,1,corner,null,.15),1)
 })
+
+test('tapping Space mid-mantle preserves a manual look through landing',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ const walker={
+    mantle:{r:{block:{column:true},height:24},firstPitch:.125,t:.9},
+    action(){assert.fail('mantle already in progress')},
+    tick(dt){if((this.mantle.t+=dt)>=1)this.mantle=null}
+ }
+ const path=traversal(walker)
+ path.cancelLook()
+ path.act(.4,1.07)
+ for(let i=0;i<4;i++){
+   const view=path.move(.032,{yaw:.4,pitch:1.07,forward:0,right:0})
+   assert.equal(view.pitch,1.07)
+   assert.equal(view.yaw,.4)
+ }
+})

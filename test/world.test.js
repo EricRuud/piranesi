@@ -215,3 +215,16 @@ test('landings clear the railing and stepping off a wall does not snap to the wa
  const end=side(1/60,{action:'press'})
  assert.ok(Math.abs(start.x-end.x)<.08)
 })
+
+test('the hive draws the gaze on arrival unless the player is already looking around',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const look of [true,false]){
+    const run=walkFrom(space,walker,atlas[0],-16.37,8.87,Math.PI/2)
+    run(2,{action:'grab',grapple:true,sprint:true})
+    const end=run(9,{grapple:true,sprint:true,look})
+    assert.ok(walker.visited.has('hive'))
+    assert.equal(end.y,15)
+    if(look)assert.ok(Math.abs(end.yaw-Math.PI/2)<.01)
+    else assert.ok(end.pitch>.45&&end.yaw>2.8&&end.yaw<3.1)
+ }
+})

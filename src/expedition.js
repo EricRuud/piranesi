@@ -14,7 +14,7 @@ const {sin,cos,abs,PI,hypot,min,max,atan2}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const target=(a,b,k)=>a+k*atan2(sin(b-a),cos(b-a))
 const north={x:3.52,z:-19.62,dx:0,dz:-1,height:24,width:1.06}
-const niche={x:-19.73,z:8.87,dx:-1,dz:0,height:15,width:.73}
+const niche={x:-19.73,z:8.87,dx:-1,dz:0,height:15,width:.73,outlook:{yaw:2.96,pitch:.545}}
 const rooks={x:5.47,z:-19.83},beach={x:7.56,z:-15.34}
 export const visitor={x:7.006,z:0}
 const ledges=h=>['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
@@ -457,12 +457,19 @@ export function expedition(scene,heads,space){
     }
     p.position.y+=wet*wave
     p.position.y+=wet*(.031*sin(4.26*t)+.019*cos(t*2.89+foot.x*.54))
-    player.pose({time:t,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,reach:m?sin(PI*m.t):0,wallY:foot.y,top:wall?crest(wall):m?.scramble?.height??24,lateral:wall?.height?side(local(foot,room),wall):0,mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?1.214:clamp(surface-foot.y,.98,1.36)})
+    const l=local(foot,room)
+    // A low view from the outside shoulder leaves space for the hive,
+    // the woman's profile and the bees. Shift back when looking away.
+    const study=room.kind==='tides'?ease(1-abs(foot.y-15))*ease(1-hypot(l.x+20.6,l.z-8.87)/1.84)*
+       ease((cos(yaw-niche.outlook.yaw)-.38)/.56)*ease((pitch+.19)/.64)*(1-grip):0
+    player.pose({time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:e.compression||0,climb:grip,swim:wet,jump:climb?spring:surface===null?+e.jump:airPose,reach:m?sin(PI*m.t):0,wallY:foot.y,top:wall?crest(wall):m?.scramble?.height??24,lateral:wall?.height?side(local(foot,room),wall):0,mantle:progress,gap:clamp(distance,.18,.67),waterline:surface===null?1.214:clamp(surface-foot.y,.98,1.36)})
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
     const compact=cam.aspect<1
     const wide=surface===null?grip:framing*(1-wet)
     let boom=1.674+.083*min(surface===null?e.speed:pace,7)+1.23*wide+.404*wet
     let offset=(compact?.23:.536)*(1-.54*wet-.31*wide)
+    boom+=.91*study
+    offset-=1.11*study
     if(guide.root.visible){
        const g=guide.root.position
        const dir=atan2(foot.x-g.x,foot.z-g.z)
@@ -482,7 +489,6 @@ export function expedition(scene,heads,space){
        aim.y+=weight*(.016*cos(2*e.stride-.44)-.014*max(0,cos(2*e.stride))**4)
        offset+=.016*weight*sin(e.stride)
     }
-    const l=local(foot,room)
     const rails=ledges(room)
     function probe(tilt,final,reach){
        lens.set(sin(yaw)*cos(tilt)*boom+cos(yaw)*offset,-sin(tilt)*boom+.107,cos(yaw)*cos(tilt)*boom-sin(yaw)*offset)

@@ -206,7 +206,7 @@ export function traveller(scene,face,guest=false){
    part(hip,tails)
  }
  const sides=[-1,1].map(s=>({s,...limbs(chest,s,guest),...legs(hip,s,guest)}))
- function pose({time:t=0,stride=0,speed=0,climb=0,swim=0,jump=0,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214}={}){
+ function pose({time:t=0,study=0,stride=0,speed=0,climb=0,swim=0,jump=0,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214}={}){
    const run=Math.min(1,Math.max(0,(speed-3)/3.6)),move=Math.min(1,speed/1.9)
    const gait=move*(1-swim)*(1-climb)*(1-jump)
    const step=stride-.147*sin(2*stride),wave=sin(step)
@@ -223,6 +223,12 @@ export function traveller(scene,face,guest=false){
    hip.rotation.set(swim*(.19+1.122*drive)+climb*.043-jump*.15,.117*wave*gait+.167*roll*swim,.049*cos(stride)*gait+.057*sin(tau*wallY)*climb)
    chest.rotation.set(.041+.14*run*gait+.105*jump+.144*climb+.46*reach-.029*swim+.014*breath,-.273*wave*gait+.19*sin(wallY*tau)*climb+.227*roll*swim,.011*sin(t*1.32)-.046*shift-turn*.56)
    neck.rotation.set(-.034-.106*run-.18*swim-.903*drive*swim-.36*climb+.038*breath+.087*gesture+.066*land,turn+.067*Math.tanh(5.7*sin(.853*t+.44*sin(t*1.6)))+.092*wave*gait+.48*swim*drive*Math.max(0,-roll)**3,-.061*sin(t*1.45))
+   if(study){
+     chest.rotation.x-=.096*study
+     chest.rotation.y+=.36*study
+     neck.rotation.y+=.76*study
+     neck.rotation.x-=.38*study
+   }
    // The empty plinth is 1.40 m high. Keep his weight on the stone
    // while he turns to look at the person addressing him.
    if(guest){

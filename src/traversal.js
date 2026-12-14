@@ -11,7 +11,7 @@ export function traversal(walker){
  const reset=()=>{cancelLook();buffer=miss=0;manual=false}
  function act(yaw,pitch,mode='press'){
    const automatic=mode!=='press'
-   if(automatic&&(walker.grip||walker.mantle||walker.stairs))return
+   if(walker.mantle||automatic&&(walker.grip||walker.stairs))return
    const lettingGo=walker.grip||walker.stairs
    const facing=walker.action(yaw,automatic)
    if(lettingGo){reset();return}
@@ -31,8 +31,8 @@ export function traversal(walker){
  }
  function move(dt,input){
    let {yaw,pitch,forward,grapple,catching,look}=input
-   if(look)cancelLook()
    if(dt>0&&(grapple||catching||buffer>0))act(yaw,pitch,'follow')
+   if(look)cancelLook()
    miss=max(0,miss-dt)
    buffer=max(0,buffer-dt)
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
@@ -50,11 +50,11 @@ export function traversal(walker){
    }
    if(!walker.grip&&!walker.mantle){
       align=null;orbit=0
-      if(mantle?.r?.wall&&!mantle.down&&!manual){
-         // Look along the gallery, away from the blind wall at the lip.
-         const {x,z}=mantle.r.end
-         const target=mantle.r.dx?(z>0?0:Math.PI):Math.sign(x)*Math.PI/2
-         landing={yaw,pitch,delta:turn(target-yaw),t:0}
+      if((mantle?.r?.wall||mantle?.r?.outlook)&&!mantle.down&&!manual){
+         // Look along the gallery, or up at the hive on the small ledge.
+         const {outlook,dx,end}=mantle.r
+         const target=outlook?.yaw??(dx?(end.z>0?0:Math.PI):Math.sign(end.x)*Math.PI/2)
+         landing={yaw,pitch,delta:turn(target-yaw),tilt:outlook?.pitch??-.095,t:0}
       }
       if(landing){
          if(!walker.steady&&abs(input.forward)+abs(input.right)>.2)landing=null
@@ -62,7 +62,7 @@ export function traversal(walker){
             landing.t=min(1,landing.t+dt/1.16)
             const u=ease(landing.t)
             yaw=landing.yaw+u*landing.delta
-            pitch=landing.pitch+u*(-.095-landing.pitch)
+            pitch=landing.pitch+u*(landing.tilt-landing.pitch)
             if(landing.t===1)landing=null
          }
       }

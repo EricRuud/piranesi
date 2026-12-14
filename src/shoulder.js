@@ -4,9 +4,9 @@
 import {ease} from './motion.js'
 const {abs,min,max,exp}=Math
 export function shoulder(){
- let last=null,reach=1,lift=0,linger=0,rebound=0
+ let last=null,reach=1,lift=0,linger=0,rebound=0,previous,chosen
  function reset(){last=null;reach=1;lift=linger=rebound=0}
- function sample(time,pitch,probe){
+ function sample(time,pitch,probe,look=pitch){
    const dt=last===null?0:max(0,min(.2,time-last))
    const open=probe(pitch)
    let want=0,best=open
@@ -29,7 +29,13 @@ export function shoulder(){
    const change=(want-lift)*(1-exp(-speed*dt))
    lift=last===null?want:lift+max(-1.98*dt,min(1.59*dt,change))
    if(Math.abs(lift)<.001)lift=0
-   const tilt=max(-1.12,pitch+lift)
+   // During a fall the lip, the landing and a rising wave can all
+   // ask the eye to turn in the same frame. Give them a shared rate,
+   // while still allowing the whole motion of a deliberate drag.
+   const target=max(-1.12,pitch+lift)
+   const drag=look-chosen,step=1.98*dt
+   const tilt=last===null?target:previous+max(min(-step,drag),min(max(step,drag),target-previous))
+   chosen=look;previous=tilt
    const limit=probe(tilt,true,reach)
    // A sudden loss of contact with an obstruction must not catapult the
    // lens several metres in one frame. Keep repeated shadow poses identical.

@@ -297,6 +297,24 @@ test('a steep upward look near a low ceiling cannot whip the camera down in one 
  assert.ok(previous.tilt<-.5)
 })
 
+test('fall, water and obstacle corrections share one tilt budget and preserve a quick look',async()=>{
+ const {shoulder}=await import('../src/shoulder.js')
+ for(const fps of [15,30,60,120]){
+   const arm=shoulder(),clear=()=>1,ledge=tilt=>tilt<-.8?1:.2
+   let previous=arm.sample(0,.4,clear,.4)
+   for(let i=1;i<=fps*2;i++){
+     const pitch=i<fps?-.33:.4,probe=i<fps?ledge:clear
+     const sample=arm.sample(i/fps,pitch,probe,.4)
+     assert.ok(Math.abs(sample.tilt-previous.tilt)<=1.981/fps)
+     assert.deepEqual(arm.sample(i/fps,pitch,probe,.4),sample)
+     previous=sample
+   }
+   arm.reset()
+   assert.equal(arm.sample(0,-.75,clear,-.75).tilt,-.75)
+   assert.equal(arm.sample(1/fps,.5,clear,.5).tilt,.5)
+ }
+})
+
 test('the shoulder draws in before reaching a corner without weakening the hard stop',async()=>{
  const {previewBoom}=await import('../src/shoulder.js')
  const path=previewBoom(),aim=new T.Vector3(),lens=new T.Vector3(0,0,2)

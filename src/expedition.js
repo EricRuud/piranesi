@@ -996,7 +996,7 @@ export function expedition(scene,heads,space){
        }
        return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach,e.velocity):limit
     }
-    const {tilt,fraction}=cameraArm.sample(t,bearing,probe)
+    const {tilt,fraction}=cameraArm.sample(t,bearing,probe,pitch)
     cam.position.copy(aim).addScaledVector(lens,fraction)
     cam.position.y=max(eyeHeight(cam.position.x,cam.position.z),cam.position.y)
     cam.rotation.set(tilt,yaw,0,'YXZ')

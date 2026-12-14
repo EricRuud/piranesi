@@ -38,6 +38,23 @@ export function lensRadius(b,y,x,z){
  return rim+max(0,corner-rim)*ease((y-15.61)/.48)*ease((17.3-y)/.62)
 }
 
+// Keep a clear line to the handhold. On a low pedestal the feet travel
+// all the way onto its rim. A wall or a tall pier stops at arm's length.
+function clearApproach(blocks,r,p,x,z,y){
+ const dx=x-p.x,dz=z-p.z,len=dx*dx+dz*dz
+ if(!len)return true
+ for(const b of blocks){
+   if(b===r.block||y<b.min||y>=b.max)continue
+   const u=b.x-p.x,v=b.z-p.z
+   if(b.column&&y<1.02&&max(abs(x-b.x),abs(z-b.z))<1.65)return false
+   const t=min(1,(dx*u+dz*v)/len)
+   if(t<=0)continue
+   const clearance=radiusAt(b,y)+.145
+   if((u-dx*t)**2+(v-dz*t)**2<clearance**2)return false
+ }
+ return true
+}
+
 export function masonry(h,blocks,p,y,heading,terrain){
  const fx=sin(heading),fz=cos(heading)
  let best=null,score=Infinity
@@ -50,6 +67,8 @@ export function masonry(h,blocks,p,y,heading,terrain){
    if(r.block?.arch)archFace(r,y)
    const x=r.x-.424*r.dx,z=r.z-.424*r.dz
    if(hypot(x-p.x,z-p.z)>(r.wall?3.74:3.35))return
+   const step=r.block?.plinth&&r.height-y<=2.6
+   if(!clearApproach(blocks,r,p,step?r.end.x:x,step?r.end.z:z,y))return
    // A catch may span open space, never the inside of a fallen shaft.
    if(terrain&&!terrain.clear(p,x,z,y))return
    const rank=d+1.42*(1-dot)
@@ -98,6 +117,14 @@ export function masonry(h,blocks,p,y,heading,terrain){
      r.end={x:b.arch.tip,z:b.z+.56*r.exit}
    }
    if(b.plinth)r.end={x:b.x-dx*b.r*.72,z:b.z-dz*b.r*.72}
+   if(!b.plinth&&!b.arch&&!b.column){
+      // A short return pier can share part of its capital with a much
+      // taller shaft. Plant on its near edge, clear of the next column.
+      const x=b.x-dx*b.r*.74,z=b.z-dz*b.r*.74
+      if(blocks.some(c=>c!==b&&b.climb>=c.min&&b.climb<c.max&&
+          (x-c.x)**2+(z-c.z)**2<(radiusAt(c,b.climb)+.24)**2))continue
+      r.end={x,z}
+   }
    offer(r,d-radius)
  }
  if(abs(y-24)<.08&&abs(abs(p.x)-12.39)<.87&&h.kind!=='moon'){
@@ -206,7 +233,18 @@ export function columnFace(r,y){
  const radius=1.17+.29*(1-foot)+.54*ease((y-13.9)/1.32)+r.curve*(fluting(y)-1.17)
  const angle=turn+(r.around||0)/(radius+.424)
  r.dx=sin(angle);r.dz=cos(angle)
- r.x=b.x-radius*r.dx;r.z=b.z-radius*r.dz
+ // Follow the square corners of the pedestal and the little pier built
+ // into the aisle's end column. Round the join so the shoulders can slide
+ // from one curve to the other without an abrupt change in direction.
+ let face=radius+max(0,1.46/max(abs(r.dx),abs(r.dz))-1.68)*ease((1.46-y)/.57)
+ const post=b.engaged
+ if(post&&y<post.max+.55){
+    const u=b.x-post.x,v=b.z-post.z
+    const along=u*r.dx+v*r.dz,across=u*r.dz-v*r.dx
+    const lip=along+post.r-.5*across*across/(post.r+.424)
+    face+=max(0,lip-face)*ease((post.max+.55-y)/.85)
+ }
+ r.x=b.x-face*r.dx;r.z=b.z-face*r.dz
  if(r.height===24&&y>12.6){
    // The arch spans the entire depth of the column above the capital.
    // Traverse its inner corner before reaching the underside of the vault.
@@ -316,6 +354,16 @@ export function archFace(r,y){
 export function stoneFloor(blocks,p,y){
  let floor=-Infinity
  for(const b of blocks){
+   // A fall along a fluted shaft first meets its three projecting
+   // rings and then the square base. Catch those ledges from above
+   // instead of allowing the shaft to widen through a falling body.
+   if(b.column&&y>.97&&abs(p.x-b.x)<1.56&&abs(p.z-b.z)<1.56){
+      const d=hypot(p.x-b.x,p.z-b.z)
+      if(d<1.424&&y>1.58)floor=max(floor,1.63)
+      else if(d<1.471&&y>1.41)floor=max(floor,1.46)
+      else if(d<1.605&&y>1.16)floor=max(floor,1.21)
+      else floor=max(floor,1.02)
+   }
    if(b.arch){
      if(abs(p.z-b.z)<1.1&&y>b.max-.35){
         const ledge=archSection(b,p.x).top
@@ -327,6 +375,10 @@ export function stoneFloor(blocks,p,y){
      if(abs(p.x-b.x)<1.305&&abs(p.z-b.z)<1.4201&&y>=b.max-.01)floor=max(floor,b.max)
      continue
    }
+   // Landing on the crown of a carving or a low stone table from a
+   // gallery should not permit the next frame to pass through its core.
+   if(b.top&&y>=b.max-.01&&(p.x-b.x)**2+(p.z-b.z)**2<(radiusAt(b,b.max)+.04)**2)
+      floor=max(floor,b.max)
    if(!b.climb||b.climb===24||y<b.climb-.31)continue
    if((p.x-b.x)**2+(p.z-b.z)**2<(b.r+.04)**2)floor=max(floor,b.climb)
  }

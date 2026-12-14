@@ -61,6 +61,22 @@ test('the upper climb clears the capital and finds stone all the way to the rail
  }
 })
 
+test('a grab from a plinth needs a clear path past its carving to the wall',()=>{
+ const b={x:-20.125,z:12,r:2.33,min:0,max:10,climb:1.78,plinth:true}
+ const p={x:-18.45,z:12}
+ assert.ok(masonry(home,[],p,b.climb,-Math.PI/2)?.wall)
+ assert.equal(masonry(home,[b],p,b.climb,-Math.PI/2),null)
+ assert.ok(masonry(home,[b],{...p,z:14},b.climb,-Math.PI/2)?.wall)
+})
+
+test('a falling boot meets the projecting rings, then the square base of a column',()=>{
+ for(const [dx,dz,height] of [[1.34,0,1.63],[1.45,0,1.46],[1.1,1,1.21],[1.4,1.4,1.02]]){
+   const p={x:column.x+dx,z:column.z+dz}
+   assert.equal(stoneFloor([column],p,2.1),height)
+   assert.equal(stoneFloor([column],p,0),-Infinity)
+ }
+})
+
 test('a leap to a pillar cannot pass through intervening debris',()=>{
  const field=rubbleField()
  const p={x:-8,z:18},facing=-Math.PI/2

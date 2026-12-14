@@ -328,6 +328,12 @@ function room(h,near,adjacent){
           box(x,y+h,z,w+gap,b,d+gap,c,angle)
         blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size,plinth:true,climb:y+base+.124})
       }else pedestal(x,y,z,r,base)
+      // Falling from a gallery can land on a carving. Use the close
+      // mesh's actual height, including any raised arms or attributes.
+      const b=blocks.at(-1),sculpt=models[name][0]
+      if(!sculpt.boundingBox)sculpt.computeBoundingBox()
+      b.top=true
+      b.max=y+base+.12+size*.5*sculpt.boundingBox.max.y
     }
     if(near){
       const obj=new T.Mesh(models[name][1],M.statue)
@@ -709,11 +715,13 @@ export function world(scene){
    const px=previous?previous.x-r.group.position.x:0
    const pz=previous?previous.z-r.group.position.z:0
    const crowd=current.kind==='moon'&&pos.y<4.3
+   const visitor=current.kind==='meeting'&&pos.y>1.14
+   const goalX=x,goalZ=z
    const front=Math.min(px,-12.61)
    if(crowd&&Math.abs(pz)>=18.66&&x< -12.61&&Math.abs(z)<18.66)z=Math.sign(pz)*18.66
    if(crowd&&Math.abs(z)<18.66)x=Math.max(front,x)
    for(const b of r.blocks){
-     if(pos.y<b.min||pos.y>=b.max||current.kind==='meeting'&&b.x===9&&b.z===0&&pos.y>1.14)continue
+     if(pos.y<b.min||pos.y>=b.max||visitor&&b.x===9&&b.z===0)continue
      const d=Math.hypot(b.x-x,b.z-z)
      const reach=radiusAt(b,pos.y)+.31
      if(d<reach&&d>.001){
@@ -733,6 +741,13 @@ export function world(scene){
           }
        }
      }
+     if(previous&&b.column&&pos.y<1.02&&Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<1.54){
+       // At the foot of the shaft the last course is square. A walker
+       // dropping beside the base can already be inside its round margin.
+       const u=px-b.x,v=pz-b.z
+       if(Math.abs(u)>Math.abs(v))x=b.x+Math.sign(u)*Math.min(1.54,Math.abs(u))
+       else z=b.z+Math.sign(v)*Math.min(1.54,Math.abs(v))
+     }
    }
    const edge=pos.y>=23.56?22.24:21.22
    // From inside a doorway slide along its jamb. Local coordinates may
@@ -746,6 +761,25 @@ export function world(scene){
    }
    if(Math.abs(z)>edge&&(Math.abs(x)>6.52||current.kind==='moon'))z=boundary(z,pz)
    if(Math.abs(x)>edge&&(Math.abs(z)>6.52||current.kind==='moon'&&x<0))x=boundary(x,px)
+   // A pedestal can push the walker through the column beside it, or
+   // a wall can push them back into the pedestal. Trim that final slide
+   // at the first obstruction. Preserve a way out of a tight starting
+   // point without letting each frame erode the previous clearance.
+   if(previous&&(x!==goalX||z!==goalZ)){
+      const dx=x-px,dz=z-pz,len=dx*dx+dz*dz
+      let t=1
+      for(const b of r.blocks){
+         if(pos.y<b.min||pos.y>=b.max||visitor&&b.x===9&&b.z===0)continue
+         const u=px-b.x,v=pz-b.z
+         const start=u*u+v*v
+         const clearance=Math.max(0,start-(radiusAt(b,pos.y)+.31)**2)
+         const towards=-(u*dx+v*dz)
+         if(2*towards<=len+clearance+1e-9)continue
+         const root=Math.sqrt(Math.max(0,towards*towards-len*clearance))
+         t=Math.min(t,clearance/(towards+root))
+      }
+      x=px+t*dx;z=pz+t*dz
+   }
    pos.x=r.group.position.x+x;pos.z=r.group.position.z+z
  }
  function season(cold){

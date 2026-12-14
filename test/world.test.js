@@ -390,6 +390,34 @@ test('the crowd cannot push a walker through a column in the moonlit hall',()=>{
  }
 })
 
+test('the First Vestibule blocks a squeeze between a carving and a shaft and lets the walker back out',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const dt of [1/15,1/60]){
+   const run=walkFrom(space,walker,atlas[1],-14.222,14.028,3.962,14,dt)
+   for(let n=0;n<4/dt;n++){
+      const {x,z}=run(dt,{forward:1})
+      assert.ok(Math.hypot(x+12,z-18)>1.98)
+      assert.ok(Math.hypot(x+8.5,z-18)>2.63)
+   }
+   const stopped=run(0)
+   assert.ok(run(1,{forward:-1}).z<stopped.z-1)
+ }
+})
+
+test('a climb rounds the engaged pier in the Second Southern Hall without crossing its capital',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const hall=atlas.find(h=>h.kind==='s2'),dt=1/60
+ const run=walkFrom(space,walker,hall,-15.969,18.995,-1.575,14,dt)
+ const move={forward:1,sprint:true,right:.22}
+ run(.06,move)
+ const post=space.blocks().find(b=>b.column&&b.x===-12&&b.z===18).engaged
+ for(let i=0;i<240;i++){
+    const {x,y,z}=run(dt,{...move,grapple:true})
+    if(y<post.max)assert.ok(Math.hypot(x-post.x,z-post.z)>post.r+.21)
+ }
+ assert.ok(walker.grip?.block.column&&walker.foot.y>7)
+})
+
 test('landings clear the railing and stepping off a wall does not snap to the walking margin',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const h=atlas[5],camera=new T.PerspectiveCamera(52,16/9,.065,245)

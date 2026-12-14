@@ -208,6 +208,12 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
        for(let j=0;j<4;j++){
           const z=t*(3.64+5.17*j)
           pillar(11.88*s,z,0,4.937,.486,0x797b73)
+          if(j===3){
+             // The last pier is engaged in the shaft. A climber going
+             // round the end of the aisle must step over its capital.
+             const shaft=blocks.find(b=>b.column&&b.x===12*s&&b.z===18*t)
+             if(shaft)shaft.engaged=blocks.at(-1)
+          }
           stone(arc(2.762,.494),8.708*s,4.937,z,1,.812,.914,pearl)
           if(near)stone(arc(2.819,.106),8.708*s,4.937,z,1,.812,1.098,vein)
        }

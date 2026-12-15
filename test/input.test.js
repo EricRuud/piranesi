@@ -76,3 +76,17 @@ test('touch and keyboard sprint can be released independently in either order',(
  input.lift('ShiftLeft')
  assert.ok(!input.has('ShiftLeft'))
 })
+
+test('a shifted direction starts the crawl even when Shift was already held on focus',()=>{
+ const input=controlsState()
+ input.add('KeyW',true)
+ assert.ok(input.has('ShiftLeft'))
+ input.lift('ShiftRight')
+ assert.ok(!input.has('ShiftLeft')&&input.has('KeyW'))
+ input.add('KeyD',true)
+ input.lift('KeyD')
+ assert.ok(!input.has('ShiftLeft'))
+ input.add('KeyA',true)
+ input.clear()
+ assert.ok(!input.has('ShiftLeft'))
+})

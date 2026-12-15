@@ -87,6 +87,9 @@ export function masonry(h,blocks,p,y,heading,terrain){
  }
  for(const b of blocks){
    if(!b.climb||y<b.min-.35)continue
+   // A collision radius and a possible landing are not handholds.
+   // Bare shafts still carry the rail and support a fall onto the base.
+   if(b.column&&(!b.courses||y<-.45))continue
    const x=b.x-p.x,z=b.z-p.z
    if(b.landing){
       const edge=arcadeReturn(b,p,y)
@@ -257,10 +260,12 @@ export function traverseRail(grip,dt,right,down,sprint){
  const {low,high,centre,start}=rail
  const axis=grip.dx?'z':'x',side=grip.dx||-grip.dz
  const last=grip[axis]
- const target=last<=centre?low:high
- // S follows the rail towards a column. Lateral input always takes
- // priority, including when the player changes their mind halfway.
- const follow=down&&!rail.open&&abs(right)<.15
+ let target=last<=centre?low:high
+ // The rail itself spans both shafts. Descend only at a pier with
+ // projecting courses, even if the plain end is nearer.
+ const canDescend=end=>!end.block?.column||end.block.courses
+ if(!canDescend(target))target=target===low?high:low
+ const follow=down&&!rail.open&&abs(right)<.15&&canDescend(target)
  const direction=follow?sign(target[axis]-last):right*side
  let next
  if(rail.spacing&&!direction){

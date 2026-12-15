@@ -1,3 +1,4 @@
+import {drumLips} from './courses.js'
 import {well} from './wells.js'
 import {fountain} from './springs.js'
 // The connective galleries are conjectural. Stay inside the same outer
@@ -177,6 +178,7 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
    box(x,y+.16,z,r*2.71,.32,r*2.71,accent)
    box(x,y+height-.1,z,r*2.77,.223,r*2.77,accent)
    if(near){
+      drumLips(put,M.stone,x,z,y,height,r)
       for(let [dy,w,d] of [[.34,1.32,.106],[.448,1.116,.158],[height-r*1.61,.986,.128],[height-.24,1.186,.103]])
          round(x,y+dy,z,r*w,d,accent)
       if(r>.39)put(foliage,M.statue,x,y+height-r*1.435,z,r*.939,r*.924,r*.939,accent)

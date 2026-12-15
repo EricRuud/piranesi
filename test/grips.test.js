@@ -11,7 +11,7 @@ import {traveller} from '../src/travellers.js'
 import {purchase} from '../src/motion.js'
 
 const home=atlas.find(h=>h.kind==='bed')
-const column={x:-12,z:18,r:1.68,min:-8,max:50,column:true,climb:24}
+const column={x:-12,z:18,r:1.68,min:-8,max:50,column:true,courses:true,climb:24}
 
 test('one grip at the sleeping place leads around the arch and over the rail in both directions',()=>{
  const [x,y,z,,yaw]=bedside

@@ -5,9 +5,11 @@ import {well} from './wells.js'
 import {faces} from './travellers.js'
 import {expedition} from './expedition.js'
 import {directions,errand,crossings} from './directions.js'
-import {exchange,reading} from './voices.js'
+import {manuscripts} from './leaves.js'
+import {exchange,reading,delivery} from './voices.js'
 import {weather} from './vapour.js'
 import {arrival,viewpoints,bedside} from './arrival.js'
+import {studies} from './gash.js'
 import {plates as views} from './plates.js'
 import {folio} from './folio.js'
 import {walk,chapter,focus,length as walkDuration} from './walk.js'
@@ -21,6 +23,7 @@ import {loadStone,replacements} from './load.js'
 import {sea} from './sea.js'
 
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
+const reader=manuscripts()
 const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick=key.stick
 const bearings=directions()
@@ -29,8 +32,8 @@ let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=2500000,winter=false
 let still=null,lastWater,walker,walking=true,tracking=false,choices=[]
-const plates={...views,...folio},plateNames=Object.keys(plates)
-const collections=[Object.keys(views),Object.keys(folio)]
+const plates={...views,...folio,...studies},plateNames=Object.keys(plates)
+const collections=[Object.keys(views),Object.keys(folio),Object.keys(studies)]
 let bookmark=0,captionUntil=0
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 function setImpression(mode){
@@ -45,6 +48,7 @@ function setLens(){
  cam.updateProjectionMatrix()
 }
 function resize(){
+ if(book.open&&!$('papers').hidden)reader.resize()
  const w=innerWidth,d=innerHeight
  const ratio=still?Math.min(2*devicePixelRatio,4096/Math.max(w,d),Math.sqrt(8294400/(w*d))):
    Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*d)))
@@ -82,6 +86,7 @@ function hideSpeech(){
  $('speech').hidden=true
  $('hud').classList.toggle('reading',false)
  walker.topic=''
+ walker.reply=null
  choices=[]
  key.clear()
 }
@@ -153,6 +158,8 @@ function beginPassage(name){
  key.clear()
  walking=true
  phase=start
+ if(passages[name].tide&&paused)$('pause').onclick()
+ if(passages[name].clock!==undefined)time=passages[name].clock
  travel(atlas[hall])
  yaw=bearing
  onFoot(x,z,y)
@@ -165,7 +172,7 @@ function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(openPlate(name))return
  if(Object.hasOwn(passages,name))return beginPassage(name)
- const index={EastWash:0,Breaker:0,Blast:0,Visitor:13,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
@@ -173,6 +180,7 @@ function sceneLink(){
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
+   if(name==='Notebooks'){yaw=-.8;onFoot(17.31,-17.29);pitch=.28}
    if(name==='Niche'){yaw=Math.PI/2;onFoot(-16.37,8.87)}
    if(name==='Chalk'){yaw=0;onFoot(5.41,-17.43)}
    if(name==='Stones'){yaw=-.801;onFoot(5.02,-12.58);pitch=-.397}
@@ -180,6 +188,7 @@ function sceneLink(){
  }else home()
 }
 function travel(room,view='middle'){
+ if(view==='cloud')return beginPassage('CloudHall')
  captionUntil=0
  const landing=arrival(room,phase,view)
  enter(room,landing.hatched)
@@ -278,6 +287,7 @@ function interaction(topic){
  if(read)walker.visited.add(topic)
  const [name,text]=read?reading(topic):['The visitor',null]
  const speech=read?{line:text,choices:[['Step back','']]}:exchange(topic,walker.visited)
+ walker.reply=read?null:delivery(speech.line,time)
  $('who').textContent=name
  $('words').textContent=speech.line
  choices=speech.choices
@@ -291,6 +301,7 @@ function interaction(topic){
 }
 function perform(interact){
  const a=walker.near(yaw)
+ if(interact&&a==='books'){show('papers');return}
  if(interact&&['talk','chalk','pebbles','home'].includes(a)){interaction(a==='talk'?'ask':a);return}
  if(interact)return
  if(walker.grip||walker.stairs||walker.approach){
@@ -299,6 +310,7 @@ function perform(interact){
  path.act(yaw,pitch)
 }
 const labels={
+ books:'F  ·  Read notebooks',
  ontoArch:'Space  ·  Leap to the arch',offArch:'Space  ·  Leap to the gallery',
  toHive:'Space  ·  Swim to the hive',approaching:'Space  ·  Stop',besideHive:'Space  ·  Look up at the hive',
  home:'F  ·  Listen',talk:'F  ·  Talk',chalk:'F  ·  Read chalk',pebbles:'F  ·  Read stones',
@@ -309,16 +321,17 @@ const labels={
  descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
  wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',
  downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',
- rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
+ palms:'Space  ·  Climb back from the hands',rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
 }
 const touchLabels={
+ books:'Read notebooks',
  ontoArch:'Leap to arch',offArch:'Leap to gallery',
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
  rail:'Hang from rail',traverse:'Let go',storey:'Descend',dome:'Climb dome',sliding:'Catch',
  catch:'Catch the edge',hanging:'Let go',
  home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
  grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',
- rim:'Climb out',rubble:'Scramble',step:'Vault',vault:'Pulling up'
+ palms:'Climb back',rim:'Climb out',rubble:'Scramble',step:'Vault',vault:'Pulling up'
 }
 function route(){
  const a=walker.near(yaw)
@@ -330,7 +343,7 @@ function route(){
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse','catch','hanging','rim','rubble','step','storey','dome','sliding'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','wall','climbing','traverse','catch','hanging','rim','palms','rubble','step','storey','dome','sliding'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return
@@ -363,7 +376,7 @@ function update(dt){
       sprint:key.has('ShiftLeft')||key.has('ShiftRight'),grapple:key.has('KeyE')||key.has('Grab'),
       catching:key.has('Space'),phase,time,collision:space.collide,change:enter})
    yaw=step.yaw;pitch=step.pitch
-   walker.pose(time,cam,yaw,pitch,space.clip,phase)
+   walker.pose(time,cam,yaw,pitch,space.clip,phase,!held&&key.has('KeyB'))
    route()
    return step.water
  }
@@ -435,7 +448,7 @@ function show(which,dest=h){
  endTour()
  if(book.open){book.close();return}
  key.clear()
- for(const s of ['table','keys','map'])$(s).hidden=s!==which
+ for(const s of ['table','keys','map','papers'])$(s).hidden=s!==which
  if(which==='map')select(dest)
  if(which==='keys'){
     $('pictures').value=plateNames[bookmark]
@@ -444,6 +457,7 @@ function show(which,dest=h){
  }
  if(which==='table')tideChart()
  book.showModal()
+ if(which==='papers')reader.open()
  book.scrollTop=0
  if(which==='map')$('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
 }
@@ -497,8 +511,18 @@ function controls(){
  }
  window.onkeydown=e=>{
    if(e.ctrlKey||e.metaKey||e.altKey)return
+   if(book.open&&!$('papers').hidden){
+     if(e.code==='Escape'||(e.code==='KeyJ'&&e.target!==$('findLeaf')&&!e.repeat)){
+       e.preventDefault?.();book.close()
+     }else reader.key(e)
+     return
+   }
+   if(!book.open&&!walker.topic&&!still&&e.code==='KeyJ'){
+     if(!e.repeat)show('papers')
+     return
+   }
    if(!book.open&&e.code==='KeyI'){
-     if(!e.repeat)setImpression((U.engraved.value+2)%3)
+     if(!e.repeat)setImpression((U.engraved.value+1)%3)
      return
    }
    if(walker.topic){
@@ -535,7 +559,7 @@ function controls(){
      if(!book.open&&(e.code==='BracketLeft'||e.code==='BracketRight')){
        const step=e.code==='BracketLeft'?-1:1
        const name=plateNames[bookmark]
-       const series=collections[+Object.hasOwn(folio,name)]
+       const series=collections[Object.hasOwn(studies,name)?2:+Object.hasOwn(folio,name)]
        choosePlate(series[(series.indexOf(name)+step+series.length)%series.length])
        return
      }
@@ -553,13 +577,14 @@ function controls(){
      }
      if(!book.open&&e.code==='KeyF'){afloat=true;deck=1.92}
    }
-   if(!book.open&&!e.repeat)key.add(e.code)
+   if(!book.open&&!e.repeat)key.add(e.code,e.shiftKey)
  }
  window.onkeyup=e=>key.lift(e.code)
  window.onblur=()=>{key.clear();path.reset()}
  $('mode').onclick=switchMode
- $('action').onclick=()=>perform(['chalk','pebbles','talk','home'].includes(walker.near(yaw)))
+ $('action').onclick=()=>perform(['chalk','pebbles','talk','home','books'].includes(walker.near(yaw)))
  $('objective').onclick=()=>show('map',(mark||errand(walker.visited))?.dest)
+ $('satchel').onclick=()=>{book.close();show('papers')}
  $('trail').onclick=()=>{toggleTrail();book.close()}
  $('trace').onclick=()=>{
    const goal=mark||errand(walker.visited)
@@ -600,13 +625,13 @@ function controls(){
  for(const [i,name] of plateNames.entries()){
    const opt=document.createElement('option')
    opt.value=name
-   const number=Object.hasOwn(folio,name)?'Hall '+name.slice(4):'Plate '+String(i+1).padStart(2,'0')
+   const number=Object.hasOwn(studies,name)?'Study':Object.hasOwn(folio,name)?'Hall '+name.slice(4):'Plate '+String(i+1).padStart(2,'0')
    opt.textContent=number+' · '+plates[name][0]
    $('pictures').append(opt)
  }
  $('picture').onclick=()=>choosePlate($('pictures').value)
  const choice=new URLSearchParams(window.location?.search).get('ink')
- setImpression(({'sea':2,'stone':1,'off':0})[choice]??2)
+ setImpression(({'sea':2,'stone':1,'off':0})[choice]??1)
  $('impression').onchange=()=>setImpression(Number($('impression').value))
  $('seePrint').onclick=()=>{setImpression(Number($('impression').value));book.close()}
  $('still').onclick=holdView
@@ -630,7 +655,7 @@ async function init(){
  renderer.debug.onShaderError=(gl,program,vs,fs)=>{throw Error(gl.getProgramInfoLog(program)+gl.getShaderInfoLog(vs)+gl.getShaderInfoLog(fs))}
  const [drawShadow,,heads]=await Promise.all([setupLight(scene),loadStone().then(replacements),faces()])
  shadow=drawShadow
- space=world(scene);animals=life(scene);water=sea(renderer,scene,cam)
+ space=world(scene);animals=life(scene);water=sea(renderer,scene,cam,space)
  walker=expedition(scene,heads,space)
  path=traversal(walker)
  window.onresize=resize;resize();controls()
@@ -644,7 +669,9 @@ async function init(){
  }
  let last=performance.now(),frame=0,average=.017
  function render(now){
-   const dt=Math.min(.08,(now-last)*.001);last=now
+   // The first RAF timestamp can predate startup when the loader finishes
+   // mid-frame. Never integrate the camera or the walker backwards.
+   const dt=clamp((now-last)*.001,0,.08);last=Math.max(last,now)
    if(still){
      if(still.dirty){water.draw(lastWater,h);still.dirty=false}
      requestAnimationFrame(render)
@@ -652,16 +679,22 @@ async function init(){
    }
    time+=dt
    average+=.045*(dt-average)
-   if(frame>90&&frame%150===0&&average>.037&&budget>850000){
+   // Leave time for the second reflected view during a flood. A still
+   // print always retains the full-resolution setting.
+   if(frame>120&&frame%180===0&&average>(budget>1570000?.025:.034)&&budget>850000){
      budget=Math.max(850000,budget*.73);resize()
    }
-   if(!tour&&!walker.topic&&!paused&&(!book.open||!$('table').hidden))phase=(phase+dt)%cycle
+   // A cold chart seek can take longer than a breaker to pass. Allow
+   // movement and looking around, but start the tide when the wave is ready.
+   if(!tour&&!walker.topic&&!paused&&(!book.open||!$('table').hidden)&&
+       space.flood(phase)?.ready!==false)phase=(phase+dt)%cycle
+   space.waterway(walker.active?walker.foot:p,phase)
    const w=tour?visit(dt):update(dt)
    U.mist.value=clamp((p.y-16)/14,0,1)
    const air=weather(h,time,winter,walker.active?walker.foot:p)
    U.cold.value=air.cold
    space.season(air.cold)
-   U.low.value=air.low;U.overcast.value=air.overcast
+   U.bank.value=air.bank;U.low.value=air.low;U.overcast.value=air.overcast
    U.time.value=time;U.phase.value=phase
    space.adjust(p,tour?.mid)
    if(animals.update(time,w,air.cold,phase))shadowDirty=true
@@ -673,7 +706,7 @@ async function init(){
      shadowDirty=false
    }
    if(audio&&walker.active&&walker.impact)audio.step(walker.impact,walker.heading-yaw)
-   audio?.update(w,p,h,time,yaw,phase)
+   audio?.update(w,p,h,time,yaw,phase,air,space.flood(phase))
    lastWater=w
    water.draw(w,h)
    if(frame++%5===0)refresh(w)

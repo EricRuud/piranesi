@@ -1,3 +1,6 @@
+import {basin,join,active as flooding} from './basin.js'
+import {hasCourses,drumLips} from './courses.js'
+import {aboveLake,cloudHall,fractureGap} from './gash.js'
 import {archGap,galleryTrim,sidePaving,stairGap,upperGap} from './upper.js'
 import {seaStairs} from './lower.js'
 import {lensRadius,outerGallery,radiusAt,wedgeGap} from './grips.js'
@@ -19,7 +22,7 @@ import {shellfish} from './littoral.js'
 import {remembrance,chess} from './keepsakes.js'
 import {nest} from './nest.js'
 import {corals} from './coral.js'
-import {ruins} from './ruins.js'
+import {ruins,shards} from './ruins.js'
 import {rosebush} from './botany.js'
 import {arcade} from './arcade.js'
 import {foliage,corona} from './orders.js'
@@ -27,7 +30,7 @@ import {coffers,consoleStone,emblem,festoon} from './carvings.js'
 import * as T from '../vendor/three.module.min.js'
 import {models} from './load.js'
 import {materials} from './light.js'
-import {span,hall,sideStair} from './atlas.js'
+import {span,hall,sideStair,throughArch} from './atlas.js'
 const pi=Math.PI,{cos,sin}=Math
 const cube=new T.BoxGeometry(),disk=new T.CylinderGeometry(1,1,1,32),sphere=new T.SphereGeometry(1,14,10)
 const slab=new T.PlaneGeometry()
@@ -132,7 +135,7 @@ function room(h,near,adjacent){
    for(const s of [-1,1])tile(s*(24-start)/2,-.39,0,24+start,.78,20)
    if(stairCount===3)for(let x of [-4,4])tile(x,-.39,0,2,.78,20)
    for(const x of stairs){
-     if(near){
+     if(near||adjacent){
        for(let i=0;i<40;i++)tile(x,-.5-i*.2,9.75-i*.5,6,.6,.51,0xdacdb4)
        for(let s of [-1,1]){
          box(x+3.07*s,-3.87,0,.36,.54,21.6,grey,0,-.381)
@@ -342,9 +345,13 @@ function room(h,near,adjacent){
     if(near){
       const obj=new T.Mesh(models[name][1],M.statue)
       obj.position.set(x,y+base+.12,z);obj.rotation.y=angle;obj.scale.setScalar(size/2)
+      // The reflected image covers a fraction of the same pixels,
+      // through moving water. Keep the full carving in the main view.
+      obj.userData.mirrorGeometry=models[name][1]
       group.add(obj);figures.push({obj,name})
       if(kind==='flock')perchedFlock(put,models[name][0],x,y+base+.12,z,size,angle)
-    }else if(adjacent){
+    }else{
+      // Keep the silhouette on its plinth through the second doorway.
       put(models[name][1],M.statue,x,y+base+.12,z,size/2,size/2,size/2,white,angle)
     }
  }
@@ -399,10 +406,13 @@ function room(h,near,adjacent){
        rubble?.add(disk,M.stone,x,stump,z,1.28,4,1.28)
        continue
      }
-     blocks.push({x,z,r:1.68,min:-8,max:ruin?16.68:50,column:true,climb:ruin?16.68:24})
+     const courses=hasCourses(h,style,s,z)
+     blocks.push({x,z,r:1.68,min:-8,max:ruin?16.68:50,column:true,courses,climb:ruin?16.68:24})
      box(x,-3.49,z,2.92,9.02,2.92,grey)
-     put(near?column:disk,M.stone,x,8.54,z,1.17,15.3,1.17)
+     const radius=courses&&near?1.093:1.17
+     put(near?column:disk,M.stone,x,8.54,z,radius,15.3,radius)
      if(near){
+       if(courses)drumLips(put,M.stone,x,z)
        tablet(x,.49,z,1.46,1.46,.79)
        for(let [y,r,b,c] of [[1.09,1.45,.24],[1.34,1.32,.24,grey],[1.55,1.27,.16],[15.022,1.142,.084],[15.169,1.077,.266,grey],[15.31,1.146,.078],[15.54,1.024,.48],[15.86,1.115,.39],[16.23,1.56,.185]])
           round(x,y,z,r,b,c)
@@ -506,6 +516,7 @@ function room(h,near,adjacent){
  if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
+ if(aboveLake(h))cloudHall({shards,box,tile,round,put,M,models,blocks,near,column,arc,rnd:random(190)})
  if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,adjacent,lake})
  if(near){
    if(kind==='bulls')shelter({put,box,round,arc,M,blocks})
@@ -563,7 +574,7 @@ function room(h,near,adjacent){
    if(kind==='journals'){
      statue('angel',19.8,0,-19.84,5.64,-.78)
      put(rosebush(random(22425)),M.botany,19.8,1.49,-19.84,1,1,1,white,-.78)
-     // The satchel and nine journals are tucked behind the statue.
+     // The satchel and ten journals are tucked behind the statue.
      cacheOfBooks({put,M,box})
    }
    if(kind==='bed'||kind==='fish')belongings({kind,put,M,box,round,blocks})
@@ -636,8 +647,22 @@ function room(h,near,adjacent){
 }
 export function world(scene){
  const loaded=new Map()
- let current
+ let current,standby,bridge,blend=0
+ const same=(a,b)=>a&&b&&a.x===b.x&&a.z===b.z
+ function disposeRoom(r){
+    r.basin?.cancel()
+    r.group.traverse(m=>{if(m.isInstancedMesh)m.dispose()})
+ }
  function enter(h){
+   // A detailed room prepared for the tide becomes the new playable
+   // room at the sill. Retain exactly one other detailed room, offstage.
+   const arriving=same(standby?.h,h)?standby:null
+   if(!same(current,h)){
+      if(standby&&!arriving)disposeRoom(standby)
+      standby=arriving?loaded.get(current.x+','+current.z+'true'):null
+      bridge=null
+      if(!standby)blend=0
+   }
    current=h
    const keep=new Set()
    for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
@@ -645,13 +670,13 @@ export function world(scene){
      const near=!x&&!z,adjacent=Math.abs(x)+Math.abs(z)===1,id=(h.x+x)+','+(h.z+z)+(adjacent?'adj':near)
      keep.add(id)
      if(!loaded.has(id)){
-       const r=room(hall(h.x+x,h.z+z),near,adjacent)
+       const r=near&&arriving?arriving:room(hall(h.x+x,h.z+z),near,adjacent)
        scene.add(r.group);loaded.set(id,r)
      }
    }
    for(const [key,r] of loaded)if(!keep.has(key)){
      scene.remove(r.group)
-     r.group.traverse(m=>{if(m.isInstancedMesh)m.dispose()})
+     if(r!==standby)disposeRoom(r)
      loaded.delete(key)
    }
  }
@@ -682,7 +707,7 @@ export function world(scene){
      const trim=r.trim.gap(x,y,z)
      if(trim<=0)return (i-1)/18
      if(trim<.26)limit=Math.min(limit,(i-1)/18+trim/.26)
-     const slab=upperGap(current,x,y,z)
+     const slab=Math.min(upperGap(current,x,y,z),fractureGap(current,x,y,z))
      if(slab<=0)return (i-1)/18
      if(slab<.37)limit=Math.min(limit,(i-1)/18+slab/.37)
      const stair=stairGap(current,x,y,z)
@@ -855,7 +880,62 @@ export function world(scene){
    if(room.snow)room.snow.visible=!!cold
  }
  function terrain(){return loaded.get(current.x+','+current.z+'true').rubble}
+ function wetRoom(r){
+   if(!r.basin){
+     // The worker receives a structured clone. Repeated figures share
+     // one vertex buffer and the live renderer keeps its own arrays.
+     const plan={stone:[],figures:[]}
+     // Fallen sculptures are instanced with the rubble. Include just the
+     // sculpted bodies, excluding decorative reliefs, garlands and leaves.
+     const bodies=new Map()
+     for(const pair of Object.values(models))for(const geometry of pair)bodies.set(geometry,pair[1])
+     for(const m of r.group.children){
+       if(!m.isInstancedMesh)continue
+       const body=m.material===materials.statue&&bodies.get(m.geometry)
+       if(!body&&m.material!==materials.stone&&m.material!==materials.pavement)continue
+       const matrices=m.instanceMatrix.array,g=body||m.geometry
+       if(g===cube||g===disk||g===column){
+          plan.stone.push({matrices,round:g!==cube})
+       }else if(body||g.type==='ExtrudeGeometry'){
+          // At high tide the arch ring itself narrows the usable span.
+          for(let i=0;i<m.count;i++)plan.figures.push({positions:g.attributes.position.array,
+             faces:g.index?.array,matrix:matrices.subarray(i*16,i*16+16)})
+       }
+     }
+     for(const {obj,name} of r.figures){
+       obj.updateMatrix()
+       const g=models[name][1]
+       plan.figures.push({positions:g.attributes.position.array,faces:g.index?.array,matrix:obj.matrix.elements})
+     }
+     r.basin=basin(r.h,null,plan)
+   }
+   return r.basin
+ }
+ function waterway(pos,phase){
+   const arch=flooding(current,phase)&&throughArch(current,pos,()=>12)
+   const closed=arch&&(current.kind==='moon'&&arch.next.x<=current.x||
+       arch.next.kind==='moon'&&current.x<=arch.next.x)
+   if(!arch||closed||!flooding(arch.next,phase)){
+      if(standby)disposeRoom(standby)
+      standby=bridge=null;blend=0
+      return
+   }
+   const t=Math.min(1,arch.f*5)
+   blend=t*t*(3-2*t)
+   if(!same(standby?.h,arch.next)){
+      if(standby)disposeRoom(standby)
+      standby=room(arch.next,true,false)
+      bridge=null
+   }
+ }
+ function flood(phase){
+   if(!flooding(current,phase))return null
+   const local=wetRoom(loaded.get(current.x+','+current.z+'true'))
+   if(!standby||!blend)return local.at(phase)
+   bridge??=join(local,wetRoom(standby))
+   return bridge.at(phase,blend)
+ }
  function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
  function decks(){return loaded.get(current.x+','+current.z+'true').decks}
- return {enter,adjust,collide,season,clip,terrain,blocks,decks}
+ return {enter,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway}
 }

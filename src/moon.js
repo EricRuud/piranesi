@@ -1,8 +1,9 @@
 // A view through the high window beyond the eastern door. The disc and
 // its corona are sampled along the same rays as the water reflection.
+export const moonDirection=`const vec3 moonDir=vec3(.96453,.26399,0.);`
 export const moonlight=`
 uniform sampler2D luna;
-const vec3 moonDir=vec3(.96453,.26399,0.);
+${moonDirection}
 float starField(vec2 q){
   vec2 cell=floor(q);
   vec3 h=fract(cell.xyx*vec3(.1713,.1099,.1937));

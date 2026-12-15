@@ -54,6 +54,8 @@ await import(url+'src/main.js')
 for(let j=0;j<300&&!frame;j++)await new Promise(r=>setTimeout(r,50))
 if(!frame){console.log('FAIL',els.loading.textContent);process.exit(1)}
 let t=performance.now()
+// RAF can deliver the timestamp of the frame that just loaded the game.
+frame(0)
 function tick(){t+=17;frame(t)}
 console.log(els.room.textContent,els.stage.textContent,count)
 assert.match(els.room.textContent,/Third Northern Hall/)
@@ -158,7 +160,8 @@ if(els.room.textContent!=='Ninth Vestibule')throw Error('Tour failed to yield co
 console.log('exploring after tour',els.room.textContent)
 const {plates:views}=await import(url+'src/plates.js')
 const {folio}=await import(url+'src/folio.js')
-const plates={...folio,...views}
+const {studies}=await import(url+'src/gash.js')
+const plates={...folio,...views,...studies}
 const {atlas}=await import(url+'src/atlas.js')
 for(const [name,[,[index,,,,,,,,,snow]]] of Object.entries(plates)){
   window.location={hash:'#'+name}
@@ -188,18 +191,18 @@ els.picture.onclick();tick()
 assert.equal(els.room.textContent,atlas[1].name)
 assert.equal(els.book.open,false)
 console.log('picture controls and both wrap directions checked')
-assert.equal(els.impression.value,'2')
+assert.equal(els.impression.value,'1')
 window.onkeydown({code:'KeyI',ctrlKey:true})
-assert.equal(els.impression.value,'2')
+assert.equal(els.impression.value,'1')
 window.onkeydown({code:'KeyI'});tick()
-assert.equal(els.impression.value,'1')
+assert.equal(els.impression.value,'2')
 window.onkeydown({code:'KeyI',repeat:true})
-assert.equal(els.impression.value,'1')
+assert.equal(els.impression.value,'2')
 els.help.onclick();els.impression.value='0';els.seePrint.onclick();tick()
 assert.equal(els.book.open,false)
 assert.equal(els.impression.value,'0')
 window.onkeydown({code:'KeyI'});tick()
-assert.equal(els.impression.value,'2')
+assert.equal(els.impression.value,'1')
 const width=els.world.width
 for(const touch of [false,true]){
   const hidden=els.hud.hidden
@@ -211,7 +214,7 @@ for(const touch of [false,true]){
   const before=count
   for(let i=0;i<30;i++)tick()
   assert.equal(count,before)
-  for(const mode of ['1','0','2']){
+  for(const mode of ['2','0','1']){
     const prior=count
     window.onkeydown({code:'KeyI'});tick()
     assert.equal(els.impression.value,mode)
@@ -247,7 +250,8 @@ function down(...codes){for(const code of codes)window.onkeydown({code})}
 function up(...codes){for(const code of codes)window.onkeyup({code})}
 // The field guide must leave the reader on foot, with the same
 // handhold and tide as a direct link, even from a gallery picture.
-assert.equal(els.passage.children.length,13)
+const {passages:walks}=await import(url+'src/passages.js')
+assert.deepEqual(els.passage.children.map(el=>el.value),Object.keys(walks))
 for(const {value} of els.passage.children){
  land(value)
  const expected=position.value.clone(),hint=els.action.textContent
@@ -277,12 +281,22 @@ for(const {value} of els.passage.children){
  assert.equal(els.passage.value,value)
  assert.equal(els.action.textContent,hint,value)
  assert.ok(expected.sub(position.value).length()<.15,value)
- assert.ok(Math.abs(Number(els.clock.value)-(value==='HighWater'?103:14))<.12,value)
+ assert.ok(Math.abs(Number(els.clock.value)-(walks[value].phase??14))<.12,value)
 }
 press('KeyR')
 assert.match(els.action.textContent,/Listen/)
 assert.equal(height(),0)
-console.log('all 13 walks start and restart at the linked landing and tide, R returns to bed')
+console.log('all 14 walks start and restart at the linked landing and tide, R returns to bed')
+els.atlas.onclick();els.list.children[17].onclick()
+els.vantage.value='cloud';els.travel.onclick();tick()
+assert.equal(height(),32)
+down('KeyW');advance(152,37);up('KeyW')
+assert.equal(height(),30.76)
+assert.match(els.action.textContent,/Climb back/)
+advance(16)
+els.action.onclick();advance(55,33)
+assert.equal(height(),32)
+console.log('cloud walk from the atlas, falling into the hands and returning to the lip checked')
 land('FirstClimb')
 press('KeyE',104)
 advance(30)
@@ -539,7 +553,22 @@ for(const [key,pattern] of [['Chalk',/White and blue/],['Stones',/Marble letters
  assert.equal(plunge.value.w,0)
  assert.match(els.who.textContent,pattern);press('Escape')
 }
+land('Notebooks')
+assert.match(els.action.textContent,/notebooks/i)
+press('KeyF')
+assert.ok(els.book.open&&!els.papers.hidden)
+for(let i=0;i<100&&!els.leaf.children.length;i++)await new Promise(r=>setTimeout(r,10))
+assert.equal(els.volume.children.length,14)
+assert.equal(els.folioNo.textContent,'p. 5')
+press('ArrowLeft');assert.equal(els.folioNo.textContent,'p. 4')
+els.findLeaf.value='Ghanaian';els.findLeaf.oninput()
+assert.equal(els.leafList.children.length,1)
+els.leafList.children[0].onclick()
+assert.equal(els.folioNo.textContent,'p. 164')
+press('Escape');assert.ok(!els.book.open)
 land('Visitor')
+down('KeyB');tick();assert.equal(position.value.w,-1)
+up('KeyB');tick();assert.equal(position.value.w,0)
 press('KeyW',82);press('KeyF')
 assert.equal(els.speech.hidden,false,els.action.textContent)
 assert.match(els.words.textContent,/echo/)
@@ -575,7 +604,7 @@ for(const dir of [/Down/,/Up/]){
  window.onkeyup({code:'KeyW'});window.onkeyup({code:'ShiftLeft'})
  assert.match(els.action.textContent,/Take the stairs/)
 }
-for(const name of ['EastWash','Breaker','Blast']){
+for(const name of ['EastWash','Breaker','Blast','Impact','Scull']){
  land(name);assert.match(els.room.textContent,/Ninth Vestibule/)
  for(let j=0;j<260;j++)tick()
 }

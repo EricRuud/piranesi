@@ -32,6 +32,35 @@ export function exchange(key,seen){
  default:throw Error('Unknown conversation')
  }
 }
+// Silent delivery for the close-up. Vowel groups open the jaw, longer
+// pauses separate clauses, and questions lift one eyebrow at the end.
+// Build the score once per reply so waiting on a choice stays quiet.
+export function delivery(line,start){
+ const beats=[]
+ let next=start+.16
+ for(const word of line.split(/\s+/)){
+   const sounds=word.toLowerCase().replace(/e\b/,'').match(/[aeiouy]+/g)||['']
+   const length=.145+.072/sounds.length
+   for(const sound of sounds){
+     beats.push({at:next,length,amount:/[ao]/.test(sound)?.96:/[ei]/.test(sound)?.64:.46})
+     next+=length
+   }
+   if(word.endsWith('?'))beats.at(-1).question=true
+   next+=/[.?!]$/.test(word)?.33:/[,;]$/.test(word)?.18:.032
+ }
+ return t=>{
+   let jaw=0,brow=0,weight=0
+   for(const b of beats){
+     const dt=t-b.at
+     if(dt<-.42)break
+     if(dt>.73)continue
+     if(dt>0&&dt<b.length)jaw=b.amount*Math.sin(Math.PI*dt/b.length)**2
+     if(b.question)brow=Math.max(brow,Math.exp(-((dt-.09)**2)/.109))
+     weight=Math.max(weight,Math.exp(-((dt-.1)**2)/.067))
+   }
+   return {jaw,brow,weight}
+ }
+}
 export function reading(kind){
  if(kind==='home')return ['The Third Northern Hall','One of the birds has turned round in its sleep. I know this by the little scrape of its feet. I have lain awake listening for the other foot to move.\n\nMy Journals are safe behind the Angel, one Hall to the south.']
  if(kind==='chalk')return ['White and blue chalk','A visitor has left directions back to the hall with the Minotaurs. A longer message asks after someone who went missing. A blue reply begs the writer to go away. There are traces of another warning, almost rubbed out.']

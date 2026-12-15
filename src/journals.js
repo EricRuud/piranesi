@@ -90,7 +90,7 @@ function satchel(){
  return g.geometry()
 }
 function notebook(j){
- const g=new Surface(),leather=blend(umber,tan,j%3===0?.68:.27)
+ const g=new Surface(),leather=blend([.035,.029,.026],[.102,.089,.073],.44+.28*cos(j))
  const curl=v=>.0029*sin(v*PI)+.0019*cos(8*v+j)
  for(let s of [-1,1]){
    g.grid(6,60,(u,v)=>{
@@ -100,16 +100,6 @@ function notebook(j){
    },true)
    band(g,(u,v)=>[(u-.5)*.302,s*.02+curl(u),.236*(v-.5)],leather,20,6)
  }
- // The gold rules run round the cover and follow its slight warp.
- for(const margin of [.011,.014]){
-   band(g,(u,v)=>{
-     // Sample the straight runs evenly so the rules never cut through
-     // the curled boards near the centre of the binding.
-     const a=tau*u,d=pow(pow(abs(sin(a)),16)+pow(abs(cos(a)),16),-1/16)
-     const x=(.152-margin+v*.0012)*d*sin(a)
-     return [x,.0206+curl(.5+x/.302),(.118-margin+v*.0012)*d*cos(a)]
-   },brass,112,1)
- }
  // Fine edges of the gatherings on the front, rounded spine on the right.
  g.grid(21,62,(u,v)=>{
    const a=tau*u,x=r(sin(a),.137),z=r(cos(a),.137)
@@ -117,29 +107,26 @@ function notebook(j){
    return [[.001+x*(.147+f),.032*(v-.5)+curl((x+1)*.5),z*(.111+f)],blend([.483,.364,.207],[1.,.929,.782],.67+.216*cos(63*v)),[-1,v]]
  },true)
  band(g,(u,v)=>[(u-.5)*.308,.02*cos(v*PI)+curl(u),.112+.014*sin(v*PI)],leather,23,16)
- for(let t of [.076,.139,.847,.911])band(g,(u,v)=>[(t-.5)*.31+.0021*u,.019*cos(v*PI)+curl(t),.114+.014*sin(v*PI)],brass,1,10)
- const number=['I','II','III','IV','V','VI','VII','VIII','IX'][j]
- for(let k=0;k<number.length;k++){
-    const x=.011*(k-.5*number.length+.5)
-    const c=number[k]
-    for(const s of c==='I'?[0]:[-1,1]){
-       band(g,(u,v)=>{
-         const w=c==='V'?v:v*2-1
-         return [x+s*w*.00461+.00128*u,(v-.5)*.017+.003,.128-.002*w*w]
-       },brass,1,3)
-    }
+ // A small number in white gel pen at the foot of each black spine.
+ const strokes=['13 31 36  16 56','04 22 43 33 16 56','04 31 43 24 45 36 06',
+   '41 04 54  41 46','51 11 13 43 55 36 06','51 22 04 16 46 54 43 13',
+   '01 51 25 26','11 41 52 43 14 05 16 46 55 44 13 02 11','53 13 02 11 41 53 46 16',
+   '14 31 36  61 91 96 66 61']
+ for(const stroke of strokes[j].split('  ')){
+    const pts=stroke.split(' ').map(pair=>[-.125+.002*Number(pair[0]),.011-.003*Number(pair[1]),.128])
+    for(let i=1;i<pts.length;i++)welt(g,t=>blend(pts[i-1],pts[i],t),3,.0011,[.98,.97,.91])
  }
  return g.geometry()
 }
 let pieces
 export function cacheOfBooks({put,M,box}){
- pieces??=[satchel(),...Array.from({length:9},(_,j)=>notebook(j))]
+ pieces??=[satchel(),...Array.from({length:10},(_,j)=>notebook(j))]
  const shelf=4.928
  box(20.89,shelf*.5-.041,-20.84,1.6,shelf-.084,1.29,0xada49a)
  box(20.89,shelf-.091,-20.84,1.77,.182,1.5)
  box(20.89,shelf-.278,-20.84,1.692,.109,1.388,0x827668)
  put(pieces[0],M.botany,20.739,shelf,-20.74,1,1,1,0xffffff,-.091)
- for(let j=0;j<9;j++){
+ for(let j=0;j<10;j++){
    const x=21.28+.023*sin(j),y=shelf+.021+j*.043,z=-20.73+.014*sin(j*4.69),a=.132*cos(j*2)
    put(pieces[j+1],M.botany,x,y,z,1,1,1,0xfff7ed,a)
  }

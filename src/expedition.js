@@ -1,10 +1,11 @@
+import {brine} from './brine.js'
 import {doorway,endBay,previewBoom,railReach,shoulder} from './shoulder.js'
 import {
   stairCoping,overRail,stairGrip,stairHeight,stairLanding,stairLens,stairPassage,
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
-import {arrivalFront,frontAt,swell,current} from './breaker.js'
+import {arrivalFront,frontAt,swell,current,pressure,waveImpact} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving} from './lower.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
@@ -14,9 +15,10 @@ import {span,at,localTide} from './atlas.js'
 import {traveller} from './travellers.js'
 import {batch} from './house.js'
 import {materials,uniforms} from './light.js'
-import {ease,boreHeight,changePose} from './motion.js'
+import {gaitRate,ease,boreHeight,changePose,courseTop} from './motion.js'
 import {planStride,transfer} from './scramble.js'
-import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach} from './arcades.js'
+import {aboveLake,cloudFloor,cloudWall,climbFromHand,palm} from './gash.js'
+import {deckBalance,deckFloor,arcadeFace,deckPassage,deckExit,deckReach,deckGap} from './arcades.js'
 import {archFloor,archStride,archLip,archLevel,archSide,archLeap,openArches,archHang} from './archwalk.js'
 import {footing} from './footing.js'
 import {domeFace,domeGrip,firstLip,courseHeight} from './rounds.js'
@@ -34,7 +36,7 @@ const draft=1.214
 function buoyancy(y,line,dt){
  return dt?clamp(line,y-6.5*dt,y+8.4*dt):line
 }
-export const visitor={x:7.006,z:0}
+export const visitor={x:7.055,z:0}
 export const ledges=h=>['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
 function gap(p,r){return (r.x-p.x)*r.dx+(r.z-p.z)*r.dz}
 function side(p,r){return (r.x-p.x)*r.dz-(r.z-p.z)*r.dx}
@@ -77,7 +79,7 @@ function hiveLanding(h,x,z){
  return h.kind==='tides'&&x<=-19.58&&x>=-21.86&&abs(z-8.87)<.985
 }
 export function pavement(h,x,z,feet){
- if(h.kind==='lake')return -8
+ if(h.kind==='lake')return cloudFloor(h,x,feet,z)
  const shaft=well(h)
  if(shaft&&feet<1&&hypot(x,z)<shaft.r)return wellFloor(shaft,x,z,feet)
  if(feet>14.42&&hiveLanding(h,x,z))return 15
@@ -92,26 +94,35 @@ export function pavement(h,x,z,feet){
 function local(p,h){return {x:p.x-h.x*span,z:p.z-h.z*span}}
 export function expedition(scene,heads,space){
  const cameraArm=shoulder(),preview=previewBoom()
+ let waveTilt=0,lastLook=null
  const player=traveller(scene,heads[0]),guide=traveller(scene,heads[1],true)
  const transition=changePose(player)
+ const soaked=brine(player,uniforms.coat.value)
  const splash=spray(scene)
- const balance={pitch:0,roll:0,lift:0}
+ const knock=waveImpact()
+ const balance={pitch:0,roll:0,lift:0,clearance:1}
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
- const e={foot,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
+ const e={foot,knock,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
  let inclination=0,roofHold=null,downward=0,edgeView=0,grade=0,edgeRail
- let treadFloor,watchSteps=0
+ let treadFloor,watchSteps=0,previousPhase
  function resetMotion(){vx=vz=climbing=shimmy=0}
+ function ripple(t,s,side,reach,power,heel=false){
+    const joint=soaked.contact(t,s,heel)
+    const ring=uniforms.ripples.value[waterStep++%5]
+    if(joint&&hypot(joint.x-foot.x,joint.z-foot.z)<1.62)ring.set(joint.x,joint.z,t,power)
+    else ring.set(foot.x+side*cos(e.heading)+reach*sin(e.heading),foot.z-side*sin(e.heading)+reach*cos(e.heading),t,power)
+ }
  function contact(t,water,s,force,sound){
    // Braking on a lip and changing hand can fall in the same tick.
    if(!e.impact||force>e.impact.force)e.impact={water,s,force,grip:!!e.grip,swimming:!!e.swim,sound}
    if(water){
       const side=s*(e.swim?.34:.116)
       const reach=e.swim?.49:0
-      uniforms.ripples.value[waterStep++%5].set(foot.x+side*cos(e.heading)+reach*sin(e.heading),foot.z-side*sin(e.heading)+reach*cos(e.heading),t,force)
+      ripple(t,s,side,reach,force,!e.swim)
    }
  }
  function display(on){
@@ -134,14 +145,15 @@ export function expedition(scene,heads,space){
  function start(h,x,z,yaw,level=0,phase){
     treadFloor=null;watchSteps=0
     e.active=true;visible=bodyShown=true;enter(h)
-    splash.reset()
+    splash.reset();knock.reset();soaked.reset();player.settle()
     transition.reset()
-    cameraArm.reset();preview.reset();e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
+    previousPhase=phase
+    cameraArm.reset();preview.reset();lastLook=null;waveTilt=0;e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
     grade=edgeView=onFlight=airPose=framing=pace=climbing=shimmy=entering=wetPose=reachPose=showLanding=0;catchFrom=null;stepped=false
-    downward=inclination=0;roofHold=e.slide=null
-    balance.lift=balance.pitch=balance.roll=0
+    downward=inclination=0;edgeRail=roofHold=e.slide=null
+    balance.lift=balance.pitch=balance.roll=0;balance.clearance=1
     for(const v of uniforms.ripples.value)v.w=0
-    Object.assign(e,{heading:yaw+PI,stride:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:''})
+    Object.assign(e,{heading:yaw+PI,stride:0,wade:0,treading:false,freestyle:0,speed:0,velocity:0,grip:null,mantle:null,approach:null,stairs:null,swim:0,jump:false,topic:'',reply:null})
     floor=max(stoneFloor(blocks,{x,z},level),deckFloor(decks,x,level,z),pavement(h,x,z,level),terrain?.height(x,z)??-Infinity)
     const landing={x,z}
     floor=stairLanding(h,landing,floor)
@@ -149,14 +161,14 @@ export function expedition(scene,heads,space){
     foot.set(h.x*span+x,floor,h.z*span+z)
     if(phase!==undefined){
        const w=localTide(phase,h,foot)
-       const line=w.height+frontAt(arrivalFront(h,phase),foot.x,foot.z,w.height).lift-draft
+       const line=w.height+pressure(space?.flood?.(phase),arrivalFront(h,phase),foot,w.height).lift-draft
        if(w.height> -8&&line>floor){
           const p={x,z}
           const crest=w.height+arrivalFront(h,phase)[3]*1.19-draft
           stairPassage(h,p,line,crest)
           deckPassage(decks,p,p,line,crest,0)
           foot.set(h.x*span+p.x,line,h.z*span+p.z)
-          e.swim=1
+          e.swim=1;e.treading=true
        }
     }
     fall=pendingJump=absorb=0
@@ -165,7 +177,7 @@ export function expedition(scene,heads,space){
  function resume(){
     // The free eye may have turned halfway round the pillar. Probe
     // the new sightline without carrying over the last camera motion.
-    cameraArm.reset();preview.reset()
+    cameraArm.reset();preview.reset();lastLook=null;waveTilt=0
     e.active=true;e.impact=null
     if(!e.jump)resetMotion()
  }
@@ -176,6 +188,7 @@ export function expedition(scene,heads,space){
     if(e.grip)return e.grip.rail?.open?'hanging':e.grip.rail?'traverse':'climbing'
     if(e.approach)return 'approaching'
     if(e.mantle)return 'vault'
+    if(room.kind==='journals'&&hypot(l.x-19.8,l.z+19.84)<4.6&&foot.y<6.2)return 'books'
     if(room.kind==='bed'&&hypot(l.x+9,l.z-16)<2.34&&foot.y<1)return 'home'
     if(room.kind==='meeting'&&hypot(l.x-visitor.x,l.z)<2.65&&foot.y<1)return 'talk'
     if(room.kind==='rooks'&&hypot(l.x-rooks.x,l.z-rooks.z)<3.2&&foot.y<1)return 'chalk'
@@ -183,7 +196,7 @@ export function expedition(scene,heads,space){
     if(room.kind==='meeting'&&abs(l.x-9)<2.73&&abs(l.z)<2.73&&foot.y<1.1)return 'step'
     const edge=rim(l)
     if(flightAt(l,yaw,edge))return 'stairs'
-    if(edge)return 'rim'
+    if(edge)return edge.palms?'palms':'rim'
     const r=reach(l,yaw)
     if(!r)return ''
     if(r===niche&&e.swim&&foot.y>=r.height-.1)return gap(l,r)<-.45?'besideHive':'toHive'
@@ -193,7 +206,7 @@ export function expedition(scene,heads,space){
     return foot.y>=r.height-.1?'descend':r.dome?'dome':gap(l,r)>=1.65?'leap':r.block||r.wall||r.rock?'grapple':'wall'
  }
  function rim(l){
-    return wellExit(well(room),l.x,l.z,foot.y)||lowerExit(room,l,foot.y,blocks,terrain)
+    return climbFromHand(room,l,foot.y)||wellExit(well(room),l.x,l.z,foot.y)||lowerExit(room,l,foot.y,blocks,terrain)
  }
  function flightAt(l,yaw,edge){
     // On the first few steps, look across the lip to climb out or
@@ -238,6 +251,16 @@ export function expedition(scene,heads,space){
     // Given a clear line to a pier, take its vertical face before
     // another short foothold can send the climber sideways past it.
     const r=masonry(room,blocks,l,foot.y,facing,terrain)
+    // A current can drift us into reach of a column behind the coping.
+    // Do not grapple through the gallery. Stay afloat until the near
+    // edge is in reach, or approach the post from its exposed side.
+    if(e.swim&&r?.block?.deckTop>foot.y+.07){
+       const goal=point(r,.424,0)
+       for(const d of decks){
+          if(d.top!==r.block.deckTop||d.walk)continue
+          if(deckGap(d,goal.x,d.top-.03,goal.z)<.19)return null
+       }
+    }
     const dome=domeGrip(decks[0],l,foot.y)
     if(dome){
        if(r?.block?.landing&&abs(foot.y-r.height)<.08)return {...r,next:dome}
@@ -439,6 +462,7 @@ export function expedition(scene,heads,space){
  function floorCourse(y){return Math.floor((y+.112)*4)}
  function constrain(l,dt){
     const old=local(last,room)
+    cloudWall(room,l,old,foot.y)
     upperBounds(room,old,l,foot.y)
     clearOpening(room,old,l,foot.y,dt)
     archSide(room,old,l,foot.y,dt)
@@ -466,6 +490,9 @@ export function expedition(scene,heads,space){
     }
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,time=0}){
+    const ringsBefore=waterStep
+    const advancing=phase>previousPhase&&phase-previousPhase<.25
+    previousPhase=phase
     treadFloor=null
     const startY=foot.y
     e.arc=0
@@ -481,6 +508,20 @@ export function expedition(scene,heads,space){
        action(Math.PI/2,true)
     }
     const m=e.mantle,a=e.grip||e.slide
+    const water=space?.flood?.(phase)
+    // Resistance increases rapidly once the knee goes under. Use
+    // local depth above the boots, including steps and a moving bore.
+    // Smooth the load so small ripples cannot pump the walking speed.
+    const immersed=w.height<=-8||a||m||e.stairs||e.jump?0:
+       ease((w.height+(water?.sample(foot.x,foot.z).rise||0)-foot.y-.16)/(draft-.16))
+    e.wade+=(immersed-e.wade)*(dt?1-Math.exp(-11*dt):1)
+    knock.update(water,foot,w.height,dt,advancing,e.swim,
+        a||m||e.stairs||e.jump||e.approach||cooldown>.02)
+    if(knock.hit){
+       const side=knock.x*cos(e.heading)-knock.z*sin(e.heading)
+       contact(time,true,side>0?-1:1,.84)
+       e.impact.breaker=true
+    }
     if(a?.braked){a.braked=false;contact(time,false,1,.64,'catch')}
     if(m||a||e.stairs||e.approach||e.swim)pendingJump=0
     if(e.slide){
@@ -661,11 +702,33 @@ export function expedition(scene,heads,space){
          }
        }else{
        const gain=1-Math.exp(-dt*11.4)
-       climbing+=(forward*(sprint?2.34:1.48)-climbing)*gain
+       const drums=a.block?.courses&&foot.y>1.9&&foot.y<12.25
+       const rest=drums&&abs(forward)<.05
+       if(!rest){
+          a.rest=null
+          climbing+=(forward*(sprint?2.34:1.48)-climbing)*gain
+       }
        shimmy+=(right*1.12-shimmy)*gain
        // Slow the vertical component as the route curls round the capital.
        const corner=a.block?.column&&a.height===24?ease((foot.y-12.63)/1.14)*ease((15.37-foot.y)/1.14):0
        let delta=climbing*dt*(1-.231*cos(4*PI*foot.y))*(1-.38*corner)
+       if(rest){
+          // Let momentum finish a reach, then take the weight on the lip.
+          // A critically damped spring gives the same hold at any frame rate.
+          const k=15,decay=Math.exp(-k*dt)
+          // Both a matched and a staggered hand position are stable.
+          // Keep the final adjustment within one short reach on release.
+          const start=courseTop(0)+.005
+          a.rest??=start+.25*Math.round(4*(foot.y+climbing*.012-start))
+          const error=foot.y-a.rest,drift=climbing+k*error
+          delta=(error+drift*dt)*decay-error
+          climbing=(climbing-k*dt*drift)*decay
+       }else if(drums){
+          // Load the foot at the lip, push off, then slow into the next hold.
+          const weight=ease((foot.y-3.35)/1.2)*ease((12.25-foot.y)/.95)
+          const push=climbing*dt*(.94-.25*cos(4*PI*(foot.y-courseTop(0))))
+          delta+=(push-delta)*weight
+       }
        if(a.wall){
           const {start,exit,from}=a.wall,t=clamp((foot.y-from)/(19.9-from),0,1)
           delta/=hypot(1,6*t*(1-t)*(exit-start)/(19.9-from))
@@ -753,7 +816,17 @@ export function expedition(scene,heads,space){
           }
        }
        if(e.steady)forward=0
-       const mag=hypot(right,forward),scale=(e.swim?(sprint?2.56:1.74)*(1+.089*sin(e.stride*2)):(sprint?6.35:2.84))/max(1,mag)
+       const mag=hypot(right,forward)
+       // Shift controls the stroke directly. Drifting with a current or
+       // sprinting off a pier must never start a crawl on its own.
+       const fast=e.swim&&sprint&&mag>.05?1:0
+       e.freestyle=clamp(e.freestyle+clamp(fast-e.freestyle,-3.1*dt,3.1*dt),0,1)
+       const surgeKick=.185*cos(e.stride-4.75)+.095*cos(2*e.stride-2.81)
+       const cycle=sprint?1+.089*sin(e.stride*2):1+surgeKick
+       // Drag is quadratic in speed. Sprinting into waist-deep
+       // water costs a larger share of momentum than walking in.
+       const landSpeed=(sprint?6.35:2.84)/Math.sqrt(1+(sprint?9.1:3.02)*e.wade)
+       const scale=(1-.79*knock.stagger)*(e.swim?(sprint?2.56:1.74)*cycle:landSpeed)/max(1,mag)
        let dx=(cos(yaw)*right-sin(yaw)*forward)*scale,dz=(-sin(yaw)*right-cos(yaw)*forward)*scale
        let curve=0
        if(mag&&decks.length&&!e.jump&&!e.swim){
@@ -777,8 +850,11 @@ export function expedition(scene,heads,space){
        // The surge carries a swimmer, including one treading water.
        // Resolve that drift against stone just like a deliberate stroke.
        const incoming=e.swim&&arrivalFront(room,phase)
-       const drift=incoming&&incoming[3]?current(incoming,foot,w.height):null
-       const ux=vx+(drift?.x||0),uz=vz+(drift?.z||0)
+       const flow=e.swim&&space?.flood?.(phase)
+       const drift=incoming&&(flow||incoming[3])?current(incoming,foot,w.height,flow):null
+       const washX=(drift?.x||0)+knock.sweep*knock.x
+       const washZ=(drift?.z||0)+knock.sweep*knock.z
+       const ux=vx+washX,uz=vz+washZ
        foot.x+=ux*dt;foot.z+=uz*dt
        if(decks.length){
           const p=local(foot,room)
@@ -840,7 +916,8 @@ export function expedition(scene,heads,space){
           floor=clamp(floor,foot.y-maxRise,foot.y+maxRise)
        }
        if(terrain&&!e.jump&&!e.swim&&floor>foot.y-.26)floor=max(floor,foot.y-maxRise)
-       const surge=frontAt(arrivalFront(room,phase),foot.x,foot.z,w.height)
+       const basin=space?.flood?.(phase)
+       const surge=pressure(basin,arrivalFront(room,phase),foot,w.height)
        const level=w.height<=-8?-Infinity:w.height+surge.lift
        const swimLine=level-draft
        const swimming=swimLine>floor
@@ -866,10 +943,15 @@ export function expedition(scene,heads,space){
               resetMotion();cooldown=.218
               e.steady=abs(forward)>.2?Math.sign(forward):0
            }
+           if(floor===palm&&aboveLake(room)){
+              e.impact.palms=true
+              resetMotion();cooldown=.24
+              e.steady=abs(forward)>.2?Math.sign(forward):0
+           }
            const power=entry(-e.velocity,level-floor)
            if(power){
               e.impact.plunge=power
-              splash.hit(time,foot,w.height+surge.rise+boreHeight(foot.x,foot.z,phase,w.surge),vx,vz,power)
+              splash.hit(time,foot,w.height+surge.rise+(basin?0:boreHeight(foot.x,foot.z,phase,w.surge)),vx,vz,power)
            }
          }
          foot.y=support;e.velocity=0;fall=0
@@ -904,14 +986,35 @@ export function expedition(scene,heads,space){
           }
        }
        const travelled=hypot(foot.x-last.x,foot.z-last.z)
-       const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-(drift?.x||0)*dt,foot.z-last.z-(drift?.z||0)*dt)):travelled
+       const through=e.swim?min(hypot(vx,vz)*dt,hypot(foot.x-last.x-washX*dt,foot.z-last.z-washZ*dt)):travelled
        e.speed+=((dt?through/dt:0)-e.speed)*(1-Math.exp(-dt*12))
        const run=clamp((e.speed-3)/3.6,0,1)
        if(!e.jump&&!e.swim&&!fall)treadFloor=footing(room,l,foot.y,e.heading)
-       if(!e.jump)e.stride+=e.swim?dt*(2.14+1.57*e.speed):travelled*(3.29-run*1.27)/(treadFloor?.span??1)
-       const step=Math.floor(e.stride/PI+(e.swim?0:.5))
-       if(step!==previousStep&&!e.impact&&!e.jump&&!fall&&!cooldown){
-         contact(time,level>floor+.014,(step%2?-1:1)*(e.swim?-1:1),e.swim?.27+e.speed*.31:.69+.51*run)
+       if(!e.jump)e.stride+=e.swim?dt*(2.14+1.02*e.speed+.55*e.speed*ease(e.freestyle)+(1.79+.21*sin(time*1.24))*(1-ease(e.speed/1.58))):travelled*gaitRate(run,e.wade)/(treadFloor?.span??1)
+       // The crawl enters at 11% of the cycle. In breaststroke the
+       // pressure peaks later, first on the palms and then on the boots.
+       const beat=e.speed<.52?.5:-.43+.21*ease(e.freestyle)
+       const step=Math.floor(e.stride/PI+(e.swim?beat:.5))
+       if((e.swim?step>previousStep:step!==previousStep)&&!e.impact&&!e.jump&&!fall&&!cooldown){
+         if(e.swim&&e.speed<.52){
+            // Quiet ripples on both hands at the turn of the scull.
+            const wide=step%2!==0
+            for(const s of [-1,1]){
+               const across=s*(wide?.62:.31),ahead=wide?.25:.48
+               ripple(time,s,across,ahead,.117)
+            }
+            e.impact={water:true,s:wide?-1:1,force:.087,swimming:true}
+         }else if(e.swim&&e.freestyle<.5){
+            // The two hands part together. The second contact is the
+            // kick following the pull, rather than another arm entering.
+            const kick=step%2!==0
+            const reach=kick?-.51:.69,apart=kick?.27:.34
+            const power=(kick?.59:.44)*min(1,e.speed/1.6)
+            for(const s of [-1,1]){
+               ripple(time,s,s*apart,reach,power,kick)
+            }
+            e.impact={water:true,s:0,force:power,swimming:true}
+         }else contact(time,level>floor+.014,(step%2?-1:1)*(e.swim?-1:1),e.swim?.27+e.speed*.31:.69+.51*run)
        }
        previousStep=step
        if(bank&&foot.y> -1.55&&mag>.01&&!e.jump&&!cooldown){
@@ -943,7 +1046,20 @@ export function expedition(scene,heads,space){
     // braced against stone can ride out a brief crest and keep climbing.
     if(m||a||e.stairs)w=localTide(phase,room,foot)
     const front=arrivalFront(room,phase)
-    const wash=frontAt(front,foot.x,foot.z,w.height)
+    const field=space?.flood?.(phase)
+    // Transfer the hand, heel and landing impulses to the same
+    // surface grid that carries the next swimmer and reaches the
+    // stone. The short shader ripples add detail below grid scale.
+    if(advancing&&field?.ready&&e.impact?.water){
+       const plunge=e.impact.plunge
+       if(plunge)field.disturb(foot.x,foot.z,.62*plunge,.08*vx,.08*vz)
+       else for(let j=ringsBefore;j<waterStep;j++){
+          const ring=uniforms.ripples.value[j%5]
+          const push=e.swim?-.58:0
+          field.disturb(ring.x,ring.y,ring.w*(e.swim?.116:.067),push*sin(e.heading),push*cos(e.heading))
+       }
+    }
+    const wash=pressure(field,front,foot,w.height)
     if((a||m||e.stairs)&&w.height> -8){
        const afloat=w.height+wash.lift-draft
        const braced=e.grip&&forward>.1||e.mantle&&!e.mantle.down&&e.mantle.end.y>afloat
@@ -994,8 +1110,10 @@ export function expedition(scene,heads,space){
     const drop=e.jump?ease((-e.velocity-1.42)/4.85)*ease((foot.y-floor-.78)/2):0
     downward+=clamp((drop-downward)*(1-Math.exp(-dt*8.4)),-1.87*dt,3.04*dt)
     pace+=(e.speed-pace)*(1-Math.exp(-dt*6.7))
+    e.treading=!!e.swim&&e.speed<.52
     if(e.swim){
-       const wave=swell(front,foot,e.heading,phase,w)
+       balance.clearance=max(0,foot.y-floor)
+       const wave=swell(front,foot,e.heading,phase,w,field)
        const blend=!stepped||!dt?1:1-Math.exp(-21*dt)
        balance.pitch+=(wave.pitch-balance.pitch)*blend
        balance.roll+=(wave.roll-balance.roll)*blend
@@ -1003,7 +1121,7 @@ export function expedition(scene,heads,space){
        // wave already lifts the body, so keep the trailing half in the
        // water until the visible crest reaches it.
        const pressure=max(0,wash.lift-wash.rise)
-       const desired=wave.height-foot.y-draft-(.33*balance.pitch+.35*pressure)*ease(pace/1.74)
+       const desired=wave.height-foot.y-draft-(.33*balance.pitch+.175*max(0,wave.pitch)+.35*pressure)*ease(pace/1.74)
        const lift=clamp(desired,-.61,.52)
        const limit=dt?dt*3.85:1
        balance.lift+=clamp((lift-balance.lift)*blend,-limit,limit)
@@ -1028,7 +1146,7 @@ export function expedition(scene,heads,space){
     inclination+=clamp(lean-inclination,-3.48*dt,3.48*dt)
     return w
  }
- function pose(t,cam,yaw,pitch,clip,phase){
+ function pose(t,cam,yaw,pitch,clip,phase,portrait=false){
     const m=e.mantle,climb=!!e.grip||!!e.slide||!!m
     const p=player.root
     p.position.copy(foot)
@@ -1054,6 +1172,7 @@ export function expedition(scene,heads,space){
     transition.begin(t,wall||m)
     player.pose({
        time:t,study,speed:e.speed,stride:e.stride,turn:e.turn||0,land:absorb,
+       knock:climb?null:knock,heading:e.heading,wade:climb?0:e.wade,
        climb:grip,swim:wet,jump:climb?spring:!stepped?+e.jump:airPose,leading,velocity:step?.velocity??e.velocity,
        stepUp:step?.plant?step:null,
        ground:treadFloor&&!climb?treadFloor:terrain&&(!climb||step&&!step.pull)?{...l,sole:terrain.sole,y:foot.y,dx:sin(e.heading),dz:cos(e.heading)}:null,
@@ -1061,13 +1180,16 @@ export function expedition(scene,heads,space){
        course:course??(m?.down?m.end.y:m?.start.y),curve:wall?.curve,rail:wall?.rail,corbel:wall?.wall&&wall.dz,dome:wall?.dome,
        top:wall?.dome?course+2.03:wall?crest(wall):m?.scramble?m.scramble.height+(m.scramble.rail||0):24,
        lateral:wall?.rail?.lateral??(wall?.around||0)+(wall?.height?side(l,wall):0),
-       mantle:wall?.dome?progress*.29:progress,gap:wall?.dome?.397:clamp(distance,.18,.67),waterline:draft,swell:balance,swimPace:!stepped?e.speed:pace
+       mantle:wall?.dome?progress*.29:progress,gap:wall?.dome?.397:clamp(distance,.18,.67),waterline:draft,swell:balance,freestyle:ease(e.freestyle),swimPace:!stepped?e.speed:pace
     })
     transition.apply()
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
     const compact=cam.aspect<1
     const wide=!stepped?grip:framing*(1-wet)
-    let boom=1.674+.083*min(!stepped?e.speed:pace,7)+1.23*wide+.404*wet
+    // Let the trailing heel enter the picture as the stride opens.
+    // Ease with physical speed so tapping Shift cannot pump the lens.
+    const running=ease((pace-3.05)/3.21)*(1-wide)*(1-wet)
+    let boom=1.674+.083*min(!stepped?e.speed:pace,7)+1.23*wide+.404*wet+.336*running
     // Looking down deliberately on the stairs brings the leading
     // shoe into view, with room to see the next tread.
     const inspect=watchSteps*ease((-.21-pitch)/.38)*(1-wide)
@@ -1105,10 +1227,22 @@ export function expedition(scene,heads,space){
        const intensity=e.topic?1:clamp((8-hypot(foot.x-g.x,foot.z-g.z))/6,0,1)
        guide.root.rotation.y=-PI/2
        const glance=target(-PI/2,dir,intensity)+PI/2
-       guide.pose({time:t,speak:+!!e.topic,turn:clamp(glance,-1.13,1.13)})
+       const reply=e.topic&&e.reply?.(t)
+       uniforms.expression.value.set(reply?.jaw||0,reply?.brow||0)
+       guide.pose({time:t,reading:1-ease(intensity),speak:reply?.weight||0,turn:clamp(glance,-1.13,1.13)})
        if(e.topic){
-         yaw=dir;pitch=-.066;boom=1.355;offset=compact?.245:.589
-         p.rotation.y=dir+PI
+         // Frame the reply at eye level. Stay on the walker's side
+         // of the plinth even if the approach was along its edge.
+         // The lower part of the frame is reserved for the journal.
+         const bearing=-PI/2+clamp(glance*.61+.21,-.66,.72)
+         const range=compact?.96:.858
+         cam.position.set(g.x+range*sin(bearing),1.758,g.z+range*cos(bearing))
+         cam.rotation.set(compact?-.267:-.206,bearing,0,'YXZ')
+         // Disable the shoulder fade while the player is out of shot.
+         // From close range it can otherwise erase the sitter as well.
+         uniforms.walker.value.w=-1
+         p.visible=false
+         return
        }
     }
     // Leave a strip of treads in view on the descent. The adjustment
@@ -1122,10 +1256,10 @@ export function expedition(scene,heads,space){
        ease((4-hypot(abs(l.x)-12,abs(l.z)-(abs(l.z)>12?18:6)))/1.56)
     const fallTilt=downward*min(.563,max(0,pitch+.967))*ease((1.03-pitch)/.83)
     let bearing=clamp(pitch-fallTilt-.167*wet+bias+.47*grade*sin(yaw)*ease((.91-abs(pitch))/.58)+overhang*max(0,-.56-pitch),-1.12,1.07)
-    aim.copy(foot);aim.y+=1.612+(.36*wave-.107)*wet-.41*wide-.068*absorb-.59*inspect
+    aim.copy(foot);aim.y+=1.612-.146*running+(.36*wave-.107)*wet-.41*wide-.068*absorb-.59*inspect
     // Keep the sightline above the paving until the lens clears
     // the edge on the way around to the climber's back.
-    if(edgeView){
+    if(edgeView&&edgeRail?.rail){
        const crossing=edgeRail.rail.arch
        const around=facing*edgeRail.dz
        const cover=(crossing?ease((around+.94)/1.38):ease((around+.74)/.79))*ease(edgeView)
@@ -1167,14 +1301,24 @@ export function expedition(scene,heads,space){
     // Near the pavement the same low view would enter the stone.
     const low=foot.y+.32-wide*1.16*ease((foot.y-.34)/2.67)
     const water=phase!==undefined&&stepped?localTide(phase,room,foot):null
-    splash.draw(t,water?.height??-9,visible&&e.active)
     const front=water&&arrivalFront(room,phase)
+    const waterField=water&&space?.flood?.(phase)
+    soaked.update(t,water?.height??-9,waterField,splash.cast)
+    splash.draw(t,water?.height??-9,visible&&e.active,waterField)
     function eyeHeight(x,z){
        const base=afloat?foot.y+1.56:low+(foot.y+1.56-low)*wet
        if(!water||water.height<=-8||base>water.height+5)return base
+       if(waterField){
+          // Inspect the real crest ahead of the lens. A pressure
+          // packet on the other side of a wall cannot raise the eye.
+          const flow=waterField.sample(x,z)
+          const distance=1.17/max(.62,hypot(flow.x,flow.z))
+          const near=waterField.sample(x-flow.x*distance,z-flow.z*distance)
+          return max(base,water.height+.27+max(flow.rise,.34*flow.rise+.66*near.rise))
+       }
        const wash=frontAt(front,x,z,water.height)
        const crest=boreHeight(x,z,phase,water.surge)
-       return max(base,water.height+wash.clearance+.24+max(0,crest))
+       return max(base,water.height+.24+wash.clearance+max(0,crest))
     }
     const clearance=(x,z)=>eyeHeight(x+room.x*span,z+room.z*span)
     function sightline(origin,arm,block){
@@ -1197,12 +1341,24 @@ export function expedition(scene,heads,space){
           if(shaft)limit=wellReach(shaft,l,aim.y,lens,limit,clearance)
           if(decks.length)limit=deckReach(decks,l,aim.y,lens,limit,clearance)
        }
-       return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach,e.velocity):limit
+       return final?preview.limit(t,aim,lens,limit,sightline,wall?.block,reach,e.velocity,wet):limit
     }
     const {tilt,fraction}=cameraArm.sample(t,bearing,probe,pitch)
     cam.position.copy(aim).addScaledVector(lens,fraction)
-    cam.position.y=max(eyeHeight(cam.position.x,cam.position.z),cam.position.y)
-    cam.rotation.set(tilt,yaw,0,'YXZ')
+    // When a crest crosses the boom after it has passed the swimmer,
+    // the eye can be a metre higher than the ordinary shoulder view.
+    // Keep the player's bearing and lean the lens back down to the head.
+    // The second pose in the shadow pass must not advance this spring.
+    const safeY=eyeHeight(cam.position.x,cam.position.z)
+    const lift=max(0,safeY-cam.position.y)
+    const depth=max(.56,cos(yaw)*(cam.position.z-aim.z)+sin(yaw)*(cam.position.x-aim.x))
+    const dt=lastLook===null?.2:clamp(t-lastLook,0,.1)
+    const pitchCorrection=lift>0&&afloat?min(.46,atan2(safeY-aim.y,depth)-atan2(cam.position.y-aim.y,depth)):0
+    const delta=pitchCorrection-waveTilt
+    waveTilt+=clamp(delta*(1-Math.exp(-dt*(delta>0?27:14))),-2.18*dt,3.1*dt)
+    lastLook=t
+    cam.position.y+=lift
+    cam.rotation.set(max(-1.19,tilt-waveTilt),yaw,0,'YXZ')
     // Behind a tight handhold the eye can be almost level with a
     // shoulder even when the pitched boom is long. Use head clearance,
     // with a little hysteresis so a stone edge cannot flicker the body.
@@ -1210,6 +1366,22 @@ export function expedition(scene,heads,space){
     const above=max(0,cam.position.y-foot.y-1.82)
     bodyShown=hypot(horizontal,above)>(bodyShown?.44:.56)
     p.visible=bodyShown
+    // Keep sampling the ordinary boom above. When B is released it is
+    // already in the right place, even if the tide has begun to rise.
+    if(portrait&&!climb&&!wet&&!e.jump&&!e.slide&&!e.stairs&&e.speed<.18){
+       const distance=compact?.749:.63
+       aim.copy(foot);aim.y+=1.607
+       for(const angle of [.34,-.34,.81,-.81]){
+          const a=e.heading+angle
+          lens.set(sin(a)*distance,.086,cos(a)*distance)
+          if(sightline(aim,lens)<.995)continue
+          cam.position.copy(aim).add(lens)
+          cam.lookAt(aim)
+          p.visible=true
+          uniforms.walker.value.w=-1
+          break
+       }
+    }
  }
  function canReach(yaw){
     const l=local(foot,room)

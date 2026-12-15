@@ -1,6 +1,7 @@
 // Assemble a clean static site directory for Render CDN hosting.
-import { access, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { basename, join, resolve } from 'node:path'
 
 const out = resolve(process.argv[2] || 'dist')
 
@@ -82,7 +83,7 @@ await rm(out, { recursive: true, force: true })
 await mkdir(out, { recursive: true })
 
 for (const dir of ['src', 'vendor', 'assets', 'views']) {
-  await cp(dir, join(out, dir), { recursive: true })
+  await cp(dir, join(out, dir), { recursive: true, filter: file => basename(file) !== 'leaves.gz' })
 }
 await cp('style.css', join(out, 'style.css'))
 try {
@@ -90,12 +91,20 @@ try {
   await cp('Sculptures.png', join(out, 'Sculptures.png'))
 } catch {}
 
+// Use content URLs so a new rig never loads the previous costume from cache.
+const assets = {}
+for (const file of await readdir(join(out, 'assets'), { recursive: true })) {
+  if (!/\.(gz|bin|jpg|glb)$/.test(file)) continue
+  const digest = createHash('sha256').update(await readFile(join(out, 'assets', file))).digest('hex')
+  assets[file] = 'assets/' + file + '?v=' + digest.slice(0, 16)
+}
+const assetMap = '<script>window.assets=' + JSON.stringify(assets).replaceAll('<', '\\u003c') + '</script>\n'
 const entry = await readFile('index.html', 'utf8')
 const marker = '<script type="module" src="src/main.js"></script>'
 if (!entry.includes(marker)) {
   throw new Error('Expected module entry tag in index.html')
 }
-await writeFile(join(out, 'index.html'), entry.replace(marker, () => gzipGuard + marker))
+await writeFile(join(out, 'index.html'), entry.replace(marker, () => gzipGuard + assetMap + marker))
 await writeFile(join(out, 'Open The House.html'), redirectHtml)
 await writeFile(join(out, 'The House.html'), redirectHtml)
 
@@ -104,6 +113,7 @@ for (const required of [
   'style.css',
   'src/main.js',
   'vendor/three.module.min.js',
+  'assets/folios.bin',
   'assets/irradiance.gz',
   'src/motion.js',
   'src/contacts.js',

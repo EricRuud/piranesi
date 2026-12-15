@@ -7,7 +7,7 @@ const ramp=x=>{x=min(1,max(0,x));return x*x*(3-2*x)}
 const quiet=[0,0,0,0]
 export function arrivalFront(h,t){
  if(!h||sheltered(h.kind)||['coral','lake','nest'].includes(h.kind))return quiet
- const packet=(x,z,start,speed,end,power)=>[x,z,(t-start)*speed,power*ramp((t-start+1)/1.6)*ramp((end-t)/2.4)]
+ const packet=(x,z,start,speed,end,power)=>[h.kind==='moon'?-1:x,h.kind==='moon'?0:z,(t-start)*speed,power*ramp((t-start+1)/1.6)*ramp((end-t)/2.4)]
  if(t>53&&t<70)return packet(-1,0,54,4.54,70,.32)
  if(t>83&&t<98)return packet(1,0,84,5.84,98,1.19)
  if(t>107.5&&t<119)return packet(0,1,108.5,8.65,119,2.27)
@@ -46,7 +46,22 @@ export function frontAt([dx,dz,reach,strength],x,z,level){
  return {rise:edge*rise,lift:edge*lift,clearance:edge*clearance,foam:edge*min(1,strength*1.74)*(crest+.46*wake),push}
 }
 
-export function current(front,p,level){
+// Pressure under the body is spatially broader than a single whitecap.
+// Sample in hall coordinates even when the actor is on the doorway sill.
+export function pressure(field,front,p,level){
+ if(!field)return frontAt(front,p.x,p.z,level)
+ const {x,z}=p
+ const {rise,air}=field.sample(x,z)
+ const near=(field.sample(x+.55,z).rise+field.sample(x-.55,z).rise+
+             field.sample(x,z+.55).rise+field.sample(x,z-.55).rise)*.25
+ return {rise,lift:.38*rise+.62*near,foam:air,clearance:max(rise,near)}
+}
+export function current(front,p,level,field){
+ if(field){
+    const {x,z}=field.sample(p.x,p.z)
+    const scale=.82/(1+.13*hypot(x,z))
+    return {x:x*scale,z:z*scale}
+ }
  const push=frontAt(front,p.x,p.z,level).push
  const [dx,dz]=front
  // The front spreads from the nearest point on the open arch.
@@ -60,10 +75,14 @@ export function current(front,p,level){
 // Fit the swimmer to the water under the shoulders, hips and kicking feet.
 // Pressure anticipates the steep front. Shorter waves pass underneath;
 // the stroke follows their slope instead of lifting both feet at once.
-export function swell(front,p,bearing,phase,w){
+export function swell(front,p,bearing,phase,w,field){
  const fx=sin(bearing),fz=cos(bearing)
  function sample(a,b){
    const x=p.x+fx*a+fz*b,z=p.z+fz*a-fx*b
+   if(field){
+      const {rise}=field.sample(x,z)
+      return {slope:rise,water:rise}
+   }
    const {rise,lift}=frontAt(front,x,z,w.height)
    const long=boreHeight(x,z,phase,w.surge)
    return {slope:long+.54*rise+.46*lift,water:long+rise}
@@ -77,23 +96,47 @@ export function swell(front,p,bearing,phase,w){
  }
 }
 
-// Only a handful of scalar parameters change per frame. The rest is
-// evaluated in metres at each ray crossing. Keep in sync with frontAt.
-export const frontGLSL=`
-uniform vec4 front;
-vec2 influx(vec2 q){
- if(front.w<=0.)return vec2(0.);
- vec2 p=mod(q+24.,48.)-24.;
- float side=p.x*front.y-p.y*front.x;
- float distanceIn=length(vec2(24.+dot(p,front.xy),max(0.,abs(side)-4.2)));
- float d=front.z-distanceIn+.43*sin(.87*side+.21*front.z)+.19*cos(1.74*side-.35*front.z);
- float edge=1.-smoothstep(21.6,24.,max(abs(p.x),abs(p.y)));
- float sharp=max(0.,-d)*1.18+max(0.,d)*.36;
- float crest=exp(-sharp*sharp);
- float wake=smoothstep(0.,1.7,d)*exp(-max(d,0.)*.135);
- float teeth=.93+.106*sin(1.37*side+.38*front.z)+.057*sin(3.27*side-front.z)+.034*sin(6.74*side+front.z*1.21);
- float rise=front.w*(crest*teeth+wake*(.36+.21*sin(d*1.95-side*.21)));
- if(front.x<0.)rise+=front.w/.32*mix(min(-.133-level,0.),.142-level,smoothstep(-1.1,1.6,d));
- return edge*vec2(rise,min(1.,front.w*1.74)*(crest+.46*wake));
+// One loss of balance per breaking front. Sample the head drop along
+// the local current so reflected bores can hit from the side or behind.
+// Height on its own cannot trigger a hit, even at the top of the tide.
+export function waveImpact(){
+ const state={update,reset}
+ function reset(){
+    Object.assign(state,{age:2,x:0,z:0,power:0,sweep:0,stagger:0,lean:0,flinch:0,hit:false})
+ }
+ function update(field,p,level,dt,advancing,swimming,braced){
+    state.hit=false
+    if(!dt||braced){reset();return state}
+    state.age+=dt
+    if(advancing&&field?.ready&&(state.age>1.16||state.age<.215)){
+       const {rise,x,z}=field.sample(p.x,p.z)
+       const speed=hypot(x,z),depth=level+rise-p.y
+       if(speed>.38&&rise>.24&&depth>.26){
+          const nx=x/speed,nz=z/speed
+          const front=field.sample(p.x+nx*.55,p.z+nz*.55).rise
+          const tail=field.sample(p.x-nx*.55,p.z-nz*.55).rise
+          const steep=max(0,tail-front)
+          const wet=ramp((depth-.26)/.57)*ramp((rise-.24)/.55)
+          const force=wet*ramp((speed-.38)/.93)*ramp((steep-.083)/.52)
+          if(force>.11&&state.age>1.16){
+             state.hit=true
+             state.age=0;state.power=0
+             state.wading=!swimming
+          }
+          if(state.age<.215&&force>state.power){
+             state.x=nx;state.z=nz;state.power=force
+          }
+       }
+    }
+    const a=state.age,power=state.power
+    // Keep the physical impulse separate from deliberate travel. A
+    // swimmer cannot enter a stroke just by being carried backwards.
+    state.sweep=power*(state.wading?1.92:.91)*ramp(a/.119)*(1-ramp((a-.15)/.423))
+    state.stagger=power*ramp(a/.137)*(1-ramp((a-.24)/.56))
+    state.lean=state.stagger-.29*power*ramp((a-.38)/.28)*(1-ramp((a-.68)/.36))
+    state.flinch=power*ramp(a/.094)*(1-ramp((a-.12)/.31))
+    return state
+ }
+ reset()
+ return state
 }
-`

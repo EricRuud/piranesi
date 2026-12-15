@@ -154,3 +154,53 @@ dd{text-align:right;color:var(--red);font-style:italic}
 }
 @media(max-width:375px){#atlas,nav button{width:31px}.insignia{max-width:calc(100vw - 170px)}#actions{width:42vw}}
 @media(max-height:460px){#loading .print{width:min(74vw,92vh)}#loading h2{font-size:34px}#speech{bottom:2vh;max-height:52dvh}#touch{bottom:82px}}
+
+/* The satchel. A narrow register at the left of a single printed leaf. */
+dialog:has(#papers:not([hidden])){width:min(95vw,1060px);max-width:96vw;overflow:hidden;padding:clamp(20px,3vw,38px)}
+#papers{height:min(79dvh,880px,calc(92dvh - 2 * clamp(20px,3vw,38px) - 12px));display:flex;flex-direction:column}
+#papers h2{margin-bottom:8px}
+#papers>small{padding-top:9px;text-align:center;color:var(--umber);font-size:13px}
+.quire{flex:1;display:grid;grid-template-columns:minmax(0,27%) minmax(0,1fr);gap:1.5em;min-height:0}
+#bindings{min-height:0;overflow-y:auto;padding:6px 9px 8px 0;scrollbar-gutter:stable}
+#bindings summary{color:var(--red);font-variant:small-caps;cursor:pointer;padding:6px}
+#bindings select,#bindings input{width:100%;padding:7px;background:transparent;border:1px solid var(--line);font:inherit;color:inherit;margin:0 0 6px}
+#binding{font:italic 16px/1.3 var(--french);margin:6px 0}
+#provenance{font:14px/1.35 var(--french);color:var(--umber)}
+#leafList button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;width:100%;font:16px/1.27 var(--french);border-top:1px solid var(--line);padding:9px 3px;overflow-wrap:anywhere}
+#leafList button[aria-current=page]{color:var(--red);font-style:italic;background:#7e34130d}
+#leafList small{margin-left:auto;font-style:italic;color:var(--red)}
+#page{display:flex;flex-direction:column;min-height:0;background:linear-gradient(90deg,#55341620,transparent 6%,#fff9e427 80%,transparent);border-left:3px double var(--line);padding:0 clamp(13px,3vw,40px)}
+#page .row{flex-shrink:0;border-bottom:1px solid var(--line);min-height:39px}
+#page .row:last-child{border-top:1px solid var(--line);border-bottom:none}
+#page button{padding:8px;color:var(--red)}
+#page button:disabled{opacity:.3;cursor:default}
+#page .row>div{white-space:nowrap}
+#leaf{position:relative;overflow:auto;flex:1;min-height:0;padding:13px 13px 28px 0;line-height:1.5;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+#leaf h3{font:italic 1.25em/1.22 var(--french);margin:.65em 0 .26em}
+#leaf h3:first-child{margin-top:0}
+#leaf p+p{text-indent:1.3em}
+#leaf .entryDate{font:small-caps 0.88em/1.25 var(--french);letter-spacing:.045em;color:var(--red);margin:0 0 1em;text-indent:0}
+#leaf .entryDate+p{text-indent:0}
+#leaf .foundLine{background:#bf7e3831}
+@media(min-width:731px){
+ #bindings summary{display:none}
+}
+@media(max-width:730px){
+ #papers>.caps{letter-spacing:.07em;font-size:9px;padding-right:31px}
+ #papers h2{font-size:24px;margin-bottom:0}
+ .quire{position:relative;display:flex;flex-direction:column;gap:0}
+ #bindings{padding:0;flex-shrink:0}
+ #bindings[open]{position:absolute;inset:0;z-index:1;background:var(--sheet);padding:0 7px}
+ #page{flex:1;border-left:none;background:none;padding:0}
+ #page button{font-size:15px}
+ #papers>small{font-size:11px}
+ #leaf{padding-right:4px}
+}
+@media(max-height:525px){
+ #papers h2,#papers>.caps,#papers>small{display:none}
+ #papers{height:74dvh;padding-right:31px}
+}
+#leaf input[type=file]{display:block;width:100%;font:italic .86em var(--french);color:var(--umber);margin:1.5em 0 .5em}
+#leaf input::file-selector-button{font:small-caps 1em var(--roman);color:var(--red);background:none;border:1px solid var(--line);padding:.5em 1em;margin-right:1em;cursor:pointer}
+#leaf [role=status]{font:italic .85em var(--french);color:var(--red)}
+#leaf ol{font:1em/1.55 var(--french);list-style-type:lower-roman}

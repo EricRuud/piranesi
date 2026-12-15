@@ -2,6 +2,11 @@ from body import *
 import sys
 def figure(name,q=1.):
     m=Form(q)
+    if name in ('trampled','centaur'):
+        import gash
+        getattr(gash,name)(m)
+        p,f=m.merge()
+        return p*.001,f
     if name in ('flowerchild','digging','pruning','mice','waves'):
         import observations
         if name in ('digging','pruning'):observations.gardener(m,name=='pruning')

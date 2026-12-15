@@ -3,6 +3,23 @@ import {contactSample,contactVoice} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
 import {perchedAt} from './sparrows.js'
 import {span,sheltered} from './atlas.js'
+// Integrate the short-lived impact field rather than starting a new
+// audio voice for every bead. A hard rebound off the nearest pier can
+// dominate a distant, wider wall. The echo follows the whole hall.
+export function rebound(flow,eye,yaw){
+ let power=0,pan=0
+ const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw)
+ flow?.impacts((x,y,z,nx,nz,energy,slip,age)=>{
+    if(energy<.39||age>.48)return
+    const dx=x-eye.x,dz=z-eye.z,dy=y-eye.y
+    const distance2=dx*dx+dy*dy+dz*dz
+    const pressure=(energy-.39)*(1-age/.48)
+    const loudness=pressure*pressure/(13+distance2)
+    power+=loudness
+    pan+=loudness*(dx*rightX+dz*rightZ)/Math.sqrt(1+distance2)
+ })
+ return {amount:1-Math.exp(-.53*power),pan:pan/(.001+power)}
+}
 // Synthesise quiet, spatially separated flurries of water and a long stone echo.
 // Everything is local. The audio context only exists after a click on Sound.
 export function ambience(){
@@ -31,7 +48,7 @@ export function ambience(){
      volume.gain.setTargetAtTime(gain,ctx.currentTime,.23)
    }
  }
- const boom=air('lowpass',-.16),surf=air('lowpass',.37),wind=air('bandpass',-.61)
+ const foam=air('bandpass',0),boom=air('lowpass',-.16),surf=air('lowpass',.37),wind=air('bandpass',-.61)
  let next=2,lastTick=-1
  function drip(t){
    const tone=ctx.createOscillator(),envelope=ctx.createGain(),pan=ctx.createStereoPanner()
@@ -113,7 +130,7 @@ export function ambience(){
    rustleTime=t+4+15*Math.random()
  }
  let previous=null
- function update(w,eye,h,clock,yaw,phase){
+ function update(w,eye,h,clock,yaw,phase,weather={},flow){
    const kind=h.kind,y=eye.y
    const t=ctx.currentTime
    if(ctx.state!=='running'){previous=null;return}
@@ -135,8 +152,11 @@ export function ambience(){
    }else previous=null
    if(t-lastTick<.08)return
    lastTick=t
-   const below=w.height>-8&&y<w.height,still=['moon','lake','coral'].includes(kind)
-   if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird){
+   const local=flow?.sample(eye.x,eye.z)
+   const surface=w.height+(local?.rise||0)
+   const below=w.height>-8&&y<surface,still=['moon','lake','coral'].includes(kind)
+   const cloud=Math.max((weather.bank??0)*Math.max(0,Math.min(1,(y-20)/9)),weather.low??0)
+   if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird&&cloud<.61){
       const i=Math.floor(Math.random()*8),perch=perchedAt(phase,i,kind)
       if(perch){
          chirp(t,perch,h,eye,yaw,i)
@@ -145,24 +165,29 @@ export function ambience(){
          nextBird=t+1.77+Math.random()*4.66
       }
    }
-   if(kind==='bed'&&!below&&t>=rustleTime)rustle()
+   if(kind==='bed'&&!below&&t>=rustleTime&&cloud<.53)rustle()
    // Keep the great wash down in the flooded halls. Up among
    // the cornices only the wind and the lowest notes carry.
-   const height=Math.max(0,y-w.height-1.5)
+   const height=Math.max(0,y-surface-1.5)
    const distance=1/(1+.123*height)
    const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:.81
-   const hush=below?.18:1
+   const hush=below?.18:1-.71*cloud
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
    const front=arrivalFront(h,phase)
-   const impact=frontAt(front,eye.x,eye.z,w.height).foam
-   const side=front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
+   const bounce=rebound(flow,eye,yaw)
+   foam(below?210:570+1420*bounce.amount,.082*power*bounce.amount*hush,.83*bounce.pan)
+   const impact=local?local.air:frontAt(front,eye.x,eye.z,w.height).foam
+   const side=local?(local.z*Math.sin(yaw)-local.x*Math.cos(yaw))/Math.max(.35,Math.hypot(local.x,local.z)):
+       front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
    boom(122+75*w.surge,power*(.46+.54*distance)*(.245+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
    surf(370+550*pulse+1810*w.surge,power*(.18+.82*distance)*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
    const gust=kind==='nest'?Math.min(1,Math.max(0,(-w.height-5)/3))*Math.min(1,Math.max(0,-y/6)):0
-   wind(488+133*Math.sin(t*.32)+gust*(143+86*Math.cos(t*1.7)),
-      (.049+.037*Math.cos(t*.45)+.002*Math.max(0,y)+gust*(.112+.058*Math.sin(t*1.29)))*hush)
+   // The rising westerly is audible just before the view opens.
+   const clearing=kind==='lake'&&y>25?Math.exp(-(((clock%52-19)/3.8)**2)):0
+   wind(488-167*cloud+133*Math.sin(t*.32)+gust*(143+86*Math.cos(t*1.7)),
+      (.049+.037*Math.cos(t*.45)+.002*Math.max(0,y)+.127*clearing+gust*(.112+.058*Math.sin(t*1.29)))*hush)
    if(t>next&&!below&&kind!=='coral'&&kind!=='moon'){
-     drip(t);next=t+1.8+Math.random()*7.6
+     drip(t);next=t+(1.8+Math.random()*7.6)*(1-.68*cloud)
    }
  }
  // Use the same contacts as the heel strike, handhold and wake.
@@ -189,11 +214,11 @@ export function ambience(){
    const pan=ctx.createStereoPanner()
    pan.pan.value=(kind==='swim'?.28:.145)*s*Math.cos(bearing)+.041*(Math.random()-.5)
    const src=ctx.createBufferSource(),env=ctx.createGain(),send=ctx.createGain()
-   send.gain.value=.33+.31*plunge
+   send.gain.value=kind==='breaker'?.62:.33+.31*plunge
    src.buffer=bank.get(key)
    src.playbackRate.value=.96+.091*Math.random()+s*.017+(plunge?.19-.31*plunge:0)
    const level=plunge?.33+1.04*plunge:kind==='catch'?.61+.59*force:kind==='grip'?force*1.48:kind==='scrape'?force*1.52:
-      kind==='swim'?Math.min(1.46,.33+1.2*force):Math.min(1.27,force)
+      kind==='swim'?Math.min(1.46,.33+1.2*force)*Math.min(1,.34+2.41*force):Math.min(1.27,force)
    env.gain.value=level*(.78+.24*Math.random())
    src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
    src.start(t)

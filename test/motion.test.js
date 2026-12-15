@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {boreHeight,changePose,ease,purchase,stepTarget,swimStroke} from '../src/motion.js'
+import {boreHeight,changePose,ease,gaitRate,purchase,stepTarget,swimStroke} from '../src/motion.js'
 import {planStride,transfer} from '../src/scramble.js'
 import {rubbleField} from '../src/rubble.js'
 import {contactSample,contactVoice} from '../src/contacts.js'
@@ -345,5 +345,152 @@ test('the sound of a plunge peaks on impact and decays into softer bubbles',()=>
     assert.ok(first>rate*.00008)
     assert.ok(tail>0&&tail<first*.075)
     assert.equal(Math.abs(a[0])+Math.abs(a.at(-1)),0)
+ }
+})
+
+test('running has a flight phase, high trailing heel, driving knee and opposing hands',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const point=(joint,y=0,z=0)=>new T.Vector3(0,y,z).applyMatrix4(joint.matrixWorld)
+ let airborne=0,heel=0,knee=0,arm=0
+ for(let i=0;i<120;i++){
+    body.pose({speed:6.35,stride:i*Math.PI/60})
+    body.root.updateMatrixWorld()
+    const soles=body.sides.flatMap(({foot})=>[-.084,.207].map(z=>point(foot,-.097,z).y))
+    if(Math.min(...soles)>.035)airborne++
+    for(const {foot,shin,fore} of body.sides){
+       const hand=point(fore,-.329)
+       if(point(foot).z<-.32)heel=Math.max(heel,point(foot).y)
+       if(point(shin).z>.25)knee=Math.max(knee,point(shin).y)
+       if(point(foot).z<-.4)arm=Math.max(arm,hand.y)
+    }
+ }
+ assert.ok(airborne>22&&airborne<54&&heel>.56&&knee>.75&&arm>1.27)
+})
+
+test('the breaststroke sweeps and kicks in pairs, with a heads-up recovery and a glide',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ function point(joint,y=0){return new T.Vector3(0,y,0).applyMatrix4(joint.matrixWorld)}
+ let wide=0,narrow=1,catchAt=0,kickAt=0,kick=0,breath=0
+ for(let i=0;i<120;i++){
+    body.pose({speed:1.74,swim:1,stride:i*Math.PI/60})
+    body.root.updateMatrixWorld()
+    const [a,b]=body.sides.map(({fore})=>point(fore,-.329))
+    const [l,r]=body.sides.map(({foot})=>point(foot))
+    assert.ok(Math.abs(a.z-b.z)<.021&&Math.abs(l.z-r.z)<.003)
+    if(b.x-a.x>wide){wide=b.x-a.x;catchAt=i}
+    if(r.x-l.x>kick){kick=r.x-l.x;kickAt=i}
+    breath=Math.max(breath,point(body.neck).y-1.214)
+    narrow=Math.min(narrow,b.x-a.x)
+    if(i===0)assert.ok(r.x-l.x<.25&&a.z>.91)
+ }
+ assert.ok(wide>1.18&&narrow<.21&&kick>.73&&breath>.11)
+ assert.ok(kickAt-catchAt>18&&kickAt-catchAt<55)
+})
+
+test('both moving thighs join the seat and the two centre seams stay closed',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const {position,uv}=body.hip.getObjectByName('Trouser seat').geometry.attributes
+ const at=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i)
+ // Reproduce the vertex shader in pelvis coordinates, using the
+ // actual last row of each leg as the independent reference.
+ function skin(i){
+    const p=at(position,i),a=uv.getX(i)-12,b=uv.getY(i)
+    const out=p.clone().multiplyScalar(1-a-b)
+    for(const [j,{thigh}] of body.sides.entries()){
+       out.addScaledVector(p.clone().sub(thigh.position).applyMatrix4(thigh.matrix),j?b:a)
+    }
+    return out
+ }
+ for(const pose of [{speed:6.35},{speed:1.74,swim:1},{speed:2.56,swim:1,freestyle:1},{climb:1,wallY:2.4}]){
+   for(let i=0;i<12;i++){
+     body.pose({...pose,stride:i*Math.PI/6})
+     body.root.updateMatrixWorld()
+     for(let row=7;row<=20;row++)for(const col of [0,44]){
+        const k=row*45+col
+        assert.ok(skin(k).distanceTo(skin(21*45+k))<1e-5)
+     }
+     for(const [j,{thigh,s}] of body.sides.entries()){
+        const leg=thigh.children.find(c=>c.isMesh).geometry.attributes.position
+        for(let k=0;k<44;k++){
+           const expected=at(leg,42*45+(-s*(11+k)+88)%44).applyMatrix4(thigh.matrix)
+           assert.ok(expected.distanceTo(skin(j*21*45+k))<1e-5,`thigh ${j} vertex ${k}`)
+        }
+     }
+   }
+ }
+})
+
+test('treading keeps the chin clear with a paired scull and alternating circular kicks',()=>{
+ const body=traveller(new T.Scene(),new T.BufferGeometry())
+ const world=(joint,y=0,z=0)=>joint.localToWorld(new T.Vector3(0,y,z))
+ let wide=0,close=2,left=0,right=0,orbit=0,prev
+ for(let i=0;i<=180;i++){
+    body.pose({time:i/100,stride:i/90*Math.PI,swim:1,speed:0})
+    body.root.updateMatrixWorld()
+    const [a,b]=body.sides.map(({foot})=>world(foot))
+    const [l,r]=body.sides.map(({fore})=>world(fore,-.32))
+    assert.ok(world(body.neck,.06,.08).y>1.29)
+    for(const p of [l,r])assert.ok(p.y>1.11&&p.y<1.25)
+    wide=Math.max(wide,r.x-l.x)
+    close=Math.min(close,r.x-l.x)
+    left=Math.max(left,a.y-b.y)
+    right=Math.max(right,b.y-a.y)
+    assert.ok(b.x-a.x>.3)
+    if(prev){
+       orbit+=prev.x*a.y-a.x*prev.y
+       assert.ok(prev.distanceTo(a)<.025)
+    }
+    prev=a
+ }
+ assert.ok(wide>1.29&&close<.63)
+ assert.ok(left>.24&&right>.24&&Math.abs(orbit)>.07)
+})
+
+test('a wave impact cuts through the scull and briefly muffles the next stroke',()=>{
+ const voice=contactVoice()
+ const hand={water:true,swimming:true,s:1}
+ assert.equal(voice(.01,hand),'swim')
+ assert.equal(voice(.06,{...hand,breaker:true}),'breaker')
+ assert.equal(voice(.48,hand),undefined)
+ assert.equal(voice(.63,hand),'swim')
+ for(const rate of [44100,48000])for(let take=0;take<4;take++){
+    const a=contactSample(rate,'breaker',take)
+    const power=(x,y)=>a.slice(Math.round(x*rate),Math.round(y*rate)).reduce((s,n)=>s+n*n,0)
+    assert.ok(a.every(v=>Math.abs(v)<.21))
+    assert.ok(power(.02,.36)>2*power(.45,.79)&&power(.45,.79)>3*power(.95,1.29))
+    assert.ok(a[0]===0&&a.at(-1)===0)
+ }
+})
+
+test('a weighted curl has the same swing at 15 and 120 fps and only settles once per frame',async()=>{
+ const {lockSwing}=await import('../src/motion.js')
+ function take(fps,wet){
+    const strand=lockSwing(23)
+    strand.move(0,0,0,wet)
+    let pose
+    for(let i=1;i<=fps;i++){
+       const t=i/fps
+       pose=strand.move(t,.21,-.25,wet)
+       assert.deepEqual(strand.move(t,-.36,.84,wet),pose)
+       if(i===fps/5){
+          const dx=pose.x-.21,dz=pose.z+.25
+          assert.ok(Math.hypot(dx,dz)<.18)
+          return pose.x
+       }
+    }
+ }
+ for(const damp of [0,.5,1])assert.ok(Math.abs(take(15,damp)-take(120,damp))<1e-8)
+ assert.ok(take(60,1)<take(60,0))
+})
+
+test('the wading step lifts the boot sooner while the supporting foot stays planted',()=>{
+ for(const wade of [.2,.55,1]){
+   const k=gaitRate(0,wade)
+   const start=stepTarget(Math.PI/2,0,wade)
+   for(let d=.01;d<.64;d+=.01){
+      const ankle=stepTarget(Math.PI/2+k*d,0,wade)
+      assert.ok(Math.abs(ankle.z+d-start.z)<1e-7)
+   }
+   assert.ok(stepTarget(2*Math.PI,0,wade).y>stepTarget(2*Math.PI,0).y+.14*wade)
  }
 })

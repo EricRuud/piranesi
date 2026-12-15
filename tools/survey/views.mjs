@@ -2,7 +2,14 @@ import {plates} from '../../src/plates.js'
 import {atlas} from '../../src/atlas.js'
 import {arrival,bedside} from '../../src/arrival.js'
 // Atlas index, local camera position, pitch, yaw, tide phase, elapsed animation time.
+import {studies} from '../../src/gash.js'
 export const views={
+  ...Object.fromEntries(Object.entries(studies).map(([name,[,pose]])=>[name,pose])),
+  Prospect:[3,-1.22,0,-14.38,.023,Math.PI,14,6],
+  NearArch:[3,-2,0,17.1,.032,Math.PI,14,6],
+  LookEast:[1,11.24,0,.72,.024,-Math.PI/2,14,6],
+  CloudWalk:[17,-13.16,32,-15.37,-.094,-Math.PI/2,14,0],
+  Palm:[17,-.64,30.76,-15.37,-.21,-Math.PI/2,14,7],
   WellEdge:[40,2.41,2.7,6.28,-.71,.392,14,3],
   FirstWash:[0,-.35,2.14,14.5,-.242,0,60,7.8],
   WestBlast:[0,8.14,2.6,12.56,-.178,.921,88.7,7.8],

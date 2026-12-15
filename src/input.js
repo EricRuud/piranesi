@@ -1,16 +1,27 @@
 // Key releases and pointer releases belong to their own device. In
 // particular, lifting a thumb from Sprint must not release either Shift.
 export function controlsState(){
- const keys=new Set(),buttons=new Map()
+ const keys=new Set(),buttons=new Map(),shifted=new Set()
  const stick={x:0,y:0}
  let drag,thumb
  function has(code){
-    if(keys.has(code))return true
+    if(keys.has(code)||code==='ShiftLeft'&&shifted.size)return true
     for(const button of buttons.values())if(button===code)return true
     return false
  }
- function cancel(code){
+ // A key chord can arrive with the modifier flag already set, without
+ // a separate Shift keydown. Scope it to that movement key only.
+ function add(code,shift){
+    keys.add(code)
+    if(shift&&/^Key[WASD]$/.test(code))shifted.add(code)
+ }
+ function lift(code){
+    if(code==='ShiftLeft'||code==='ShiftRight')shifted.clear()
+    shifted.delete(code)
     keys.delete(code)
+ }
+ function cancel(code){
+    lift(code)
     for(const [id,button] of buttons)if(button===code)buttons.delete(id)
  }
  function centre(){
@@ -19,7 +30,7 @@ export function controlsState(){
     thumb=null
  }
  function clear(){
-    keys.clear()
+    keys.clear();shifted.clear()
     buttons.clear()
     drag=null
     centre()
@@ -73,5 +84,5 @@ export function controlsState(){
        if(buttons.get(e.pointerId)===code)buttons.delete(e.pointerId)
     })
  }
- return {has,add:code=>keys.add(code),lift:code=>keys.delete(code),cancel,clear,stick,look,pad,button}
+ return {has,add,lift,cancel,clear,stick,look,pad,button}
 }

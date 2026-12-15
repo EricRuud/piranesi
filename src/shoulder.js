@@ -120,7 +120,7 @@ export function railReach(rails,x,y0,z,arm,limit){
 export function previewBoom(){
  let last,origin,ray,future,arm
  function reset(){last=undefined}
- function limit(t,aim,lens,open,clip,block,reach,velocity=0){
+ function limit(t,aim,lens,open,clip,block,reach,velocity=0,wet=0){
    if(!origin){
      origin=aim.clone();future=aim.clone()
      ray=lens.clone();arm=lens.clone()
@@ -134,8 +134,12 @@ export function previewBoom(){
        // long fall the lens can pass an entire flight in a quarter
        // second. Probe farther down, including between the landings.
        const drop=velocity< -1.2
-       const falling=drop||origin.y-aim.y>dt*5.5
-       const allowance=drop?2.23:falling?2.75:3.2
+       // As the crest runs away a swimmer can drop a metre beside
+       // the projecting lip of a plinth without entering free fall.
+       // Preview that vertical travel too, before the eye hits the lip.
+       const ebb=wet>.18&&origin.y-aim.y>dt*.45&&!drop
+       const falling=drop||ebb||origin.y-aim.y>dt*5.5
+       const allowance=ebb?1.32:drop?2.23:falling?2.75:3.2
        const times=falling?[.024,.056,.098,.142,.198,.25,.312,.382]:[.043,.11,.179]
        for(const ahead of times){
          if(open<=ahead*allowance||speed*ahead>(falling?6.4:1.72))break
@@ -144,7 +148,13 @@ export function previewBoom(){
          // late. Follow the same arc as the feet as they accelerate.
          if(drop)future.y=aim.y+ahead*(velocity-7.25*ahead)
          arm.lerpVectors(ray,lens,1+ahead/dt)
-         open=min(open,max(reach-(drop?5.34:3.8)*dt,clip(future,arm,block)+ahead*allowance))
+         if(ebb){
+           future.y=aim.y-Math.min(1.08,Math.max((origin.y-aim.y)/dt,3.25)*ahead)
+           // Only project the heading a short distance. The tilt itself
+           // may be a response to precisely this obstruction.
+           arm.lerpVectors(ray,lens,1+Math.min(ahead,.035)/dt)
+         }
+         open=min(open,max(reach-(ebb?2.6:drop?5.34:3.8)*dt,clip(future,arm,block)+ahead*allowance))
        }
      }
    }

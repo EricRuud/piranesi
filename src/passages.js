@@ -1,12 +1,13 @@
 // Each walk begins under the player's control. Use the same local
 // coordinates as the corresponding link, including the height of a gallery.
+import {approach} from './gash.js'
 import {bedside} from './arrival.js'
 const {PI,sin,cos}=Math
 const rib=PI/12
 export const passages={
  FirstClimb:{
     hall:5,from:bedside,title:'The pillar by the bed',
-    note:'Hold E or Climb beside the sleeping bag. Release to hang in the flutes of the column. Hold again to reach the gallery.'
+    note:'Look for the bands of stone beside the sleeping bag. Hold E or Climb to reach up. Release to rest on a band. Hold again to reach the gallery.'
  },
  Ruins:{
     hall:16,from:[-1.17,0,-2.4,-.11,PI/2],title:'The broken arch',
@@ -51,6 +52,18 @@ export const passages={
  SeaStairs:{
     hall:0,from:[-9,0,2.21,.225,0],title:'The drowned stair',
     note:'Hold E or Climb to reach the pedestal from the water. Along the stair, look for a place to climb out onto the pavement.'
+ },
+ CloudHall:{
+    hall:17,from:approach,clock:0,title:'The Clouds above the Nineteenth Eastern Hall',
+    note:'Walk straight ahead along the northern side. If the marble hands catch you, wait for the wind to change. Release the movement keys and press Space to climb back.'
+ },
+ Impact:{
+    hall:0,from:[-18.2,0,1,-.256,0],phase:83.42,tide:true,title:'The western breaker',
+    note:'Wait on the pavement. The wave will come from your left. Let it lift you off your feet, then feel for the floor as it passes.'
+ },
+ Scull:{
+    hall:0,from:[-.35,0,14.5,-.214,0],phase:99,tide:true,title:'Out of my depth',
+    note:'Release the movement keys to tread water. Swim with W. Hold Shift as you move for a faster crawl. The northern tide will follow.'
  },
  HighWater:{
     hall:0,from:[.13,24,20.045,-.49,0],phase:103,title:'Above the rising tide',

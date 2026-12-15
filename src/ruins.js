@@ -7,7 +7,7 @@ import {emblem,festoon} from './carvings.js'
 import {wrack} from './wrack.js'
 const {PI,sin,cos}=Math
 const stones=[0xb9ad94,0x918a79,0x988f75,0xc4b8a1,0xdad1b6,0xd8cbb2]
-const shards=Array.from({length:8},(_,i)=>{
+export const shards=Array.from({length:8},(_,i)=>{
  const bevel=.012+.029*(i%3)
  const s=new T.Shape()
  s.moveTo(-.5,-.42);s.lineTo(.31,-.5);s.lineTo(.5,-.39)

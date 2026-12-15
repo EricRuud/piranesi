@@ -85,26 +85,86 @@ const stroke=new T.CatmullRomCurve3([
  [.146,-.164,.336],[.258,-.298,.072],[.409,-.004,.063],[.405,.263,.002],
  [.394,.457,-.113],[.288,.574,-.036]
 ].map(v=>new T.Vector3(...v)),true)
-export function swimStroke(limb,phase,drive,weight){
+// Breaststroke hand path relative to the water, with both hands on
+// the same clock. Reach, outsweep, catch, meet under the chin, shoot
+// forward, then coast while the feet finish their propulsive sweep.
+const sculling=new T.CatmullRomCurve3([
+ [.097,-.092,.608],[.176,-.106,.597],[.367,-.12,.545],[.547,-.152,.428],
+ [.584,-.214,.276],[.459,-.265,.217],[.245,-.213,.219],[.117,-.151,.262],
+ [.091,-.118,.381],[.077,-.103,.514],[.079,-.086,.587],[.085,-.087,.603]
+].map(v=>new T.Vector3(...v)),true)
+const pair=new T.Vector3()
+export function swimStroke(limb,phase,drive,weight,freestyle=1,lean=0,offset=0){
  const {arm,fore,s}=limb
- const u=phase/tau
- stroke.getPoint(u-floor(u),dest)
- const scull=.5+.5*sin(phase)
- dest.x=s*((.494+.198*scull)*(1-drive)+drive*dest.x)
- dest.y=arm.position.y+(-.123-.057*cos(phase))*(1-drive)+drive*dest.y
- dest.z=(.139+.261*(1-scull))*(1-drive)+drive*dest.z
- axis.set(s*.85,-.37,-.57-.64*drive)
+ const u=phase/tau,v=(phase+offset)/tau
+ stroke.getPoint(v-floor(v),dest)
+ sculling.getPoint(u-floor(u),pair)
+ const y=pair.y*cos(lean)+pair.z*sin(lean)
+ pair.z=pair.z*cos(lean)-pair.y*sin(lean)
+ pair.y=y
+ dest.lerp(pair,1-freestyle)
+ // An easy paired figure eight just under the surface. Palm angle
+ // changes sign with the sweep. The weak hand lags by a few degrees.
+ const sweep=phase+.133*s
+ const spread=sin(sweep),cross=cos(sweep)
+ const idleX=.467+.196*spread
+ const idleZ=.322-.146*spread+.064*cross
+ const idleY=-.015-.041*sin(2*sweep-.42)+.024*cross
+ dest.x=s*(idleX*(1-drive)+drive*dest.x)
+ dest.y=arm.position.y+(idleY*cos(lean)+idleZ*sin(lean))*(1-drive)+drive*dest.y
+ dest.z=(idleZ*cos(lean)-idleY*sin(lean))*(1-drive)+drive*dest.z
+ const together=drive*(1-freestyle)
+ // With the head up, let the elbows fold down by the ribs on
+ // recovery. The crawl uses a higher pole to clear the surface.
+ axis.set(s*(.85+.23*together),-.37-.239*together,-.57-.64*drive+.473*together)
  solve(arm,fore,dest,axis,.329,weight,s)
+ fore.rotateY(s*(.18-.58*cross)*weight*(1-drive))
+}
+
+// Alternating eggbeater kick. Each knee stays open as the heel comes
+// up to the outside, presses down and in, then slips forward again.
+// The opposite leg supplies lift throughout the recovery.
+export function treadKick({s,thigh,shin,foot},phase,weight,clearance=1){
+ const kick=phase+.26*sin(phase)+.104*s
+ const extend=sin(kick),rotate=cos(kick)
+ const room=ease((clearance-.02)/.25)
+ const reach=.507+.123*extend+.081*room
+ const out=.233+.173*rotate+.049*extend
+ dest.set(s*(.101+out),-reach,.103-.169*rotate+.076*extend)
+ axis.set(s*(.63+.14*rotate),.06,1.)
+ solve(thigh,shin,dest,axis,.427,weight)
+ // Turn the instep against the water on the drive and feather the
+ // boot edge-on as it rolls out for the next circle.
+ foot.rotation.x+=weight*(-.27+.349*extend-.18*rotate)
+ foot.rotation.y+=s*weight*(.44+.36*rotate)
+ foot.rotation.z-=s*weight*(.13+.21*extend)
+}
+
+// Heels recover together just after the pull. The knees open before
+// the feet turn out, sweep backwards, then close during the glide.
+export function breastCycle(phase){
+ const f=phase/tau-floor(phase/tau)
+ const window=(a,b,c,d)=>ease((f-a)/(b-a))*(1-ease((f-c)/(d-c)))
+ return {
+    breathe:window(.115,.411,.478,.743),
+    heels:window(.264,.526,.545,.767),
+    spread:window(.298,.514,.621,.864),
+    turn:window(.413,.577,.627,.798),
+    close:window(.59,.735,.753,.94)
+ }
 }
 
 // The half-metre string courses in expedition.rail are the actual targets.
 // Each hand stays planted during the other hand's recovery. Reversing
 // travel retraces the same trajectory without a special descent animation.
+export const courseTop=n=>.136+.5*n
 export function purchase(y,s,hand){
  const split=((s>0)===hand) ? .073 : .524
- const r=2*y-split+(hand?.235:.348)
+ // Opposite hand and foot reach together. At a rest both soles
+ // are down with one hand a course higher than the other.
+ const r=2*y-split+.235
  const course=floor(r),t=ease((r-course)/.438)
- return {height:.5*(course+t)+(hand?1.636:.227),lift:4*t*(1-t)}
+ return {height:courseTop(course+t)+(hand?1.5:.091),lift:4*t*(1-t)}
 }
 // Traverse in staggered spans along a ledge. Local X points left,
 // so a planted hand moves right relative to the body as lateral travel falls.
@@ -173,20 +233,41 @@ export function onStone(limb,hip,chest,scale,hold){
  foot.quaternion.slerp(inverse.multiply(rotation),weight)
 }
 
-// Stance moves the ankle backwards at the same speed as the pavement.
-// At a run the stance shortens and both shoes can leave the ground.
-// A Hermite return matches the contact speed at lift-off and landing.
-export function stepTarget(phase,run){
+// Running breaks contact much earlier. The heel comes towards the seat
+// while the knee drives through, then the shin unfolds and the foot
+// sweeps back *before* impact. Slopes are metres per recovery phase.
+function hermite(t,a,b,u,v){
+   return a+(b-a)*t*t*(3-2*t)+t*(1-t)*(u*(1-t)-v*t)
+}
+function recover(t,back,front,rate){
+   if(t<.245)return hermite(t/.245,back,-.45,-.245*rate,.245*1.52)
+   if(t<.78)return hermite((t-.245)/.535,-.45,.395,.535*1.52,.535*.79)
+   return hermite((t-.78)/.22,.395,front,.22*.79,-.22*rate)
+}
+const stepLength=wade=>1-.27*wade
+export const gaitRate=(run,wade=0)=>(3.29-1.27*run)/stepLength(wade)
+// Stance moves the ankle backwards a metre per metre of travel.
+// Both landing and toe-off are tangent to this line, even mid-blend.
+export function stepTarget(phase,run,wade=0){
  const cycle=phase/tau-.25
  const f=cycle-floor(cycle),stance=.5-.205*run
- const travel=tau/(3.29-1.27*run)
- const span=travel*stance
+ const travel=tau/gaitRate(run)
+ const span=travel*stance,rate=travel*(1-stance)
  const u=min(1,f/stance),v=max(0,(f-stance)/(1-stance))
  const swing=sin(PI*v)**2
- const roll=.57*ease((u-.67)/.33)*(1-ease(v/.89))-.19*(1-ease(u/.205)+ease((v-.74)/.26))
- const z=span*(.5-u+ease(v))-travel*(1-stance)*v*(1-v)*(1-2*v)
- const y=.103*cos(roll)+max(.221*sin(roll),-.089*sin(roll))+(.121+run*.215)*swing
- return {z,y,roll}
+ const toe=ease((u-.67)/.33),heel=1-ease(u/.205)+ease((v-.74)/.26)
+ const walk=.57*toe*(1-ease(v/.89))-.19*heel
+ const push=.813*ease((u-.56)/.44)+.45*ease(v/.232)
+ const sprint=push*(1-ease((v-.25)/.494))-.061*heel
+ const roll=walk+run*(sprint-walk)
+ const stride=span*(.5-u+ease(v))-rate*v*(1-v)*(1-2*v)
+ const back=-span*.5-.108,front=span*.5-.108
+ const z=stride+run*((v?recover(v,back,front,rate):front-u*span)-stride)
+ const rise=v<.246?.421*ease(v/.246):v<.72?.421-.139*ease((v-.246)/.474):.282*(1-ease((v-.72)/.28))
+ const y=.103*cos(roll)+max(.221*sin(roll),-.089*sin(roll))+.121*swing*(1-run)+run*rise
+ // Shorten the step in line with the stride clock. The boot
+ // comes up quickly against the drag, then probes for the bed.
+ return {z:z*stepLength(wade),y:y+.156*wade*swing*(1.34-.68*v),roll}
 }
 const pitchAxis=new T.Vector3(1,0,0)
 // Find the lowest ankle that clears each stone under the length
@@ -215,9 +296,9 @@ function onTread(ground,roll){
  if(swing)dest.y+=swing*max(0,ridge-ankle)
  return pitch
 }
-export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0,stepUp,t,ground,fall=0,rock=0){
+export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=-1,flight=0,stepUp,t,ground,fall=0,rock=0,wade=0){
  const {thigh,shin,foot,s}=limb
- const step=stepTarget(phase,run)
+ const step=stepTarget(phase,run,wade)
  const stride=move*(1-jump),still=(1-move)*(1-jump)
  // Swing the leading knee up and let the other leg trail, then
  // extend the front shoe to receive the weight on the way down.
@@ -226,7 +307,7 @@ export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=
  const z=front?.19+.147*move+.084*tuck-.104*flight:-.155-.267*move-.134*flight
  const y=front?.195+.21*tuck+.034*flight:.237+.135*tuck-.052*flight
  let roll=step.roll*stride+jump*(front?.19+.38*flight:.67+.183*flight)
- const spread=.142*still+(.124-.047*run)*stride+.148*jump
+ const spread=.142*still+(.124-.047*run)*stride+.148*jump+.066*wade*(1-jump)
  inverse.copy(hip.quaternion).invert()
  let plant=(1-jump)*(1-ease(move))
  if(stepUp){
@@ -265,4 +346,31 @@ export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=
  inverse.copy(hip.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert()
  rotation.setFromAxisAngle(pitchAxis,roll)
  foot.quaternion.slerp(inverse.multiply(rotation),weight)
+}
+
+// A strand tied at the knot carries its own angular velocity. Integrate
+// the damped oscillator in closed form so a slow frame cannot overshoot.
+// More water weighs down the curl and shortens its free oscillation.
+export function lockSwing(index){
+ const rate=13.6+2.17*Math.sin(5.6*index+.34)
+ let last=null,x=0,z=0,dx=0,dz=0
+ function reset(){last=null}
+ function move(time,out,side,wet){
+    const dt=time-last
+    if(last===null||dt<0||dt>.21){
+       x=out;z=side;dx=dz=0
+    }else if(dt){
+       const omega=rate*(1-.142*wet),decay=omega*(.337+.383*wet)
+       const w=Math.sqrt(omega*omega-decay*decay)
+       const fall=Math.exp(-decay*dt),s=fall*Math.sin(w*dt)/w,c=fall*Math.cos(w*dt)
+       const a=x-out,b=z-side
+       x=out+a*(c+decay*s)+dx*s
+       z=side+b*(c+decay*s)+dz*s
+       dx=dx*(c-decay*s)-omega*omega*a*s
+       dz=dz*(c-decay*s)-omega*omega*b*s
+    }
+    last=time
+    return {x,z}
+ }
+ return {reset,move}
 }

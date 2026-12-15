@@ -24,3 +24,9 @@ node_modules/
 /The Moving Sea.mp4
 /Movement.mp4
 /The Three Tides.mp4
+
+# The private reading copy is embedded only in local builds.
+/assets/leaves.gz
+
+# Editable character source stays in the local studio.
+/Travellers.blend

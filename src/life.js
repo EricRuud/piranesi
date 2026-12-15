@@ -1,3 +1,4 @@
+import {aboveLake} from './gash.js'
 import {order} from './galleries.js'
 import {lilies,yellowLeaf} from './botany.js'
 import {seabird,fledgling,greetingAt} from './seabirds.js'
@@ -137,9 +138,21 @@ export function life(scene){
  const splash=new T.Points(spray,new T.PointsMaterial({color:0xfffced,transparent:true,size:.054,depthWrite:false,opacity:.73}))
  splash.frustumCulled=false;group.add(splash)
  const showers=Array.from({length:1300},(_,i)=>[i%2?11.34:-11.34,Math.sin(1.32+i%5)*14,rand(),rand(),rand()])
+ // Condensation at the stone fingers, elbows and chin. A drop swells
+ // before gravity takes it. Let it fall through the opening to the lake.
+ const dew=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),M.spray,27)
+ const bead=new T.Object3D(),points=[]
+ for(let i=0;i<27;i++){
+    const side=i%2?1:-1
+    const [x,y,z]=[[.64,30.55,-15.46],[.71,30.51,-15.68],[1.28,31.36,-16.85],[.65,30.61,-15.21],[.11,31.48,-17.24]][i%5]
+    points.push([side*x,y,z,.014*Math.sin(i*5.14)])
+    dew.setColorAt(i,new T.Color(.79,.884,.932))
+ }
+ dew.frustumCulled=false;group.add(dew)
  let kind,style,vestibule,priorLift=0,priorTurn=0,wasResting=false,flakes
  function enter(h,hatched=false){
    group.position.set(h.x*span,0,h.z*span)
+   dew.visible=aboveLake(h)
    kind=h.kind;style=order(h);leafGroup.visible=kind==='fox';down.visible=kind!=='coral'&&kind!=='moon';vestibule=h.name.includes('Vestibule'); pads.visible=kind==='lake'
    weed.visible=!sheltered(kind)&&!['moon','lake','coral'].includes(kind)
    margins.visible=vestibule
@@ -147,6 +160,21 @@ export function life(scene){
    chick.visible=kind==='nest'&&hatched
  }
  function update(t,w,cold=0,phase=73){
+   if(dew.visible){
+     let visible=0
+     for(const [i,[x,y,z,sway]] of points.entries()){
+        const age=(t+i*2.47)%(3.2+i%6*.54)-.62
+        const a=Math.max(0,age),r=.011*Math.max(0,1+age)
+        const height=y-4.905*a*a
+        if(height<w.height)continue
+        bead.position.set(x+sway-a*a*.031,height,z+(.011*i)%.04)
+        bead.scale.set(.007,a?.012+a*.034:r,.007)
+        bead.updateMatrix()
+        dew.setMatrixAt(visible++,bead.matrix)
+     }
+     dew.count=visible
+     dew.instanceMatrix.needsUpdate=true
+   }
    if(cold&&!flakes){flakes=flurry(M.botany,random(7123));group.add(flakes)}
    if(flakes)flakes.visible=!!cold
    leafGroup.position.set(3.5+.138*sin(t*.46),Math.min(-1.23,w.height+.004),-1.74+.108*cos(t*.34))

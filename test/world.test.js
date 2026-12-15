@@ -8,18 +8,20 @@ import {world} from '../src/house.js'
 import {setupLight,uniforms} from '../src/light.js'
 import {life} from '../src/life.js'
 import {sea} from '../src/sea.js'
-import {expedition} from '../src/expedition.js'
+import {expedition,visitor} from '../src/expedition.js'
 import {faces} from '../src/travellers.js'
 import {traversal} from '../src/traversal.js'
+import {passages} from '../src/passages.js'
+import {lip,palm} from '../src/gash.js'
 import {bedside} from '../src/arrival.js'
 import {directions} from '../src/directions.js'
-import {exchange} from '../src/voices.js'
+import {exchange,delivery} from '../src/voices.js'
 import {archStone,stairStone,upperFloor} from '../src/upper.js'
 import {archFloor,archLevel,archLeap,archHang} from '../src/archwalk.js'
 import {deckGap} from '../src/arcades.js'
 import {weather} from '../src/vapour.js'
 import {arrivalFront,frontAt} from '../src/breaker.js'
-import {boreHeight} from '../src/motion.js'
+import {purchase} from '../src/motion.js'
 
 test('tide cycle is continuous, rises in three stages and leaves the lakes undisturbed',()=>{
   assert.equal(tide(0).height,tide(cycle).height)
@@ -80,6 +82,9 @@ test('offline bundle contains loadable sculpts and every imported module',async(
     const size=g.boundingBox.getSize(new T.Vector3())
     if(small){
        assert.ok(size.y>.03&&size.y<.9&&size.length()>.16,key)
+    }else if(key==='trampled'){
+       // The reclining figure is modelled along Z, with the hands below the lip.
+       assert.ok(size.z>1.92&&g.boundingBox.min.y<-.47&&size.x>.68)
     }else if(key==='waves')assert.ok(size.y>1.34&&size.x>2,key)
     else assert.ok(g.boundingBox.max.y>1.5,key)
     assert.ok(g.attributes.position.count>400)
@@ -122,6 +127,63 @@ test('every atlas destination builds, moves and disposes its neighboring rooms',
       }
     })
     space.season(false)
+  }
+})
+
+test('a question lifts the brow, then the visitor waits quietly for an answer',()=>{
+  const motion=delivery('Now? Yes.',2)
+  const frames=Array.from({length:100},(_,i)=>motion(2+i/60))
+  assert.ok(frames.some(f=>f.jaw>.8&&f.brow>.7))
+  assert.ok(frames.some(f=>f.jaw>.4&&f.brow<.2))
+  assert.deepEqual(motion(5),{jaw:0,brow:0,weight:0})
+})
+
+test('the conversation keeps the eyes above the journal and returns to the same shoulder',async()=>{
+  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+  const h=atlas[13]
+  space.enter(h)
+  for(const aspect of [16/9,430/880])for(const [x,z] of [[4.52,.51],[6.26,0],[6.87,-1.46],[6.54,1.23]]){
+    const cam=new T.PerspectiveCamera(59,aspect,.04,300)
+    walker.start(h,x,z,-1.17,0,14)
+    const pose=t=>walker.pose(t,cam,-1.17,-.08,space.clip,14)
+    pose(1)
+    const shoulder=cam.position.clone(),foot=walker.foot.clone()
+    walker.topic='ask'
+    walker.reply=delivery('Now?',1.74)
+    pose(2)
+    cam.updateMatrixWorld()
+    const eye=new T.Vector3(h.x*span+visitor.x-.014,1.68,h.z*span+visitor.z).project(cam)
+    assert.ok(Math.abs(eye.x)<.35&&eye.y>.07&&eye.y<.72&&Math.abs(eye.z)<1,eye.toArray().join(','))
+    assert.ok(uniforms.expression.value.x>.8)
+    assert.equal(uniforms.walker.value.w,-1)
+    assert.ok(shoulder.distanceTo(cam.position)>.5)
+    walker.topic=''
+    pose(3)
+    assert.equal(uniforms.expression.value.x,0)
+    assert.ok(uniforms.walker.value.w>=0)
+    assert.ok(shoulder.distanceTo(cam.position)<.05)
+    assert.deepEqual(walker.foot,foot)
+  }
+})
+
+test('the eight Minotaurs keep their places through the first and second doorway',()=>{
+  const scene=new T.Scene(),space=world(scene)
+  const watchers=Array.from({length:8},(_,i)=>models['watch'+i][1])
+  function locations(z){
+    space.enter(hall(0,z))
+    scene.updateMatrixWorld()
+    return watchers.map(geometry=>{
+      const mesh=scene.getObjectByProperty('geometry',geometry)
+      assert.ok(mesh,'missing guardian from hall '+z)
+      const matrix=new T.Matrix4()
+      if(mesh.isInstancedMesh)mesh.getMatrixAt(0,matrix)
+      return new T.Vector3().setFromMatrixPosition(matrix.premultiply(mesh.matrixWorld))
+    })
+  }
+  const distant=locations(-2),next=locations(-1),inside=locations(0)
+  for(let i=0;i<8;i++){
+    assert.ok(distant[i].distanceTo(next[i])<.001)
+    assert.ok(next[i].distanceTo(inside[i])<.001)
   }
 })
 
@@ -246,6 +308,48 @@ test('running through the north door of the Twentieth Hall leads into a climbabl
     const high=run(4.72,{...keys,action:'grab',grapple:true})
     assert.ok(high.y>3.5&&high.z> -20)
  }
+})
+
+test('a plain shaft stops a run and offers no grab, jump catch or descent',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[5]
+ const run=walkFrom(space,walker,h,-12,8.61,0)
+ assert.equal(space.blocks().find(b=>b.column&&b.x===-12&&b.z===6).courses,false)
+ assert.equal(run(0).near,'')
+ for(const action of ['grab','press']){
+    for(let i=0;i<25;i++){
+       const p=run(.08,{action:i===0?action:null,grapple:true,forward:1,sprint:true})
+       assert.ok(!walker.grip&&!walker.mantle)
+       assert.ok(p.z>7.25)
+    }
+    assert.ok(run(.8).y<1.7)
+ }
+ const upper=walkFrom(space,walker,h,-12.84,8.26,0,14,1/60,24)
+ assert.notEqual(upper(0).near,'descend')
+})
+
+test('letting go of Climb rests both hands and boots on the carved courses',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const dt of [1/60,1/25,.08]){
+   const run=walkFrom(space,walker,atlas[5],-12,-3.39,0,14,dt)
+   const up=run(3.71,{action:'grab',grapple:true})
+   assert.ok(up.y>3&&walker.grip?.block?.courses)
+   const hang=run(1)
+   assert.ok(Math.abs(hang.y-up.y)<.16)
+   assert.ok(Math.abs(run(.5).y-hang.y)<.001)
+   for(const s of [-1,1])for(const hand of [true,false])
+      assert.equal(purchase(hang.y,s,hand).lift,0)
+   assert.ok(run(1,{forward:-1}).y<hang.y-.9)
+ }
+})
+
+test('holding down on a rail passes the plain end to find the banded pier',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[5],-12.64,1.85,-Math.PI/2,14,1/60,24)
+ assert.equal(run(1.65,{action:'press'}).near,'traverse')
+ const p=run(5,{forward:-1,sprint:true})
+ assert.ok(walker.grip?.block?.courses&&p.y<22)
+ assert.equal(walker.grip.block.z,-6)
 })
 
 test('normal play reaches the gallery, broken crown and niche and can climb back down',async()=>{
@@ -441,8 +545,7 @@ test('the northern wave can wash over a grip without breaking an ascent or swamp
          holding=!!walker.grip
          walker.pose(time,cam,pos.yaw,pos.pitch,space.clip,phase)
          const w=localTide(phase,h,walker.foot),p=cam.position
-         const wave=frontAt(arrivalFront(h,phase),p.x,p.z,w.height)
-         const water=w.height+wave.rise+boreHeight(p.x,p.z,phase,w.surge)
+         const water=w.height+space.flood(phase).sample(p.x,p.z).rise
          assert.ok(p.y-water>.2)
          if(x<0&&phase===121)assert.ok(walker.visited.has('hive')&&walker.swim)
       }
@@ -805,13 +908,17 @@ test('the incoming tide floats a swimmer out from under the gallery and within r
  const edge=run(0)
  const path=traversal(walker),deck=space.decks()[0]
  let yaw=edge.yaw,pitch=edge.pitch,caught=false
- for(let i=1;i<=480;i++){
+ // The local current under the deck sets the catch time. Keep
+ // checking clearance until the boots take the load, before the
+ // next crest floods the gallery itself.
+ for(let i=1;i<=540;i++){
     const t=i/60
     const f=path.move(1/60,{yaw,pitch,forward:0,right:0,grapple:t>5.3,phase:105+t,time:t,collision:space.collide})
     yaw=f.yaw;pitch=f.pitch
     const {x,y,z}=walker.foot
     for(let j=.09;j<1.77;j+=.22)assert.ok(deckGap(deck,x-hall.x*span,y+j,z-hall.z*span)>0)
     if(walker.mantle?.scramble?.height===deck.top)caught=true
+    if(caught&&!walker.mantle)break
  }
  assert.ok(caught)
  assert.equal(walker.foot.y,deck.top)
@@ -1350,15 +1457,44 @@ test('a fall through an opening stays airborne until it reaches the water',async
 
 test('a rising wave carries a resting swimmer without turning the drift into a crawl',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ let previous
  for(const fps of [15,60]){
    const dt=1/fps,run=walkFrom(space,walker,atlas[0],.2,-.6,0,109,dt)
+   let swept=0
    for(let i=1;i<=fps*6;i++){
       const pos=run(dt,{phase:109+i*dt})
       assert.ok(walker.swim)
-      assert.ok(walker.speed<.01&&Math.abs(pos.x-.2)<.01)
+      assert.ok(walker.treading&&walker.speed<.01&&walker.freestyle===0)
+      swept=Math.max(swept,walker.knock.stagger)
+      // The returning current has a lateral component around the plinths.
+      assert.ok(Math.abs(pos.x-.2)<.08)
    }
+   assert.ok(swept>.9&&walker.knock.stagger===0)
    const drift=run(dt,{phase:115}).z+.6
    assert.ok(drift>.4&&drift<1.3,'current carried swimmer '+drift)
+   if(previous)assert.ok(Math.abs(previous-drift)<.035)
+   previous=drift
+ }
+})
+
+test('the swimmer only changes to freestyle with Shift and a movement input',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const fps of [20,60,120]){
+   const run=walkFrom(space,walker,atlas[0],.31,10,.02,102,1/fps)
+   run(.5,{sprint:true})
+   assert.ok(walker.swim&&walker.freestyle===0)
+   run(.89,{forward:1})
+   assert.ok(walker.speed>1.21&&walker.freestyle===0)
+   run(.15,{forward:1,sprint:true})
+   assert.ok(walker.freestyle>0&&walker.freestyle<1)
+   run(.55,{forward:1,sprint:true})
+   assert.ok(walker.freestyle===1&&walker.speed>2.03)
+   run(.5,{forward:1})
+   assert.ok(walker.speed>1&&walker.freestyle===0)
+   run(.1,{sprint:true})
+   assert.ok(walker.speed>.45&&walker.freestyle===0,'coast without crawling')
+   run(.83,{sprint:true})
+   assert.ok(walker.speed<.2&&walker.freestyle===0)
  }
 })
 
@@ -1379,13 +1515,13 @@ test('the hips stay in the water as the swimmer meets the northern breaker head 
       walker.pose(8+t,cam,p.yaw,p.pitch,space.clip,phase)
       hip.getWorldPosition(point)
       const w=localTide(phase,h,point)
-      const {rise}=frontAt(arrivalFront(h,phase),point.x,point.z,w.height)
-      const surface=w.height+rise+boreHeight(point.x,point.z,phase,w.surge)
+      const {rise}=space.flood(phase).sample(point.x,point.z)
+      const surface=w.height+rise
       crest=Math.max(crest,rise)
       peak=Math.max(peak,point.y-surface)
    }
    assert.ok(crest>1.8)
-   assert.ok(peak<.105&&peak>-.15,'highest hip at '+fps+' fps was '+peak)
+   assert.ok(peak<-.105&&peak>-.36,'highest hip at '+fps+' fps was '+peak)
  }
 })
 
@@ -1561,11 +1697,17 @@ test('crossing a shallow flooded edge raises the boots gradually, even at high f
  for(const fps of [15,30,60,120])for(const phase of [73,87,89,144,149]){
    const dt=1/fps,run=walkFrom(space,walker,atlas[38],1.81,-3,-Math.PI/2,phase,dt)
    const previous=walker.foot.clone()
-   for(let i=0;i<fps*2.2;i++){
-     run(dt,{forward:1,sprint:true})
+   // At 89 the same sheet of water has a second hump across the
+   // paving. Verify both footfalls, including the one before the hump.
+   let landed=false,refloated=false
+   for(let i=0;i<fps*(phase===89?2.5:2.2);i++){
+     const p=run(dt,{forward:1,sprint:true})
      assert.ok(walker.foot.distanceTo(previous)<dt*8.5,'bank jumped at '+phase+' / '+fps)
+     if(p.x>2.96&&p.x<3.45&&!walker.swim&&p.y===0)landed=true
+     if(landed&&walker.swim&&p.y>.13)refloated=true
      previous.copy(walker.foot)
    }
+   if(phase===89)assert.ok(landed&&refloated,'missed a change of support at '+fps)
    assert.ok(!walker.swim&&walker.foot.y===0)
  }
 })
@@ -1631,5 +1773,179 @@ test('a jump can push off the last stone just after a step into the shaft',async
    run(delay,keys)
    run(1/60,{...keys,action:'press'})
    assert.equal(walker.velocity>0,delay===.04)
+ }
+})
+
+test('cloud bank lifts to expose the lake and stays inside its own hall',()=>{
+ const h=hall(19,0)
+ assert.equal(weather(h,0).bank,1)
+ assert.equal(weather(h,28).bank,0)
+ assert.equal(weather(h,52).bank,1)
+ assert.equal(weather(hall(18,0),3).bank,0)
+})
+test('walking into the cloud lands on the palms and allows a return to the lip',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const {hall:index,from:[x,y,z,,yaw]}=passages.CloudHall
+ for(const fps of [17,30,60]){
+   const run=walkFrom(space,walker,atlas[index],x,z,yaw,14,1/fps,y)
+   const caught=run(6,{forward:1})
+   assert.equal(caught.y,palm,JSON.stringify(caught))
+   assert.equal(caught.near,'palms')
+   assert.ok(caught.pitch<-.6)
+   run(.35)
+   const back=run(1.7,{action:'press'})
+   assert.ok(back.y===lip&&back.x< -1.94,JSON.stringify(back))
+   run(4,{right:1})
+   assert.ok(walker.swim)
+ }
+})
+
+test('the portrait respects stone, leaves the feet in place and releases to the shoulder',async()=>{
+ const scene=new T.Scene(),space=world(scene),w=expedition(scene,await faces(),space)
+ const h=atlas[13],yaw=-1.17,cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ space.enter(h);w.start(h,4.52,.511,yaw,0,14)
+ const start=w.foot.clone()
+ w.pose(0,cam,yaw,0,space.clip,14)
+ const normal=cam.position.clone()
+ w.pose(.02,cam,yaw,0,space.clip,14,true)
+ assert.ok(cam.position.distanceTo(normal)>1.6)
+ assert.equal(uniforms.walker.value.w,-1)
+ assert.ok(w.foot.equals(start))
+ w.pose(.04,cam,yaw,0,space.clip,14)
+ assert.ok(cam.position.distanceTo(normal)<.001)
+ assert.equal(uniforms.walker.value.w,0)
+ w.pose(.06,cam,yaw,0,(_p,arm)=>arm.length()<1?0:1,14,true)
+ assert.ok(cam.position.distanceTo(normal)<.001)
+ assert.equal(uniforms.walker.value.w,0)
+})
+
+test('a breaking wave and a swimmer wake survive crossing the northern threshold in either direction',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ const h=atlas[0],neighbor=hall(h.x,h.z-1)
+ const x=h.x*span,z=h.z*span-24
+ space.enter(h)
+ const count=scene.children.length
+ space.waterway({x,z:z+.002},108.625)
+ const f=space.flood(108.625)
+ assert.ok(f.link&&f.sample(x,z).rise>1)
+ f.disturb(x,z,.4)
+ function strip(){
+   const water=space.flood(108.75)
+   assert.ok(water.link)
+   assert.equal(scene.children.length,count)
+   return Array.from({length:41},(_,i)=>water.sample(x,z-5+.25*i))
+ }
+ const expected=strip()
+ for(const room of [neighbor,h,neighbor]){
+    space.enter(room)
+    space.waterway({x,z:z+(room===h?.002:-.002)},108.75)
+    const result=strip()
+    for(const [i,p] of expected.entries())for(const key of ['rise','x','z','air']){
+       assert.ok(Math.abs(result[i][key]-p[key])<1e-5)
+    }
+ }
+ space.waterway({x,z:z-19},108.75)
+ assert.ok(!space.flood(108.75).link)
+})
+
+test('the western front tips a wader sideways once, lifts him into a tread and returns him to his feet',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ let previous
+ for(const fps of [15,60,120]){
+    const dt=1/fps,run=walkFrom(space,walker,atlas[0],-18.2,1,0,84.11,dt)
+    let hits=0,peak=0,lean=0,afloat=0,p
+    assert.ok(!walker.treading)
+    for(let i=1;i<=fps*2;i++){
+       p=run(dt,{phase:84.11+i*dt})
+       if(walker.impact?.breaker)hits++
+       if(walker.treading)afloat+=dt
+       const {stagger,lean:tilt,x,z}=walker.knock
+       peak=Math.max(peak,stagger)
+       lean=Math.min(lean,tilt)
+       if(stagger>.4)assert.ok(x>.97&&Math.abs(z)<.15)
+       assert.equal(walker.freestyle,0)
+    }
+    assert.equal(hits,1)
+    assert.ok(peak>.86&&lean<-.1&&afloat>.33)
+    assert.ok(p.x+18.2>.85&&p.x+18.2<1.7&&Math.abs(p.z-1)<.15)
+    if(previous)assert.ok(Math.abs(previous-p.x)<.035)
+    previous=p.x
+    assert.ok(!walker.treading&&!walker.swim&&p.y===0&&walker.knock.stagger===0)
+ }
+})
+
+test('deep water calls for an idle tread but ordinary chop and chart seeks do not knock the player over',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[0],.2,-.6,0,101)
+ for(let i=0;i<125;i++){
+    run(1/60,{phase:101+i/60})
+    assert.ok(walker.treading&&walker.swim&&!walker.knock.hit&&!walker.knock.lean)
+ }
+ run(0,{phase:111.1})
+ assert.equal(walker.knock.stagger,0)
+ run(1.3,{phase:111.1,forward:1})
+ assert.ok(!walker.treading&&walker.swim&&!walker.knock.stagger)
+})
+
+test('the wave at the jamb keeps the swimmer in frame and the retreat past a plinth avoids a camera snap',async()=>{
+ const scene=new T.Scene(),space=world(scene),hall=atlas[0],first=scene.children.length
+ const walker=expedition(scene,await faces(),space),hip=scene.children[first].children[0]
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),head=new T.Vector3(),prior=new T.Vector3()
+ for(const [x,z,yaw,start] of [[-12,0,1.54,85.3],[6.35,-21.88,-.61,108.5]]){
+   const dt=1/60,run=walkFrom(space,walker,hall,x,z,yaw,start,dt)
+   let peak=0,worst=0,wet=false
+   for(let i=0;i<=120;i++){
+     const phase=start+dt*i,p=run(i?dt:0,{phase})
+     walker.pose(10+dt*i,cam,p.yaw,p.pitch-.17,space.clip,phase)
+     cam.updateMatrixWorld()
+     hip.getWorldPosition(head)
+     head.y+=.694
+     worst=Math.min(worst,head.project(cam).y)
+     if(i)peak=Math.max(peak,cam.position.distanceTo(prior)/dt)
+     prior.copy(cam.position)
+     wet||=walker.treading
+     if(x<0)assert.ok(Math.hypot(p.x+9,p.z)>2.1,'swept through the statue')
+   }
+   assert.ok(wet)
+   assert.ok(worst>-.59,'head projected to '+worst)
+   assert.ok(peak<11.4,'camera motion reached '+peak+' m/s')
+ }
+})
+
+test('the mirror uses the smaller carving and always returns the original geometry and scene state',()=>{
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(52,1.5,.065,245)
+ cam.position.set(0,2.5,6)
+ const full=new T.SphereGeometry(1,42,32),light=new T.SphereGeometry(1,10,8)
+ const carving=new T.Mesh(full)
+ carving.position.set(0,2,0)
+ carving.userData.mirrorGeometry=light
+ scene.add(carving)
+ const calls=[]
+ let fail=false
+ const water=sea({setRenderTarget(){},render(view){
+   if(view!==scene)return
+   if(fail)throw Error('interrupted reflection')
+   assert.equal(scene.matrixWorldAutoUpdate,false)
+   calls.push(carving.geometry)
+ }},scene,cam)
+ const tide={height:.8,surge:0}
+ water.draw(tide)
+ assert.equal(calls.length,2)
+ assert.equal(calls[0],light)
+ assert.equal(calls[1],full)
+ fail=true
+ assert.throws(()=>water.draw(tide),/interrupted reflection/)
+ assert.equal(carving.geometry,full)
+ assert.ok(scene.matrixWorldAutoUpdate&&carving.visible)
+ assert.equal(uniforms.mirror.value,0)
+})
+
+test('a sprint slows progressively from dry paving to knee and waist depth before swimming',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [phase,low,high] of [[14,6.3,6.36],[87,3,3.35],[90,1.9,2.15]]){
+    const run=walkFrom(space,walker,atlas[0],.07,18,0,phase)
+    run(.95,{forward:1,sprint:true})
+    assert.ok(walker.speed>low&&walker.speed<high)
+    assert.ok(!walker.swim&&!walker.freestyle&&!walker.treading&&walker.foot.y===0)
  }
 })

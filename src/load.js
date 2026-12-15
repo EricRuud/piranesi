@@ -33,7 +33,7 @@ export async function volume(name,width,height,depth,channels=4){
 }
 export const models={}
 export async function loadStone(){
-  await Promise.all('digging pruning flowerchild mice waves angel bull aurochs giant hive faun ape sage king gardener dish trumpet elephant horse colt fox squirrel ship cymbals family companions shoulder wonder outstretched player rival loose relic rest worn folded monkey'.split(' ').map(async name=>{
+  await Promise.all('trampled centaur digging pruning flowerchild mice waves angel bull aurochs giant hive faun ape sage king gardener dish trumpet elephant horse colt fox squirrel ship cymbals family companions shoulder wonder outstretched player rival loose relic rest worn folded monkey'.split(' ').map(async name=>{
     const response=await fetch(url(name+'.gz'))
     const buffer=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     let offset=0

@@ -62,6 +62,7 @@ def u(name,x):
  elif isinstance(x,float):call('Uniform1f',loc,x)
  elif len(x)==4:call('Uniform4f',loc,*map(float,x))
  elif len(x)==3:call('Uniform3f',loc,*map(float,x))
+ elif len(x)==2:call('Uniform2f',loc,*map(float,x))
  else:call('UniformMatrix4fv',loc,1,0,(c_float*16)(*x))
 def tex(i,w,h,data=None,depth=False):
  k=gen('Texture')
@@ -112,15 +113,22 @@ def ptr(i,n,stride,o,div=0):
  call('VertexAttribPointer',i,n,5126,0,stride,P(o))
  call('VertexAttribDivisor',i,div)
 def common():
- u('engraved',float(os.getenv('SURVEY_ENGRAVED','2')))
- u('front',data.get('front',[0,0,0,0]))
+ u('engraved',float(os.getenv('SURVEY_ENGRAVED','2' if os.getenv('SURVEY_FOLIO') else '1')))
+ u('farBasin',7);u('archLink',data.get('arch',[0,0,0,0]))
+ u('basinMap',8);u('basinBounds',data.get('bounds',[0,0,0,0]))
  u('walker',data.get('walker',[0,0,0,-1]))
+ for i,q in enumerate(data.get('coat',[])):u(f'coat[{i}]',q)
+ for i,q in enumerate(data.get('thighs',[])):u(f'thighs[{i}]',q)
+ for i,q in enumerate(data.get('sleeves',[])):u(f'sleeves[{i}]',q)
+ u('squint',float(data.get('squint',0)))
+ u('reading',float(data.get('reading',0)))
+ u('expression',data.get('expression',[0,0]))
  u('plunge',data.get('plunge',[0,0,0,0]))
  for i,ring in enumerate(data.get('ripples',[])):u(f'ripples[{i}]',ring)
  for i,k in enumerate(['marble','relief','sky','shade','reflected','viewTex','depthTex']):u(k,i)
  u('irradiance',9);u('swell',10);u('cloud',11);u('luna',12)
  u('shimmer',13);u('drift',14);u('wear',15)
- for k in ['field','night','lake','overcast','low','cold']:u(k,float(data[k]))
+ for k in ['field','night','lake','overcast','low','cold','bank']:u(k,float(data[k]))
  for a in ('time','phase','surge','mist'):u(a,float(data[a]))
  u('level',float(data['height']))
  u('lightMatrix',data['light']);u('sun',data['sun'])
@@ -141,8 +149,23 @@ for k in [0,1,2]:
  call('FramebufferTexture2D',36160,36064,3553,c,0)
  call('FramebufferTexture2D',36160,36096,3553,dep,0)
  targets.append((fb,w,h))
+flowMap=gen('Texture')
+neighbor=gen('Texture')
+flowFile=open(root/'mesh.dat','rb')
 for frame,data in enumerate(shared['frames']):
  if time.time()>=deadline:raise RuntimeError('End of render window')
+ for unit,tex,key in [(7,neighbor,'farFlow'),(8,flowMap,'flow')]:
+  call('ActiveTexture',33984+unit)
+  call('BindTexture',3553,tex)
+  sw=shared.get('basinSize',1)
+  pixels=None
+  if key in data:
+   offset,length=data[key]
+   flowFile.seek(offset)
+   pixels=flowFile.read(length)
+  call('TexImage2D',3553,0,0x881A,sw,sw,0,0x1908,5126,pixels)
+  for a in [10240,10241]:call('TexParameteri',3553,a,9729)
+  for a in [10242,10243]:call('TexParameteri',3553,a,33071)
  call('Enable',2929)
  for k,(fb,w,h) in enumerate(targets):
   if k==0 and frame and not data.get('refreshShadow'):continue

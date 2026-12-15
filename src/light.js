@@ -1,17 +1,24 @@
+import {sampleCount} from './brine.js'
+import {floodGLSL} from './basin.js'
 import {burin} from './etching.js'
 import {atlas,span} from './atlas.js'
 import {order,orders} from './galleries.js'
 import {moonlight} from './moon.js'
-import {vapour} from './vapour.js'
+import {vapour,sunlight} from './vapour.js'
 import * as T from '../vendor/three.module.min.js'
 import {image,volume,surfaceMap} from './load.js'
 export const uniforms={
-  engraved:{value:2},front:{value:new T.Vector4()},
+  engraved:{value:1},squint:{value:0},
+  basinBounds:{value:new T.Vector4(0,0,0,0)},basinMap:{value:null},
+  archLink:{value:new T.Vector4(0,0,0,0)},farBasin:{value:null},
   plunge:{value:new T.Vector4(0,0,-10,0)},
   ripples:{value:Array.from({length:5},()=>new T.Vector4(0,0,-10,0))},
-  walker:{value:new T.Vector4(0,0,0,-1)},cold:{value:0},
+  coat:{value:Array.from({length:sampleCount},()=>new T.Vector4(0,0,0,0))},
+  thighs:{value:Array.from({length:4},()=>new T.Quaternion())},
+  sleeves:{value:Array.from({length:8},()=>new T.Quaternion())},
+  walker:{value:new T.Vector4(0,0,0,-1)},reading:{value:0},expression:{value:new T.Vector2()},cold:{value:0},
   sun:{value:new T.Vector3(.51,1.,-.38).normalize()}, shade:{value:null},lightMatrix:{value:new T.Matrix4()},
-  low:{value:0},field:{value:0},level:{value:0},mirror:{value:0},time:{value:0},phase:{value:0},overcast:{value:0},mist:{value:0},night:{value:0},lake:{value:0}
+  bank:{value:0},low:{value:0},field:{value:0},level:{value:0},mirror:{value:0},time:{value:0},phase:{value:0},overcast:{value:0},mist:{value:0},night:{value:0},lake:{value:0}
 }
 export const materials={}
 export function lightField(h){
@@ -20,6 +27,9 @@ export function lightField(h){
   return ({tides:0,ruin:3,lake:4,moon:5})[h.kind]??(h.name.includes('Vestibule')?2:1)
 }
 const vertex=`
+#ifdef KELP
+${floodGLSL}
+#endif
 varying vec3 platePoint;
 varying vec3 P,N,tint;
 varying vec2 st;
@@ -27,12 +37,83 @@ varying vec2 st;
 varying vec3 featherPosition;
 #endif
 uniform float time,level,lake;
+#ifdef TRAVELLER
+uniform vec2 expression;
+uniform float reading,squint;
+uniform vec4 sleeves[8],thighs[4];
+vec3 jointTurn(vec3 p,vec4 q){
+ return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);
+}
+vec4 easeJoint(vec4 q,float f){
+ return normalize(mix(vec4(0.,0.,0.,1.),q.w<0.?-q:q,f));
+}
+#endif
 #ifdef BOTANY
 uniform highp sampler3D swell;
 #endif
 void main(){
  vec3 p=position;
  vec3 sourceNormal=normal;
+ #ifdef TRAVELLER
+ if(uv.x>=12.){
+   // The two seam weights are shared between thigh joints and pelvis.
+   int base=uv.x>=14.?2:0;
+   vec2 w=vec2(uv.x-12.-float(base),uv.y);
+   vec3 hip=vec3(.101,0.,0.);
+   vec4 a=thighs[base],b=thighs[base+1];
+   float fixedPart=1.-w.x-w.y;
+   p=p*fixedPart+(jointTurn(p+hip,a)-hip)*w.x+(jointTurn(p-hip,b)+hip)*w.y;
+   sourceNormal=normal*fixedPart+jointTurn(normal,a)*w.x+jointTurn(normal,b)*w.y;
+ }else if(uv.x>=2.){
+   int side=2*int(floor((uv.x-1.5)*.5));
+   vec4 bend=easeJoint(sleeves[side+1],1.-smoothstep(-.39,-.235,p.y));
+   vec4 shoulder=easeJoint(sleeves[side]*vec4(-1.,-1.,-1.,1.),smoothstep(-.096,.055,p.y));
+   vec3 hinge=vec3(0.,-.308,0.);
+   p=jointTurn(hinge+jointTurn(p-hinge,bend),shoulder);
+   sourceNormal=jointTurn(jointTurn(normal,bend),shoulder);
+ }
+ if(uv.x< -2.5&&uv.x> -4.5){
+   // Sweep the upper lid down over the eye. Both lids, the lash line
+   // and the cornea close together. Leave the spectacles stationary.
+   if(uv.x< -3.5){
+     // The beard moves with the chin. Keep the moustache on the upper lip.
+     float jaw=4.*fract(uv.y);
+     float corner=1.-smoothstep(.008,.03,abs(p.x));
+     float lips=corner*(1.-smoothstep(.003,.011,abs(p.y-.036)))*smoothstep(.078,.091,p.z);
+     p.y+=.0013*lips*(1.-jaw)*expression.x;
+     p.x*=1.-.075*lips*expression.x;
+     p.y-=.0084*jaw*expression.x;
+     p.z-=.0017*jaw*expression.x;
+     float brow=(1.-smoothstep(.004,.013,abs(p.y-.122)))*smoothstep(.064,.081,p.z);
+     p.y+=brow*expression.y*mix(.0011,.0041,smoothstep(-.023,.023,p.x));
+   }
+   float clock=time+uv.x*1.71;
+   float beat=clock+.28*sin(.88*clock)+.16*sin(1.97*clock);
+   float blink=abs(mod(beat,4.39)-2.18);
+   float lid=1.-smoothstep(.018,.126,blink);
+   if(uv.x> -3.5)lid=max(lid,squint);
+   // Rotate both globes about their own centres. Small eye movements
+   // precede a glance down at the case and settle between blinks.
+   if(uv.y>.5&&uv.y<1.5){
+     float focus=uv.x< -3.5?reading:0.;
+     float glance=.048*tanh(8.*sin(.94*clock+.45*sin(2.1*clock)));
+     vec2 turn=vec2(glance+.012*sin(4.76*clock)-.054*focus,
+                    .018*tanh(7.*sin(1.71*clock))-.174*focus);
+     vec3 pivot=vec3(sign(p.x)*.0301,.1049,.066);
+     vec3 delta=p-pivot;
+     delta.xy+=turn*delta.z;
+     delta.z-=dot(turn,delta.xy);
+     p=pivot+delta;
+     sourceNormal.xy+=turn*normal.z;
+     sourceNormal.z-=dot(turn,sourceNormal.xy);
+   }
+   float across=abs(abs(p.x)-.0302);
+   float socket=(1.-smoothstep(.011,.019,across))*smoothstep(.044,.061,p.z);
+   float close=clamp(p.y-.0999,0.,.0105)*(1.-smoothstep(.110,.119,p.y));
+   p.y-=close*socket*lid;
+   p.z+=.0018*socket*lid*(1.-smoothstep(.003,.011,abs(p.y-.104)));
+ }
+ #endif
  #if defined(BIRD) && defined(USE_INSTANCING)
  // Only the starling mesh uses -6. Folded rooks and gulls are also
  // instanced and carry separate feather shading tags at -9 and -10.
@@ -131,7 +212,8 @@ void main(){
  float u=uv.y;
  float anchor=instanceMatrix[3].y;
  float reach=length(instanceMatrix[1].xyz);
- float wet=clamp((level-anchor+.2)/reach,0.,1.);
+ vec4 stream=flood((modelMatrix*instanceMatrix[3]).xz);
+ float wet=clamp((level+stream.r-anchor+.2)/reach,0.,1.);
  float a=dot(instanceMatrix[3].xz,vec2(.73,1.037));
  // Move an entire tuft with the travelling current. Flexible tips trail
  // behind the stipe. Local turbulence is mostly confined to the edges.
@@ -152,7 +234,13 @@ void main(){
  #endif
  P=(m*vec4(p,1.)).xyz;
  #ifdef KELP
+ // Let each blade tip trail downstream while its root stays in
+ // the original joint. Shorten vertically as the current bends it.
+ vec2 drag=stream.gb/(.69+length(stream.gb));
+ float dragWeight=wet*u*u*min(2.4,reach);
  P.xz+=min(1.73,reach)*flex*vec2(.27*sway,.19*eddy+.128*sin(a+1.49*lag));
+ P.xz+=.82*drag*dragWeight;
+ P.y-=.39*dot(drag,drag)*dragWeight;
  #endif
  #ifdef BOTANY
  if(uv.x<-44.){
@@ -203,6 +291,9 @@ void main(){
 const atmos=moonlight+`
 uniform float time,overcast,night,mist,lake,mirror,level,cold;
 uniform vec4 walker;
+#ifdef TRAVELLER
+uniform vec4 coat[${sampleCount}];
+#endif
 uniform vec3 sun;
 vec3 haze(vec3 ray){
  return mix(mix(mix(vec3(.72,.81,.823),vec3(.228,.331,.352),.87*lake),vec3(1.,.905,.731),pow(max(0.,dot(ray,sun)),4.)),vec3(.138,.196,.263),night);
@@ -230,10 +321,10 @@ const pools=[
     }
   }`
 }).join('\n')
-const fragment=atmos+`
+const fragment=atmos+sunlight+floodGLSL+`
+varying vec2 st;
 ${burin}
 varying vec3 P,N,tint;
-varying vec2 st;
 #ifdef BIRD
 varying vec3 featherPosition;
 #endif
@@ -304,11 +395,14 @@ vec2 indirect(vec3 p,vec3 n){
    cosineLobe(texture(irradiance,uv+vec3(.5,0.,0.)),n));
 }
 uniform mat4 lightMatrix;
-float shadow(vec3 n){
+float shadow(vec3 n,float openSky){
+ // Beyond the shadow map, approximate exposure from the baked sky
+ // visibility. Keep the arches and their recessed sides in shadow.
+ float shelter=mix(.045,.56,smoothstep(.084,.43,openSky));
  vec3 sc=(lightMatrix*vec4(P+n*.027,1.)).xyz*.5+.5;
  vec2 edge=abs(sc.xy-.5);
  float f=smoothstep(.4,.498,max(edge.x,edge.y));
- if(f>=1.)return .7;
+ if(f>=1.)return shelter;
  // Weight taps about the actual projected contact, not the nearest texel.
  // Integrating a quadratic B-spline avoids stairsteps on small silhouettes.
  vec2 size=vec2(textureSize(shade,0));
@@ -324,10 +418,16 @@ float shadow(vec3 n){
    vec2 uv=(o+vec2(float(i),float(j))-.5)/size;
    cover+=wx[i]*wy[j]*step(z,texture2D(shade,uv).r);
  }
- return mix(cover,.7,f);
+ return mix(cover,shelter,f);
 }
 void main(){
- if(mirror>.5&&P.y<level-.04)discard;
+ // Sample on the fluid side of the face. This also lights the
+ // portions between the astronomical tide and a travelling crest.
+ vec4 surgeCell=vec4(0.);
+ if(abs(P.y-level)<max(basinBounds.z,basinBounds.w)+14.)
+    surgeCell=flood(P.xz+.165*N.xz);
+ float waterline=level+surgeCell.r;
+ if(mirror>.5&&P.y<waterline-.04)discard;
  vec3 ray=P-cameraPosition;
  float dist=length(ray);
  ray/=dist;
@@ -335,6 +435,38 @@ void main(){
  #ifdef SPRAY
  // Small silver strokes, with gaps where the water is almost clear.
  // Leave the rim of each drop bright even in shadow.
+ if(st.x>=4.){
+    float u=st.x-4.,v=st.y;
+    vec2 q=vec2(.248*u,.189*v)+vec2(tint.r*9.27,tint.b*.054);
+    vec2 tuft=texture2D(marble,q).gr;
+    float cell=texture2D(wear,q*2.41+tuft*.072).r;
+    float froth=smoothstep(.25,.79,.47*tuft.x+.53*cell+.23*v);
+    float bound=(1.-smoothstep(.27,.96,abs(2.*u-1.)))*smoothstep(.024,.22,v);
+    bound*=1.-smoothstep(.73,1.,v+.37*(tuft.y-.5));
+    float veil=bound*tint.b*smoothstep(.35,1.44,dist)*(.64+.76*froth);
+    float grain=fract(dot(floor(gl_FragCoord.xy),vec2(.543,.236)));
+    if(grain>=veil)discard;
+    float scatter=.82+.14*tuft.y+.12*abs(dot(n,sun));
+    vec3 tintSea=mix(vec3(.209,.537,.602),vec3(.983,1.,1.),froth);
+    gl_FragColor=vec4(tintSea*scatter*(1.-night*.76),0.);
+    return;
+ }
+ if(st.x>=2.){
+    // A perforated sheet curls out from the stone. Fade at the
+    // sides, opening holes along the thinning upper edge.
+    float u=st.x-2.,v=st.y;
+    vec2 p=vec2(u*.53,v*.246)+vec2(tint.r*7.31,tint.b*.215);
+    vec2 cells=texture2D(marble,p).rg;
+    float filaments=texture2D(wear,p*1.14+cells*.037).r;
+    float edge=1.-smoothstep(.67,1.,abs(2.*u-1.));
+    float density=.48+.67*cells.x+.54*filaments-.83*v;
+    density*=edge*smoothstep(.0,.21,tint.b)*smoothstep(.29,1.17,dist);
+    if(fract(dot(floor(gl_FragCoord.xy),vec2(.543,.236)))>density)discard;
+    float light=.63+.32*cells.y+.23*filaments;
+    vec3 fan=mix(vec3(.298,.529,.615),vec3(.975,1.,.99),.46+.46*v+.18*tint.g);
+    gl_FragColor=vec4(fan*light*(1.-night*.73),0.);
+    return;
+ }
  float rimLight=1.-abs(dot(n,ray));
  float sparkle=pow(max(0.,dot(n,normalize(sun-ray))),7.);
  float gloss=.42*rimLight+.37*max(.0,dot(n,sun))+.64*sparkle;
@@ -440,10 +572,12 @@ void main(){
    }
  }
  #elif defined(TRAVELLER)
- vec2 threads=vec2(204.,132.)*st;
- vec2 fade=1.-smoothstep(vec2(.14),vec2(1.7),fwidth(threads));
- float nap=texture2D(marble,st*1.23).g;
- albedo*=.813+.264*nap+.047*dot(fade,sin(threads*3.14));
+ if(st.x> -2.){
+    vec2 threads=vec2(204.,132.)*st;
+    vec2 fade=1.-smoothstep(vec2(.14),vec2(1.7),fwidth(threads));
+    float nap=texture2D(marble,st*1.23).g;
+    albedo*=.813+.264*nap+.047*dot(fade,sin(threads*3.14));
+ }
  #elif defined(FISH)
  if(st.x>=0.&&st.x<1.01){
     float t=st.x;
@@ -535,31 +669,59 @@ void main(){
  albedo*=mix(vec3(1.),vec3(.554,.613,.474),salt*gutter*.52);
  #endif
  float d=max(dot(n,sun),0.);
- float lit=shadow(n);
  float ao=.8+.2*smoothstep(0.,3.,P.y);
  vec3 ambient=mix(vec3(.185,.209,.212),vec3(.532,.62,.68),.49+.48*n.y)*ao;
  // The two fields contain sky and sunlight bounced off stone respectively.
  vec2 light=indirect(P,n);
- float directStrength=(1.-.77*overcast)*(1.-.31*smoothstep(16.,31.,P.y));
+ float lit=shadow(n,light.x);
+ float directStrength=cloudSun(P)*(1.-.77*overcast)*(1.-.31*smoothstep(16.,31.,P.y));
  vec3 skyFill=vec3(.865,1.18,1.42)*min(.412,light.x*1.17);
  vec3 reflectedSun=vec3(1.21,1.01,.733)*min(.32,light.y*1.36)*directStrength;
  vec3 fill=skyFill+reflectedSun;
  fill=mix(fill,ambient,.29+.61*night);
  fill+=vec3(.027,.048,.056);
  vec3 color=albedo*(fill+vec3(1.14,.948,.694)*d*lit*directStrength);
- float wet=level-P.y;
+ if(lake>.5&&P.y<32.)color+=albedo*vec3(.91,.82,.67)*lancets(P)*lit*d*cloudSun(P);
+ #if defined(STONE) || defined(STATUE) || defined(PAVEMENT)
+ // A wet ridge holds the last light when the recess behind it vanishes.
+ if(bank>.01&&P.y>28.&&dist<17.){
+    vec2 path=P.xz*3.3+.084*vec2(sin(P.y*4.5),cos(P.y*5.));
+    vec3 beads=texture(swell,vec3(path/9.6,(P.y+.89*time)*.146)).rgb;
+    float run=smoothstep(.59,.76,beads.r)*bank*(1.-abs(n.y));
+    float rim=pow(1.-clamp(abs(dot(ray,n)),0.,1.),3.);
+    color+=vec3(.71,.836,.913)*bank*(.038+.144*rim+.45*run);
+ }
+ #endif
+ float wet=waterline-P.y;
  if(wet>-.14&&wet<13.&&level>-8.){
-   vec2 focus=P.xz+vec2(.36,-.264)*max(0.,wet)+.21*n.xz;
+   // Back-project a refracted sun ray onto the moving interface.
+   vec3 beam=refract(-sun,vec3(0.,1.,0.),.75188);
+   vec2 focus=P.xz+beam.xz/beam.y*max(0.,wet)+.21*n.xz;
+   // Follow the same currents as the surface. A compressed packet
+   // crowds the caustics, then the patch spreads out in the wake.
+   vec4 lens=flood(focus);
+   focus+=beam.xz/beam.y*(lens.r-surgeCell.r)-.27*lens.gb;
    vec3 phaseUV=vec3(focus/9.6,time*(1.-.57*lake)/9.6);
    float caustic=texture(swell,phaseUV).a*1.92;
-   caustic=caustic*caustic;
+   caustic=caustic*caustic*(1.+.31*length(lens.gb))*(1.-.69*lens.a);
    float strength=(.23+.77*lit)*(.65+.35*d)*directStrength*(1.-night)*exp(-abs(wet)*.22);
    strength*=smoothstep(-.14,.15,wet)*(1.-.6*lake);
-   color+=albedo*vec3(.105,.239,.207)*(caustic-.44)*strength;
+   color+=albedo*vec3(.139,.317,.282)*(caustic-.44)*strength;
  }
  if(wet<.1&&level>-8.){
    float soaked=exp(-abs(wet)*1.67);
    #if defined(STATUE) || defined(STONE) || defined(RELIEF) || defined(PAVEMENT)
+   if(surgeCell.a>.01&&wet>-1.73){
+     // Run-up around the point of impact. A moving comb of thin
+     // highlights falls back with the draining film.
+     float wall=1.-abs(n.y);
+     vec3 film=textureLod(swell,vec3(P.xz*1.56,(P.y+phase*2.19)*.87),0.).rgb;
+     float spray=surgeCell.a*wall*smoothstep(-1.72,.04,wet+.74*film.r);
+     soaked=max(soaked,spray);
+     float rib=pow(smoothstep(.38,.74,film.r+.19*film.g),3.);
+     color=mix(color,vec3(.471,.674,.683)*(.48+.52*lit),.53*spray);
+     color+=vec3(.69,.843,.87)*rib*spray*(.53+.68*lit);
+   }
    // The high-water mark lingers after the sea withdraws. Channels of
    // water gather below it and descend in the direction of gravity.
    if(phase>121.&&P.y<17.47&&lake<.5&&level>-.52){
@@ -572,20 +734,22 @@ void main(){
      float glint=pow(max(0.,dot(normalize(n+vec3(run.g-.5,0.,run.b-.5)*.47),normalize(sun-ray))),39.);
      color+=vec3(.86,.934,.96)*rivulet*ebb*(.064+.71*glint)*(.24+.76*lit);
    }
-   if(wet<0.&&wet>-9.4&&night<.5&&dist<33.){
+   if(wet<0.&&wet>-15.&&night<.5&&dist<37.){
      // Project the reflected sunlight vertically up the wall. Reject rays
      // whose footprint on the water is shaded by a gallery or solid paving.
      float h=-wet;
-     vec2 reach=P.xz+h*vec2(.51,-.38);
-     vec3 sc=(lightMatrix*vec4(reach.x,level,reach.y,1.)).xyz*.5+.5;
+     vec2 reach=P.xz+h*sun.xz/sun.y;
+     vec4 bounce=flood(reach);
+     reach+=(surgeCell.r-bounce.r)*sun.xz/sun.y-.24*bounce.gb;
+     vec3 sc=(lightMatrix*vec4(reach.x,level+bounce.r,reach.y,1.)).xyz*.5+.5;
      float access=smoothstep(-.004,.001,texture2D(shade,sc.xy).r-sc.z);
      float facing=max(0.,dot(n,sun*vec3(1.,-1.,1.)));
      vec2 rad=texture(shimmer,vec3(reach,time*(1.-.57*lake))/9.6+vec3(.5/128.,.5/128.,.5/96.)).rg;
      rad*=rad*4.298;
      float caustic=mix(rad.x,rad.y,smoothstep(.74,2.86,h));
-     float strength=smoothstep(.0,.25,h)*(1.-smoothstep(1.4,9.4,h))*(1.-smoothstep(17.,33.,dist));
-     strength*=directStrength*(.13+.87*access)*(.143+.857*facing);
-     color+=albedo*vec3(.207,.168,.105)*strength*caustic;
+     float strength=smoothstep(.0,.25,h)*(1.-smoothstep(1.8,15.,h))*(1.-smoothstep(19.,37.,dist));
+     strength*=cloudSun(vec3(reach.x,level+bounce.r,reach.y))*(1.-.77*overcast)*(.12+.88*access)*(.14+.86*facing);
+     color+=albedo*vec3(.186,.267,.258)*strength*caustic;
    }
    #endif
    color*=1.-.185*soaked;
@@ -773,16 +937,86 @@ void main(){
  color=mix(color,vec3(dot(color,vec3(.3,.59,.11))),.18);
  color+=albedo*(.237+.147*n.y)+vec3(.185,.213,.21)*edge;
  color+=vec3(.91,.692,.296)*brass*(.16+.76*worn)+.066*worn;
+ if(engraved>.5&&mirror<.5){
+    // Thin transparent washes over the engraved ground. Use a broad
+    // skylight and reflected light from below, with narrow glints on
+    // hair and shell. Keep the reflected scene in the ordinary light pass.
+    vec3 weights=vec3(.257,.655,.088);
+    float value=dot(tint,weights);
+    float luma=dot(color,weights);
+    vec3 key=normalize(vec3(-.65,.97,.24)-.24*ray);
+    float diffuse=smoothstep(-.75,.97,dot(key,n));
+    float soft=pow(max(0.,dot(n,normalize(key-ray))),19.);
+    float window=pow(max(0.,dot(n,normalize(vec3(.51,.77,-.22)-ray*.38))),3.1);
+    float relief=pow(1.-min(1.,abs(dot(n,ray))),1.9);
+    float sky=.16+.162*luma/(.27+luma);
+    float tooth=texture2D(marble,platePoint.xy*4.7+platePoint.z*.81).g-.5;
+    vec3 base=sqrt(tint);
+    vec3 chroma=base-dot(base,weights);
+    float tone;
+    if(st.x< -6.5){
+       // Interlaced shell, coral, pearls and the broken spectacles.
+       tone=.032+value*(.68+.32*diffuse)+.29*soft+.18*worn+.095*edge;
+       chroma*=.96;
+    }else if(st.x< -4.5&&st.x> -5.5){
+       tone=.028+.85*value+.068*diffuse+.14*soft+.051*edge+.078*tooth+.084*window;
+       chroma*=.43;
+    }else if(st.x> -4.5&&st.x< -2.5&&st.y>.5&&st.y<1.5){
+       // Wet cornea and limbal ring. Retain the window reflection.
+       tone=.034+pow(value,.76)*(.78+.39*diffuse)+.53*pow(soft,5.)+.065*window;
+       chroma*=.53;
+    }else if(st.x> -4.5&&st.x< -2.5&&st.y>1.5&&st.y<2.5){
+       tone=.033+pow(value,.71)*(.57+.48*diffuse)+.117*soft+.048*window+.037*tooth;
+       chroma*=.39;
+    }else if(st.x< -2.){
+       tone=.013+pow(value,.59)*(sky+.287+.564*diffuse+.091*d*lit);
+       tone+=.115*soft+.044*relief+.042*tooth+.053*window;
+       tone+=.018*edge;
+       chroma*=.56*min(1.,tone*4.);
+    }else{
+       tone=.022+sqrt(value)*(.27+.41*diffuse+.095*d*lit)+.17*luma/(.47+luma);
+       tone+=.046*tooth+.034*edge+.054*window;
+       chroma*=.54;
+    }
+    color=vec3(tone)+chroma;
+ }
+ // Skin the retained-water field onto the pose. Compact support keeps
+ // a dripping hand from wetting the visitor across the room.
+ float amount=0.,weight=.00008;
+ for(int i=0;i<${sampleCount};i++){
+   vec3 delta=P-coat[i].xyz;
+   float k=max(0.,1.-5.2*dot(delta,delta));
+   k*=k;k*=k;
+   weight+=k;
+   amount+=k*coat[i].w;
+ }
+ float damp=amount/weight;
+ // Broken highlights on damp nap, ringlets and shell. The edge of the
+ // wet patch follows the warp and weft instead of scrolling through it.
+ if(damp>.008||P.y<waterline+.1){
+    vec2 patchUV=vec2(platePoint.x+.76*platePoint.z,platePoint.y-.19*platePoint.z);
+    vec2 fibres=texture2D(marble,patchUV*vec2(4.6,1.72)).gr;
+    float fresh=smoothstep(-.096,.016,waterline-P.y+.066*(fibres.x-.5));
+    float stain=smoothstep(.016,.89,damp+.22*(fibres.x-.48)*damp);
+    float film=max(stain,fresh);
+    float cloth=step(-2.,st.x);
+    float shell=1.-step(-6.5,st.x);
+    color*=1.-film*mix(vec3(.135,.121,.084),vec3(.364,.337,.288),cloth)*(1.-.72*shell);
+    float glint=pow(max(0.,dot(n,normalize(vec3(-.31,.88,.37)-ray))),34.);
+    float beads=smoothstep(.535,.74,fibres.y+.16*fibres.x);
+    vec3 skyWet=vec3(.635,.847,1.)*(1.-.79*night);
+    color+=skyWet*film*(.047*edge+glint*(.046+.205*beads+.147*shell)+.023*beads);
+ }
  #endif
  #ifdef PLAIN
  color+=albedo*.088;
  #endif
  #if defined(STONE) || defined(PAVEMENT) || defined(STATUE) || defined(RELIEF)
- if(cold>.5&&P.y>level-.021){
+ if(cold>.5&&P.y>waterline-.021){
     float wind=stone.r+texture2D(marble,P.zx*.943+P.y*.423).g-.994;
     float horizontal=.138*n.z-.088*n.x;
     float cover=smoothstep(.166,.68,n.y+horizontal+.36*wind);
-    cover*=smoothstep(-.021,.27,P.y-level);
+    cover*=smoothstep(-.021,.27,P.y-waterline);
     #ifdef PAVEMENT
     float bank=.327+.44*smoothstep(.13,.62,wind+.178*cos(P.x*1.24+P.z*.76));
     cover*=bank;
@@ -805,11 +1039,13 @@ void main(){
     vec3 beam=vec3(.486,.571,.664)*moonFacing*(.111+.894*aperture);
     color=(dark+albedo*beam+vec3(.065,.084,.128)*rim*aperture)*moisture;
  }
- // Let the first doorway be legible. Beyond it, lose the view into
- // neighbouring rooms to haze while the eye is at human height.
- float nearEye=step(0.,walker.w)*(1.-night);
- float veil=nearEye*smoothstep(9.,39.,dist)*(.016+.005*overcast);
- float fog=1.-exp(-pow(dist*(.016+.007*overcast+.015*mist+veil),1.64));
+ // Air in the main view is integrated up to the first visible surface
+ // after the pencil pass. Reflected rays and moonlight have their own path.
+ float fog=0.;
+ if(night>.5||mirror>.5){
+    float extinction=mix(.007,.016,night)+.007*overcast+.015*mist;
+    fog=1.-exp(-pow(dist*extinction,1.64));
+ }
  float depthAO=.76+.24*smoothstep(-.3,2.3,P.y);
  float perimeter=max(abs(mod(P.x+24.,48.)-24.),abs(mod(P.z+24.,48.)-24.));
  float inner=1.-.14*smoothstep(16.,23.,perimeter);
@@ -901,19 +1137,31 @@ void main(){
     color+=w*glow*(.53+.47*smoothstep(.01,.85,P.y))*(.52+.48*smoothstep(-.1,.52,P.y-level));
  }
  #endif
- color=mix(color,haze(ray),fog);
- if(mirror<.5&&night<.5){
-   float scatter=0.;
-   vec3 start=(lightMatrix*vec4(cameraPosition,1.)).xyz*.5+.5;
-   vec3 stepRay=mat3(lightMatrix)*ray*(.5*min(dist,42.)/16.);
-   float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.0058388))));
-   for(int j=0;j<16;j++){
-     vec3 q=start+stepRay*(float(j)+offset);
-     float beam=step(q.z-.00015,texture2D(shade,q.xy).r);
-     scatter+=beam;
-   }
-   color+=vec3(1.,.803,.516)*scatter*.015*(1.-exp(-dist*.074))*(1.-overcast*.62);
+ #if defined(STONE) || defined(STATUE) || defined(RELIEF) || defined(PAVEMENT)
+ // Raking skylight from the opening over this bay. In shade the
+ // contrast comes from the plane facing the opening. A cast shadow
+ // removes the harder, directional sunlight without crushing the fill.
+ if(engraved>.5&&mirror<.5&&night<.5&&P.y>waterline){
+   vec2 bay=mod(P.xz+24.,48.)-24.;
+   vec3 aperture=normalize(vec3(-bay.x,13.-.24*P.y,-bay.y)+sun*9.);
+   float facing=dot(n,aperture);
+   float bounce=smoothstep(-.48,.86,facing);
+   float beam=lit*directStrength*smoothstep(.0,.72,d);
+   float value=dot(color,vec3(.257,.655,.088));
+   #ifdef STATUE
+   // Compress the brightest marble into the range of the pencil.
+   // Keep the difference between a sunlit brow and its turning plane.
+   float form=(.78+.49*bounce+.35*beam)/(1.+1.44*value);
+   #else
+   // Keep a trace of the chisel marks on lit masonry.
+   float form=(.68+.51*bounce+.27*beam)/(1.+.37*value);
+   #endif
+   // Above the lake the broken roof admits a broad, diffuse light.
+   form=mix(form,1.16,lake*.75*smoothstep(25.,31.,P.y));
+   color*=mix(1.,form,smoothstep(0.,1.,P.y-level));
  }
+ #endif
+ color=mix(color,haze(ray),fog);
  color+=vec3(1.,.785,.44)*.26*pow(max(dot(ray,sun),0.),7.)*(1.-night);
  #if defined(STONE) || defined(PAVEMENT) || defined(RELIEF)
  if(P.y<5.54&&P.x>15.5&&P.z>15.5&&max(P.x,P.z)<23.99)
@@ -969,6 +1217,14 @@ void main(){
      if(portal*aperture>.5)mark=0.;
    }
  }
+ #ifdef TRAVELLER
+ // Keep facial planes and small curls out of the stone contrast pass.
+ // The unprinted sea uses 0, ordinary cuts start at .04.
+ if(engraved>.5&&mirror<.5){
+    color=clamp(color-vec3((st.x< -2.?.66:.54)*(mark-.5)),.014,.996);
+    mark=7./255.;
+ }
+ #endif
  gl_FragColor=vec4(color,mark);
 }`
 export async function setupLight(scene){
@@ -982,12 +1238,12 @@ export async function setupLight(scene){
   uniforms.shimmer={value:shimmer}
   Object.assign(uniforms,{luna:{value:luna},cloud:{value:cloud},swell:{value:swell},irradiance:{value:irradiance},marble:{value:marble},relief:{value:relief},sky:{value:sky}})
   for(const name of ['stone','spray','pavement','statue','relief','kelp','plain','fish','bird','traveller','botany']){
-    materials[name]=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms,defines:{[name.toUpperCase()]:1},vertexColors:['fish','statue','bird','traveller','botany'].includes(name),side:['kelp','fish','bird','relief','botany','traveller','statue'].includes(name)?T.DoubleSide:T.FrontSide})
+    materials[name]=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms,defines:{[name.toUpperCase()]:1},vertexColors:['fish','statue','bird','traveller','botany'].includes(name),side:['spray','kelp','fish','bird','relief','botany','traveller','statue'].includes(name)?T.DoubleSide:T.FrontSide})
   }
   const dome=new T.Mesh(new T.SphereGeometry(180,48,32),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
-    fragmentShader:atmos+vapour+`
+    fragmentShader:atmos+sunlight+vapour+`
     varying vec3 dir;uniform sampler2D sky;
     void main(){
       vec3 r=normalize(dir);

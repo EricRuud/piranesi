@@ -22,7 +22,7 @@ ${cuts}
 // perspective changes, keeping their origins fixed to the carving.
 float cutLine(float x,float dx,float width,float offset){
  float j=.051*sin(x*1.724)+offset+.046*cos(x*.623);
- return incision(x+j,dx,width*(.95+.175*cos(2.249*x)));
+ return incision(x+j,dx,width*(.94+.26*cos(2.249*x)));
 }
 float ruling(float t,float width,float pitch,float irregular){
  float fp=max(.000001,length(vec2(dFdx(t),dFdy(t))));
@@ -39,7 +39,7 @@ float cutPlate(vec3 lit,vec3 normal,vec3 grain,float fog){
  vec3 q=platePoint;
  vec3 n=abs(normal);
  float y=dot(lit,vec3(.257,.655,.088));
- float shade=1.-smoothstep(.09,.89,y);
+ float shade=1.-smoothstep(.115,.585,y);
  float roll=grain.r-grain.g*.45-.32;
  float wobble=sin(dot(q,vec3(2.24,3.86,-2.33)))+.58*sin(dot(q,vec3(-7.66,5.14,2.74)));
  // Uprights have a long ruling along the shaft. Soffits and ledges
@@ -58,25 +58,54 @@ float cutPlate(vec3 lit,vec3 normal,vec3 grain,float fog){
  up=q.x+.71*q.z+.31*q.y+.075*bend.x+.033*bend.z;
  across=q.y-.428*q.z+.24*q.x+.047*bend.y-.068*bend.z;
  diagonal=q.y*.94+q.z*.47-q.x+.063*bend.x;
- upright=.128+.66*upright;
+ upright=smoothstep(.09,.91,upright);
  #endif
  // In an eroded patch the graver changes direction in groups. Break a
  // long ruling at the scale of a hand and resume it at a different angle.
  float broken=.53*sin(dot(q,vec3(8.2,-4.3,7.8)))+.41*cos(dot(q,vec3(3.14,14.58,-5.12)));
  float chip=clamp(.42+roll*3.9+.49*broken+.22*wobble,0.,1.);
- float a=ruling(up,.175+.255*shade,3.81,.89*roll+.11*broken);
- float b=ruling(across,.157+.266*shade,3.58,-.67*roll);
- float c=ruling(diagonal,.143+.221*shade,4.28,.75*roll);
+ float a=ruling(up,.092+.155*shade,4.08,.89*roll+.11*broken);
+ float b=ruling(across,.088+.145*shade,3.98,-.67*roll);
+ float c=ruling(diagonal,.084+.13*shade,4.76,.75*roll);
  float mainCut=mix(b,a,upright);
  float crossCut=mix(a,b,upright);
  float textureBias=clamp(.5+2.7*roll+.22*wobble,.0,1.);
- float layers=mix(mainCut,c,chip*.68)+(.047+.49*textureBias*shade*shade)*crossCut+(.41-.34*textureBias)*shade*c;
- float strength=(.163+.281*shade)*(1.-.75*fog);
- float scuff=(.054*(chip-.45)+.13*roll+.038*broken)*shade;
+ // A light plane gets one family of lines. The pencil returns across
+ // the grain in shadow, with pressure changing over a patch of stone.
+ float pressure=smoothstep(.48,.89,shade+.22*broken+.51*roll);
+ float layers=mix(mainCut,c,.72*smoothstep(.52,1.,chip));
+ layers+=pressure*((.08+.5*textureBias)*crossCut+(.32-.25*textureBias)*c);
+ float strength=(.134+.51*shade+.18*pressure)*(1.-.81*fog)*(1.-.37*night);
+ // Lift the point unevenly at the lit ends of a stroke. Use the
+ // carving's coordinates so these gaps stay put when the camera moves.
+ strength*=.62+.38*smoothstep(.08,.61,shade+.32*broken-.19*wobble);
+ float scuff=(.034*(chip-.45)+.079*roll+.026*broken)*shade;
  // Leave glints in the darkest cuts, particularly on feathers and small
  // reliefs that would vanish into a wall of equally dense crosshatching.
  float reserve=0.;
- #if defined(BIRD) || defined(FISH) || defined(TRAVELLER)
+ #if defined(TRAVELLER)
+ // Fine short marks for faces. A coarse architectural crosshatch
+ // through both eyes reads like a mesh at conversational distance.
+ if(st.x< -4.5&&st.x> -5.5){
+    layers=ruling(q.x+.31*q.z+.008*sin(58.*q.y+23.*q.x),.19,3.53,roll);
+    strength*=.46;
+    scuff*=.28;
+ }else if(st.x< -2.){
+    float line=ruling(across+.007*sin(31.*q.x+8.*q.y),.1+.115*shade,3.12,.41*roll);
+    float accent=ruling(diagonal,.105+.091*shade,3.37,-.32*roll);
+    layers=line+.37*pressure*accent;
+    bool cornea=st.x> -4.5&&st.x< -2.5&&st.y>.5&&st.y<1.5;
+    strength*=cornea?0.:.245;
+    scuff*=.21;
+ }else{
+    // Fabric folds run down from the shoulder or waist. Turn the
+    // parallel strokes with the cloth and cross only in the dark.
+    float seam=q.x+.63*q.z+.28*q.y+.011*sin(27.*q.y+18.*q.x);
+    layers=ruling(seam,.095+.103*shade,3.71,.27*roll)+.33*pressure*c;
+    strength*=.61;
+ }
+ reserve=.032*shade;
+ #elif defined(BIRD) || defined(FISH)
  reserve=(.093+.208*max(0.,normal.y))*shade;
  strength*=.69;
  #elif defined(RELIEF)
@@ -84,7 +113,7 @@ float cutPlate(vec3 lit,vec3 normal,vec3 grain,float fog){
  strength*=.63;
  #elif defined(STATUE)
  float lightCatch=dot(normal,normalize(vec3(.47,.82,-.43)));
- reserve=shade*(.042+.169*max(0.,lightCatch)+.052*max(0.,normal.y));
+ reserve=shade*(.023+.097*max(0.,lightCatch)+.04*max(0.,normal.y));
  strength*=.84;
  #elif defined(PAVEMENT)
  reserve=.132*shade*max(0.,normal.y);
@@ -122,23 +151,27 @@ vec3 printPlate(vec2 uv,vec3 color,float mark,float z,float dist,float grit){
  float light=dot(local,vec3(.257,.655,.088));
  float broad=dot(textureLod(viewTex,uv,3.7).rgb,vec3(.257,.655,.088));
  float key=clamp(l+.32*(l-light)+.23*(light-broad),0.,1.);
- float tone=.114+.907*pow(key,.68)+.053*(key-.31);
- tone+=.101*(key-broad)-.083*smoothstep(.16,.58,broad)*(1.-smoothstep(.49,.79,broad));
- float fade=1.-.79*smoothstep(21.,82.,dist);
- // Preserve empty paper in sun. Let shadows join into broad dark masses
- // close to the eye. Reduce the pull on a moonless wall.
- float nearField=1.-smoothstep(4.,36.,dist);
- float body=1.-smoothstep(.26,.63,key);
- tone+=(.063+.048*nearField)*smoothstep(.41,.83,key);
- tone-=(.064+.181*nearField)*body*(1.-.81*night);
- float border=(.329*edge+.251*silhouette)*(.71+.43*grit);
- float burr=clamp((light-l-.035)*1.7,0.,.29);
- float stroke=clamp((mark-.5)*(.73+.51*grit),-.33,.53);
- float fibre=.122*(grit-.5)+.038*(noise(gl_FragCoord.xy*.41)-.5);
- float white=clamp(tone-stroke-fade*(border+burr)+fibre,.019,1.);
- vec3 paper=vec3(.968,.943,.861);
- vec3 ink=vec3(.052,.045,.041);
- return mix(ink,paper,white);
+ // Keep the same exposure on either side of a doorway. Atmospheric
+ // perspective belongs to the air between the eye and the finished ink.
+ float tone=.082+.925*smoothstep(.027,.462,key)+.21*(key-broad);
+ float fade=1.-.51*smoothstep(34.,106.,dist);
+ tone=mix(tone,.087+.96*pow(key,.69),night);
+ float border=(.462*edge+.316*silhouette)*(.82+.34*grit);
+ float burr=clamp((light-l-.024)*2.16,0.,.36);
+ float stroke=clamp((mark-.5)*(.98+.4*grit),-.38,.61);
+ float fibre=.043*(grit-.5)+.024*(noise(gl_FragCoord.xy*.41)-.5);
+ float white=clamp(tone-stroke-fade*(border+burr)+fibre,0.,1.);
+ if(mark<.035){
+   // Draw through the soft planes with a much finer point. Keep dark
+   // contours at the silhouette and only a hairline at internal creases.
+   white=clamp(l+.118*(l-light)-.13*edge-.31*silhouette+.55*fibre,0.,1.);
+ }
+ white=mix(white,smoothstep(.07,.93,white),.42*(1.-night));
+ vec3 paper=vec3(1.,.996,.98);
+ vec3 ink=vec3(.022,.021,.024);
+ vec3 printColor=mix(ink,paper,white);
+ if(mark<.035)printColor=clamp(printColor+color-vec3(l),.009,1.);
+ return printColor;
 }
 `
 

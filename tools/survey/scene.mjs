@@ -1,5 +1,6 @@
+import {breakwater} from '../../src/breakwater.js'
 import {traversal} from '../../src/traversal.js'
-import {arrivalFront} from '../../src/breaker.js'
+import {size as basinSize} from '../../src/basin.js'
 import {weather} from '../../src/vapour.js'
 import {focus} from '../../src/walk.js'
 import {outsidePass} from '../../src/sea.js'
@@ -16,6 +17,7 @@ const [T,{loadStone,replacements},{uniforms:U,setupLight,lightField},{world},{se
 global.window={assets:{}}
 global.ProgressEvent=class{}
 for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a))window.assets[a]='data:application/octet-stream;base64,'+fs.readFileSync('assets/'+a).toString('base64')
+if(process.env.HOUSE_CASTS)window.assets['travellers.gz']='data:application/gzip;base64,'+fs.readFileSync(process.env.HOUSE_CASTS).toString('base64')
 T.TextureLoader.prototype.loadAsync=async url=>new T.Texture()
 await loadStone()
 await replacements()
@@ -23,6 +25,7 @@ const aspect=process.env.SURVEY_HEIGHT?Number(process.env.SURVEY_WIDTH||1152)/Nu
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(aspect<1?78:67,aspect,.065,245)
 await setupLight(scene)
 const space=world(scene)
+const wallSpray=breakwater(scene)
 const file=fs.openSync(join(dir,'mesh.dat'),'w');let off=0
 function write(a){const ret=[off,a.byteLength];off+=a.byteLength;fs.writeSync(file,a);return ret}
 // A shot recycles a single Three scene and buffer pool. Only matrices and
@@ -79,6 +82,10 @@ for(const capture of shots){
        // including a flooded landing. Staged poses can use any altitude.
        expeditionMode.start(h,x,z,yaw,y,capture.input?.live?phase:undefined)
        Object.assign(expeditionMode,opts)
+       if(opts?.topic){
+          const {exchange,delivery}=await import(root+'src/voices.js')
+          expeditionMode.reply=delivery(exchange(opts.topic,expeditionMode.visited).line,opts.begin??0)
+       }
        if(!capture.input?.live)expeditionMode.foot.y=y
     }
     if(capture.input){
@@ -97,6 +104,7 @@ for(const capture of shots){
              follow.yaw+=turn*seconds/n*1.94
              follow.pitch=Math.min(1.07,Math.max(-1.12,follow.pitch+tilt*seconds/n*1.24))
              const clock=(phase+180-(elapsed<=seconds+.001?elapsed:0)*(1-i/n))%180
+             space.waterway(expeditionMode.foot,clock)
              const step=path.move(seconds/n,{...input,...follow,phase:clock,look:turn||tilt})
              w=step.water
              follow={yaw:step.yaw,pitch:step.pitch,phase}
@@ -108,7 +116,7 @@ for(const capture of shots){
        }
     }
     const view=capture.input?.live?follow:{yaw,pitch}
-    expeditionMode.pose(t,cam,view.yaw,view.pitch,space.clip,phase)
+    expeditionMode.pose(t,cam,view.yaw,view.pitch,space.clip,phase,capture.portrait)
     if(capture.input?.live)space.adjust(cam.position)
     if(capture.camera){
        const [cx,cy,cz,pt,rot]=capture.camera
@@ -117,7 +125,7 @@ for(const capture of shots){
     }
     cam.updateMatrixWorld()
  }else if(cast){
-   const [a,b]=JSON.parse(cast)
+   const [a,b]=capture.cast||JSON.parse(cast)
    for(const [obj,m] of [[actor,a],[visitor,b]]){
      obj.root.visible=!!m
      if(m){
@@ -131,9 +139,28 @@ for(const capture of shots){
  space.season(air.cold)
  const refreshShadow=l.update(t,w,air.cold,phase)||entered
  scene.updateMatrixWorld()
- let data={front:arrivalFront(h,phase),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ let data={reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ space.waterway(capture.input?.live?expeditionMode.foot:cam.position,phase)
+ const waterField=space.flood(phase)
+ wallSpray.update(waterField,w.height)
+ if(waterField){
+    data.flow=write(waterField.pixels())
+    data.bounds=[...waterField.envelope]
+    data.reflect=needsReflection(cam,w,h,waterField)
+    if(waterField.link){
+       data.arch=[...waterField.link]
+       data.farFlow=write(waterField.far.pixels())
+    }
+    common.basinSize=basinSize
+ }
+ if(cast)data.coat=U.coat.value.map(q=>q.toArray())
+ if(cast)data.thighs=U.thighs.value.map(q=>q.toArray())
+ if(cast)data.sleeves=U.sleeves.value.map(q=>q.toArray())
  if(expeditionMode){
    data.walker=U.walker.value.toArray()
+   data.squint=U.squint.value
+   data.reading=U.reading.value
+   data.expression=U.expression.value.toArray()
    data.plunge=U.plunge.value.toArray()
    data.ripples=U.ripples.value.map(v=>v.toArray())
  }
@@ -155,7 +182,7 @@ for(const capture of shots){
   const g=m.geometry,mat=m.material
   let mask=0
   for(let j=0;j<3;j++){
-    if(j===0&&!fixed.has(m.id))continue
+    if(j===0&&(!fixed.has(m.id)||m.parent===wallSpray.root))continue
     if(j!==0&&outsidePass(m,passes[j],j===1?w.height:null))continue
     if(m.frustumCulled&&!passes[j].intersectsObject(m))continue
     mask|=1<<j

@@ -1,5 +1,6 @@
 // Atlas landings. Coordinates are local to each hall. Keep these identical in
 // the playable version and the headless camera survey.
+import {aboveLake,approach} from './gash.js'
 import {tide} from './atlas.js'
 // At the long edge of the sleeping bag, on the pillow side of the bed.
 export const bedside=[-10.04,0,17.66,-.382,.16]
@@ -92,6 +93,10 @@ const depths={
  hierophant:arches,child:lookingEast,alcove:longView,mussels:beneath
 }
 export function arrival(room,phase,view='middle'){
+ if(view==='cloud'&&aboveLake(room)){
+    const [x,feet,z,pitch,yaw]=approach
+    return {x,y:feet+1.67,z,pitch,yaw,deck:feet+1.67,afloat:false,phase}
+ }
  const close=view.startsWith('study')&&studies[room.kind]?.[Number(view.slice(5))]
  if(close){
     const [,x,y,z,pitch,yaw,stage=phase,hatched=false]=close
@@ -207,6 +212,7 @@ const studies={
 }
 export function viewpoints(room){
  const menu=[['middle','Middle Halls']]
+ if(aboveLake(room))menu.push(['cloud','Walk into the cloud above'])
  if(room.kind==='tides')menu.push(['hive','Beehive niche'])
  for(const [i,[caption]] of (studies[room.kind]||[]).entries())menu.push(['study'+i,caption])
  if(room.kind!=='moon'&&room.kind!=='coral')menu.push(['upper','Upper Halls'],['lower','Lower Halls'])

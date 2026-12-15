@@ -4,7 +4,7 @@ export function contactSample(rate,kind,take){
  let seed=17378+take*5930+kind.length*581
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const palm=kind==='grip',wet=kind==='wade'||kind==='swim',swim=kind==='swim'
- const out=new Float32Array(Math.ceil(rate*(kind==='plunge'?1.16:.53)))
+ const out=new Float32Array(Math.ceil(rate*(kind==='plunge'?1.16:kind==='breaker'?1.31:.53)))
  function layer(start,attack,tail,center,bandwidth,level){
    const a=Math.exp(-Math.PI*bandwidth/rate)
    const b=2*a*Math.cos(2*Math.PI*center/rate)
@@ -24,7 +24,19 @@ export function contactSample(rate,kind,take){
    for(let j=0;j<data.length;j++)out[first+j]+=gain*data[j]
  }
  const pitch=.84+.27*random(),tail=.061+.041*random(),roll=.043+.044*random()
- if(kind==='plunge'){
+ if(kind==='breaker'){
+   // Pressure against the ribs, a breaking sheet over the ears, then
+   // the softer, delayed hiss of the surface being uncovered again.
+   layer(0,.022,.201,pitch*74,74,.026)
+   layer(.028,.046,.148,pitch*194,144,.019)
+   layer(.031,.031,.114,pitch*1022,977,.012)
+   layer(.11,.088,.221,pitch*319,244,.018)
+   layer(.32,.118,.216,pitch*1653,1681,.007)
+   for(let i=0;i<21;i++){
+      const t=.14+random()*.529,f=(419+1518*random()**2)*(.77+t)
+      layer(t,.004,.029+random()*.021,f,.28*f,.0023*random())
+   }
+ }else if(kind==='plunge'){
    // Deep initial displacement, then the collapse of the cavity.
    // Smaller bubbles trail off after the body is back at the surface.
    layer(0,.005,.125,pitch*84,79,.031)
@@ -74,8 +86,8 @@ export function contactSample(rate,kind,take){
 // Keep contact timing in audio seconds, independent of the frame rate.
 export function contactVoice(){
  let rest=0,hand=0,sameHand=0,stroke=0
- return function voice(t,{water,s,grip,swimming,plunge,sound}){
-   const kind=sound||(plunge?'plunge':grip?'grip':swimming?'swim':water?'wade':'walk')
+ return function voice(t,{water,s,grip,swimming,plunge,sound,breaker}){
+   const kind=sound||(breaker?'breaker':plunge?'plunge':grip?'grip':swimming?'swim':water?'wade':'walk')
    // At a sprint two hands can land within a tenth of a second.
    // Give the first catch room to die away, then bring out the
    // opposite hand. A fixed interval alone favours one side.
@@ -84,7 +96,8 @@ export function contactVoice(){
       hand=s;sameHand=t+.415
    }else if(kind==='scrape'&&t<rest)return
    if(kind==='swim'&&t<stroke)return
-   if(kind==='swim'||plunge)stroke=t+.19
+   if(kind==='breaker')stroke=t+.46
+   else if(kind==='swim'||plunge)stroke=t+.19
    rest=t+(kind==='catch'?.182:kind==='grip'?.142:.06)
    return kind
  }

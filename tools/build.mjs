@@ -17,8 +17,10 @@ async function collect(path){
   for(const dep of deps)await collect(dep)
 }
 await collect('src/main.js')
-for(const file of await readdir('assets',{recursive:true})){
- if(file==='relief.jpg'||!/\.(jpg|glb|gz)$/.test(file))continue
+const files=await readdir('assets',{recursive:true})
+for(const file of files){
+ if(file==='folios.bin'&&files.includes('leaves.gz'))continue
+ if(file==='relief.jpg'||!/\.(jpg|glb|gz|bin)$/.test(file))continue
  const mime=file.endsWith('jpg')?'image/jpeg':'application/octet-stream'
  assets[file]='data:'+mime+';base64,'+(await readFile('assets/'+file)).toString('base64')
 }

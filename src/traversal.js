@@ -91,6 +91,11 @@ export function traversal(walker){
    }
    if(!walker.grip&&!walker.mantle){
       const step=mantle?.scramble
+      // After the catch, let the curled fingers come into view. A player
+      // already steering the camera keeps control of the sightline.
+      if(walker.impact?.palms&&!manual){
+         landing={yaw,pitch,delta:0,tilt:-.68,t:0,duration:.91}
+      }
       if(step?.cross&&!manual&&abs(orbit)>.001){
          const tilt=align?.tilt??pitch
          landing={yaw,pitch,delta:orbit,tilt,t:0,duration:max(.19,.62*abs(orbit)),arch:step.cross==='ontoArch'}
@@ -174,7 +179,7 @@ export function traversal(walker){
       const remaining=(count-i)*step
       if(input.time!==undefined)frame.time=input.time-remaining
       // A chart selection is instantaneous. Only interpolate a running tide.
-      if(elapsed>0&&elapsed<=dt+.001)frame.phase=(clock+cycle-elapsed*(1-i/count))%cycle
+      if(elapsed>0&&elapsed<=dt+.001)frame.phase=i===count?clock:(clock+cycle-elapsed*(1-i/count))%cycle
       result=advance(step,frame)
       frame.yaw=result.yaw;frame.pitch=result.pitch
       if(walker.impact&&(!impact||walker.impact.force>impact.force))impact=walker.impact

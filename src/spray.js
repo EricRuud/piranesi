@@ -36,16 +36,66 @@ export function spray(scene){
       radius:.126+.176*rand(),
       rise:lobe*(sheet?1.84+rand()*2.55:2.48+rand()*3.6),sheet}
  })
+ // Thin strings leave the wrist on recovery. The returning hand
+ // ejects a lower fan. Bounded storage keeps the cost independent of
+ // the number of strokes or a player's time in the water.
+ const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),materials.spray,112)
+ const trails=Array.from({length:112},()=>({t:-Infinity}))
+ let cursor=0
+ spray.visible=false;spray.frustumCulled=false
+ spray.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ for(let i=0;i<trails.length;i++)spray.setColorAt(i,new T.Color(.77,.91,.99))
+ scene.add(spray)
+ function cast(t,x,y,z,vx,vy,vz,power,entered){
+    const count=Math.floor((entered?22:13)*power)+2
+    for(let i=0;i<count;i++){
+       const angle=rand()*2*Math.PI
+       const speed=(entered?.51:.12)*(.21+rand())*(.54+power)
+       const fall=entered?.07:.34+rand()*.4
+       Object.assign(trails[cursor++%trails.length],{
+          t:t+rand()*.045,x,y:y+.021,z,
+          vx:fall*vx+speed*cos(angle),vz:fall*vz+speed*sin(angle),
+          vy:(entered?.32+.93*power:.133+min(1.92,max(0,vy)*fall))*(.73+rand()*.83),
+          r:(.002+.006*rand())*(.48+.63*power)
+       })
+    }
+ }
+ function scatter(t,level,show,field){
+    spray.visible=false
+    if(!show||level<=-8)return
+    let active=0
+    for(const q of trails){
+       const age=t-q.t
+       if(age<0||age>.66)continue
+       const x=q.x+age*q.vx,y=q.y+age*(q.vy-4.905*age),z=q.z+age*q.vz
+       if(y<level+(field?.height(x,z)||0)-.012||field?.blocked(x,z)){
+          q.t=-Infinity
+          continue
+       }
+       const vy=q.vy-9.81*age,r=q.r*(1-ease((age-.31)/.35))
+       bead.position.set(x,y,z)
+       bead.scale.set(r,r*(1.+.62*hypot(q.vx,vy,q.vz)),r)
+       direction.set(q.vx,vy,q.vz).normalize()
+       bead.quaternion.setFromUnitVectors(up,direction)
+       bead.updateMatrix()
+       spray.setMatrixAt(active++,bead.matrix)
+    }
+    spray.count=active;spray.visible=active>0
+    if(active)spray.instanceMatrix.needsUpdate=true
+ }
  let splash=null
  function reset(){
-    splash=null;drops.visible=false
+    splash=null;drops.visible=spray.visible=false
+    for(const q of trails)q.t=-Infinity
+    cursor=0
     uniforms.plunge.value.w=0
  }
  function hit(t,foot,level,vx,vz,power){
     splash={t,x:foot.x,z:foot.z,level,vx:vx*.28,vz:vz*.28,power}
     uniforms.plunge.value.set(foot.x,foot.z,t,power)
  }
- function draw(t,water,show){
+ function draw(t,water,show,field){
+    scatter(t,water,show,field)
     drops.visible=false
     if(!show||!splash)return
     const {x,z,level,vx,vz,power}=splash
@@ -87,5 +137,5 @@ export function spray(scene){
     const amount=min(splash.power,max(0,depth-.22))
     return amount*1.53*sin(a*7.96)*Math.exp(-3.6*a)
  }
- return {reset,hit,draw,dip,hide(){drops.visible=false}}
+ return {reset,cast,hit,draw,dip,hide(){drops.visible=spray.visible=false}}
 }

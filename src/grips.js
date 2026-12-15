@@ -1,5 +1,6 @@
 // Handholds use the collision shapes of the current hall, in hall coordinates.
 // A grip faces into the stone. Its landing is checked separately from its face.
+import {pedestalGrip,pedestalTop,carvingFloor} from './pedestals.js'
 import {ease,fluting} from './motion.js'
 import {arcadeHold,arcadeFace,arcadeReturn,bridgeRail,outsideDeck} from './arcades.js'
 import {jamb,projection,corbelFace} from './springing.js'
@@ -116,6 +117,11 @@ export function masonry(h,blocks,p,y,heading,terrain){
    }
    if(y>b.climb-.34)continue
    const d=hypot(x,z)
+   if(b.figure&&d>0&&d<b.extent+3.55){
+     const r=pedestalGrip(b,p,y)
+     if(r)offer(r,(r.x-p.x)*r.dx+(r.z-p.z)*r.dz)
+     continue
+   }
    if(d<.01||d>b.r+3.55)continue
    const dx=x/d,dz=z/d
    if(b.landing){
@@ -190,13 +196,68 @@ export function masonry(h,blocks,p,y,heading,terrain){
  return best
 }
 
-export function wallFace(r,y){
- const {start,exit,edge,from}=r.wall
+function wallCourse(r,y){
+ const {start,exit,from}=r.wall
  const along=start+(exit-start)*ease((y-from)/(19.9-from))
- const relief=21.53+.92*ease((abs(along)-8.1)/1.31)
- const depth=r.dz?corbelFace(y+1.69)+(relief-21.53):relief+(edge-relief)*ease((y-18.74)/2.33)
+ const relief=21.53+1.061*ease((abs(along)-8.1)/1.31)
+ const side=!!r.dx
+ const crown=side?22.591:21.53
+ const depth=relief+(corbelFace(y+1.69,side)-crown)*ease((y-14.46)/1.65)
  r.x=depth*r.dx+along*r.dz
  r.z=depth*r.dz-along*r.dx
+}
+
+// The coursing gives the general line of the ascent. A pilaster or a
+// carving can project across it. Measure both shoulders and the chest
+// at the chosen offset, then anticipate the next projection before
+// the head reaches it. Memoise rows in the grip, never in the room.
+function wallClearance(r,index,course,lane){
+ const cache=r.wall.rows??=new Map()
+ const key=course*16+lane
+ if(cache.has(key))return cache.get(key)
+ const {dx,dz}=r,y=course/6
+ const q={dx,dz,wall:r.wall}
+ wallCourse(q,y)
+ let depth=.305
+ for(const offset of [-.189,0,.189]){
+    const side=lane*.18+offset
+    const x=q.x-dx*.82+dz*side,z=q.z-dz*.82-dx*side
+    for(const h of [.38,.81,1.02,1.22,1.38,1.49,1.61,1.726]){
+       const clearance=h<.5?.19:h>1.6?.141:.116
+       const hit=index.cast(x,y+h,z,dx,0,dz,.82+depth-clearance)
+       if(hit)depth=hit.distance-.82+clearance
+    }
+ }
+ // Fine acanthus leaves can sit between two rays. Check the space
+ // occupied by the head and chest before accepting an exposed capital.
+ if(y>10.52&&y<14.15){
+    for(const [h,radius] of [[1.18,.285],[1.59,.222]]){
+       const x=q.x+(depth-.405)*dx+lane*.18*dz
+       const z=q.z+(depth-.405)*dz-lane*.18*dx
+       const close=index.nearest(x,y+h,z,radius)
+       if(close)depth-=radius-close.distance
+    }
+ }
+ const d=max(-.71,min(depth,22.633-q.x*dx-q.z*dz))
+ cache.set(key,d)
+ return d
+}
+
+export function wallFace(r,y,index,v=0){
+ wallCourse(r,y)
+ if(!index||y>=22.4)return
+ const u=y*6,a=Math.floor(u),t=v/.18,b=Math.floor(t)
+ function offset(i,j){
+    let d=.36
+    for(let k=-4;k<=4;k++)d=min(d,wallClearance(r,index,i+k,j)+.089*abs(k))
+    return d
+ }
+ function row(j){
+    const lo=offset(a-1,j),p=offset(a,j),q=offset(a+1,j),hi=offset(a+2,j)
+    return .25*(lo+2*p+q+(u-a)*(hi+q-p-lo))
+ }
+ const d=(row(b)*(1-t+b)+row(b+1)*(t-b))*ease((22.4-y)/.91)
+ r.x+=d*r.dx;r.z+=d*r.dz
 }
 
 // Keep the mesh, walking surface, camera sweep and handholds in agreement.
@@ -441,7 +502,7 @@ export function archFace(r,y){
  r.z=b.z-radiusAtCorner*r.dz
 }
 
-export function stoneFloor(blocks,p,y){
+export function stoneFloor(blocks,p,y,surfaces){
  let floor=-Infinity
  for(const b of blocks){
    // A fall along a fluted shaft first meets its three projecting
@@ -463,6 +524,13 @@ export function stoneFloor(blocks,p,y){
      // distant hall's world coordinates. A fall can catch the coping
      // from above but must not be pulled up onto it from underneath.
      if(abs(p.x-b.x)<1.305&&abs(p.z-b.z)<1.4201&&y>=b.max-.01)floor=max(floor,b.max)
+     continue
+   }
+   if(b.figure&&surfaces){
+     if(y<b.climb-.39||abs(p.x-b.x)>b.extent||abs(p.z-b.z)>b.extent)continue
+     const base=pedestalTop(b,p.x,p.z)
+     if(y>=base-.25)floor=max(floor,base)
+     if(y<b.max+.68)floor=max(floor,carvingFloor(surfaces(),b,p.x,y,p.z))
      continue
    }
    // Landing on the crown of a carving or a low stone table from a

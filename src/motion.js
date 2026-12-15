@@ -13,11 +13,16 @@ export function changePose(body){
  const joints=[body.hip,body.chest,body.neck]
  for(const {arm,fore,thigh,shin,foot} of body.sides)joints.push(arm,fore,thigh,shin,foot)
  const angles=joints.map(()=>new T.Quaternion()),shift=new T.Vector3()
- let last,action,start,duration
+ const prior=joints.map(()=>new T.Quaternion())
+ let last,action,start,duration,dt
  function reset(){last=start=-Infinity;action=null;duration=0}
  reset()
  function begin(t,next){
     if(last>t||t-last>.2)reset()
+    dt=t-last
+    if(next&&dt<.2){
+       for(let i=3;i<joints.length;i++)prior[i].copy(joints[i].quaternion)
+    }
     if(next!==action&&Number.isFinite(last)){
        for(let i=0;i<joints.length;i++)angles[i].copy(joints[i].quaternion)
        shift.copy(body.hip.position)
@@ -27,10 +32,22 @@ export function changePose(body){
     last=t;action=next
  }
  function apply(){
-    if(last-start>=duration)return
-    const mix=1-ease((last-start)/duration)
-    for(let i=0;i<joints.length;i++)joints[i].quaternion.slerp(angles[i],mix)
-    body.hip.position.lerp(shift,mix)
+    if(last-start<duration){
+       const mix=1-ease((last-start)/duration)
+       for(let i=0;i<joints.length;i++)joints[i].quaternion.slerp(angles[i],mix)
+       body.hip.position.lerp(shift,mix)
+    }
+    // The closest triangle can change abruptly when a palm leaves a
+    // chipped edge. Limit the rotation of each bone during a catch.
+    // A repeated pose in the mirror pass gets no extra movement.
+    if(action&&dt<.2){
+       for(let i=3;i<joints.length;i++){
+          const q=joints[i].quaternion
+          const angle=prior[i].angleTo(q)
+          const limit=dt*((i-3)%5===0?12.4:15.6)
+          if(angle>limit)q.slerp(prior[i],1-limit/angle)
+       }
+    }
  }
  return {begin,apply,reset}
 }
@@ -192,7 +209,10 @@ export function onStone(limb,hip,chest,scale,hold){
  const high=rail?(stone?stone.height+.005:top-.006)+.04*hand.lift:top-.025-max(0,top-.025-hand.height)*(1-brace)
  const radius=fluting(y)
  const bendAt=(x,h)=>{
-    if(corbel)return min(.41,corbelFace(h)-corbelFace(y+1.69))
+    if(corbel){
+       const side=corbel.edge>20
+       return min(.41,corbelFace(h,side)-corbelFace(y+1.69,side))
+    }
     if(top>25&&!rail&&y>14.64)return (projection(y+.93)-projection(h))*ease((y-14.64)/.78)
     const level=fluting(h-1)
     return curve*(radius-sqrt(max(.001,level*level-x*x)))
@@ -201,6 +221,7 @@ export function onStone(limb,hip,chest,scale,hold){
  inverse.copy(hip.quaternion).multiply(chest.quaternion).invert()
  const x=stone?.x??s*(.264+.042*hand.lift)+fingers.shift
  dest.set(x,high-y,distance-.012+(stone?.depth??bendAt(x,high))-.118*hand.lift)
+ hold.plant?.(dest,true,s,hand.lift,1-ease((mantle-.45)/.19),high)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  // A reaching shoulder lifts with the upper arm, especially when a
  // course recedes from the one underfoot.
@@ -225,6 +246,7 @@ export function onStone(limb,hip,chest,scale,hold){
  const trail=hang?(s>0?.292:.455)*(1-tuck)+.241*tuck*(1-plant):0
  const depth=distance-.214-trail+bendAt(shoe,ankle-.074)-.079*boot.lift+.37*plant
  dest.set(shoe,ankle-y+(drop-ankle+y)*undercut,depth+undercut*(s>0?.26:-.27))
+ if(!hang)hold.plant?.(dest,false,s,boot.lift,(1-tuck)*(1-undercut),boot.height-.091)
  dest.divideScalar(scale).sub(hip.position).applyQuaternion(inverse)
  axis.set(s*.93,.05,.98)
  solve(thigh,shin,dest,axis,.427,weight)
@@ -330,7 +352,12 @@ export function strideLeg(limb,hip,scale,phase,run,weight,move=1,jump=0,leading=
    roll+=front?.34*fall+.211*rock:.16*fall-.14*rock
  }
  if(ground?.tread)roll=onTread(ground,roll)
- else if(ground&&plant>0){
+ else if(ground?.feet){
+   const ankle=ground.feet[s>0?1:0]
+   dest.x+=plant*(ankle.x-dest.x)
+   dest.y+=plant*(ankle.y-dest.y)
+   roll+=plant*(ankle.roll-roll)
+ }else if(ground&&plant>0){
    const {dx,dz,sole}=ground
    const x=ground.x+dest.x*dz+dest.z*dx,z=ground.z-dest.x*dx+dest.z*dz
    const level=ground.y+dest.y-.103

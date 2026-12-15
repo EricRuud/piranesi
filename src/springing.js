@@ -12,12 +12,31 @@ export function projection(h){
 // Cross galleries project over the doorway. Put a stepped corbel under
 // each end. The little string courses project beyond the rough stone.
 export const jamb=7.18
-export function corbelFace(h){
- return 21.53-1.63*ramp((h-20.48)/2.24)
+export function corbelFace(h,side=false){
+ if(side)return 22.591-1.211*ramp((h-17.86)/4.91)
+ return 21.53-1.63*ramp((h-17.14)/5.53)
 }
 export function corbels(box,ornament){
  for(const s of [-1,1])for(const d of [-1,1]){
     const x=s*jamb
+    // Courses above the capital continue under the stone console.
+    for(let i=0;i<12;i++){
+       const y=14.136+.5*i
+       const face=21.53+.055*(i%2)
+       if(i<6){
+          box(x,y-.245,d*(face+.69),1.54,.48,1.38,0xb9aa94)
+          box(x,y-.046,d*21.66,1.65,.091,.36,0xe6dbc3)
+       }
+       // The splayed return meets the carved panels at the side of
+       // the jamb. Keep the narrow ends of the stones in alternate bond.
+       for(let j=0;j<4;j++){
+          const u=8.065+.393*j+.047*(i%2)
+          const edge=corbelFace(y)+(.93+21.53-corbelFace(y))*ramp((u-8.05)/1.45)
+          const depth=22.967-edge
+          box(s*u,y-.246,d*(edge+.5*depth+.035),.388,.485,depth-.07,0xc6b69e)
+          box(s*u,y-.041,d*(edge+.108),.391,.079,.216,i%2?0xdfd4bf:0xeedfc9)
+       }
+    }
     for(let i=0;i<12;i++){
        const top=17.136+.5*i
        const face=corbelFace(top),depth=22.82-face
@@ -28,6 +47,17 @@ export function corbels(box,ornament){
     }
     box(x,22.82,d*21.32,2.35,.372,2.97,0xd3c7ad)
     ornament(x,d)
+
+    // The returns of the side galleries project out above two narrow
+    // openings. Give the wall a real stepped underside up to each lip.
+    const z=d*11.8
+    for(let i=0;i<11;i++){
+       const top=17.636+.5*i,face=corbelFace(top,true)
+       const reach=22.95-face,w=4.27+.07*(i%2)
+       box(s*(face+.5*reach+.029),top-.258,z,reach-.058,.484,w,i%2?0xd5c5a9:0xc6b79f)
+       box(s*(face+.105),top-.045,z,.21,.09,w+.051,0xefe5cd)
+       for(const edge of [-1,1])box(s*(face+.05),top-.292,z+edge*(w/2-.139),.123,.391,.153,0xb9aa94)
+    }
  }
 }
 export function springing(box,x,z){

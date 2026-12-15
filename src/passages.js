@@ -9,6 +9,22 @@ export const passages={
     hall:5,from:bedside,title:'The pillar by the bed',
     note:'Look for the bands of stone beside the sleeping bag. Hold E or Climb to reach up. Release to rest on a band. Hold again to reach the gallery.'
  },
+ Carving:{
+    hall:5,from:[-10.66,0,12,.086,-PI/2],title:'The player of cymbals',
+    note:'Hold E or Climb to pass from the pedestal to the folds of stone. Let go to rest. At the crown, press Space or Descend, then hold S to climb back down.'
+ },
+ GreatApe:{
+    hall:6,from:[-4.62,0,0,.081,PI/2],title:'In the palm of the great ape',
+    note:'Hold E or Climb to follow the ledges of the carving. Stop on a ledge to look around. Use Space or Descend to retrace each pull, then hold S to reach the pedestal.'
+ },
+ Cleft:{
+    hall:39,from:[-7.051,0,-8.461,-.055,1.856],title:'Beneath the fallen Gardener',
+    note:'Hold E or Climb in the gap between the fallen stones. Follow the courses up until you can stand beside the Gardener.'
+ },
+ WallReturn:{
+    hall:5,from:[19,0,10,.148,-PI/2],title:'Under the eastern gallery',
+    note:'Face the seams in the wall. Hold E or Climb to follow them under the projecting stones and up through the gap in the gallery. Release to hang. Hold S to go down.'
+ },
  Ruins:{
     hall:16,from:[-1.17,0,-2.4,-.11,PI/2],title:'The broken arch',
     note:'Hold E or Climb to scramble up the fallen blocks. Follow the surviving pier to its broken crown.'
@@ -51,7 +67,7 @@ export const passages={
  },
  SeaStairs:{
     hall:0,from:[-9,0,2.21,.225,0],title:'The drowned stair',
-    note:'Hold E or Climb to reach the pedestal from the water. Along the stair, look for a place to climb out onto the pavement.'
+    note:'Hold E or Climb to reach the pedestal from the water. Release, then hold again to climb the folds of the Angel. Use Space to return to the ledge and S to climb down.'
  },
  CloudHall:{
     hall:17,from:approach,clock:0,title:'The Clouds above the Nineteenth Eastern Hall',

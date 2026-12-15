@@ -56,7 +56,7 @@ function settle(pieces,ground){
  for(const p of pieces)ground(...p)
 }
 
-export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,near,adjacent,lake}){
+export function ruins({h,ashlar,ground,put,box,round,arc,column,M,models,blocks,rnd,near,adjacent,lake}){
  const stair=h.name.includes('Vestibule')
  const collapse=stair?2:h.z===-20?1:h.z===-21?3:Math.abs(h.x*13+h.z*7+2)%4
  const fragment=(x,y,z,w,h,d,a=0,b=0,c=0,color=stones[Math.floor(rnd()*6)])=>
@@ -72,6 +72,9 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
       const u=x+r*w*sin(a),v=z+r*d*cos(a)
       const pieces=[fragment(u,floor+y-.13*size,v,blockWidth,size*.89,size*1.46,rnd()*PI,.84*rnd(),rnd()*.88)]
       if(y>1.1&&i%2===0)pieces.push(fragment(u,floor+.45*y,v,blockWidth*1.08,y+.42,size*1.55,rnd()*PI,.11))
+      // A chip without a supporting block must fall to the ground.
+      // Keep the stream of larger fractured stones unchanged.
+      if(pieces.length===1&&y>size*1.48&&size<.92)pieces[0][3]=floor+.13*size
       // Draw the collapse through the arch before entering the hall.
       // Keep the random stream identical even when omitting small chips.
       if(!near&&size<.46&&pieces.length===1)continue
@@ -149,6 +152,28 @@ export function ruins({h,ground,put,box,round,arc,column,M,models,blocks,rnd,nea
    slope(7.42,-19.82,9.01,3.91,3.,81)
    box(-15.5,17.61,-17,15.66,1.5,11.7,0xa59e88,0,.11,.36)
    for(let i=0;i<8;i++)chip(-17.8+1.29*i,17.31+i*.37,-11,2.43,1.4,4.26,.04,.23,.28)
+   if(h.x===2&&h.z===0){
+      // A spur of the jamb survives under the tilted cornice in the
+      // first derelict hall. Each stone bears a little more of the
+      // overhang and leaves a chipped edge for fingers and boot toes.
+      const a=.564,dx=sin(a),dz=cos(a)
+      for(let i=0;i<9;i++){
+         const top=.136+.5*i,front=.175+.028*sin(2.36*i)
+         const off=.059*cos(3.1*i),width=1.36+.081*cos(i*2.1)
+         const block=(depth,y,w,b,d,c)=>ground(ashlar,M.stone,
+            -4.321-dx*depth+dz*off,y,-4.629-dz*depth-dx*off,w,b,d,stones[c],a)
+         block(front+.624,top-.246,width,.484,1.242,(i+1)%6)
+         block(front+.088,top-.043,width+.04,.084,.287,(i+4)%6)
+      }
+   }
+   // The fallen Gardener bears on a fragment of the old arcade.
+   // Leave room in the cleft between the pier and the tilted blocks.
+   for(let i=0;i<11;i++){
+      const top=.136+.5*i,face=-7.398+.027*cos(3.6*i)
+      const w=1.63+.089*sin(1.73*i)
+      ground(ashlar,M.stone,face-.925,top-.247,-8.34,1.82,.486,w,stones[(i+1)%6])
+      ground(ashlar,M.stone,face-.148,top-.041,-8.34,.422,.081,w+.076,stones[(i+3)%6])
+   }
    ground(models.gardener[near?0:1],M.statue,-12.94,4.84,-8.41,3.41,3.41,3.41,0xc8c6b8,1.84,1.39,.32)
    ground(models.sage[1],M.statue,12.93,4.67,6.22,2.98,2.98,2.98,0xada48d,-.65,1.25,.11)
    // A broken arch is still keyed into one pier. Leave successive rings

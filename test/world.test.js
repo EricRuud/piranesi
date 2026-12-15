@@ -1949,3 +1949,193 @@ test('a sprint slows progressively from dry paving to knee and waist depth befor
     assert.ok(!walker.swim&&!walker.freestyle&&!walker.treading&&walker.foot.y===0)
  }
 })
+
+test('climb a carving from the floor, rest on it and retrace each hold to the pedestal',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [walk,height,steps] of [[passages.Carving,5.63,1],[passages.GreatApe,6.4,3],[passages.SeaStairs,9.07,2]]){
+   for(const fps of [15,30,60]){
+     const {hall,from:[x,y,z,,yaw]}=walk
+     const run=walkFrom(space,walker,atlas[hall],x,z,yaw,14,1/fps,y)
+     const input={grapple:true,sprint:fps!==30,forward:+(fps!==60),action:'grab'}
+     if(walk===passages.SeaStairs){
+       const rim=run(7,input)
+       assert.equal(rim.near,'carving')
+       assert.ok(Math.abs(rim.y-1.84)<.001)
+       run(.16)
+     }
+     const top=run(9,input)
+     assert.equal(top.near,'descend',walk.title+' at '+fps+' '+JSON.stringify(top))
+     assert.ok(Math.abs(top.y-height)<.045)
+     const waited=run(.9)
+     assert.ok(Math.abs(top.y-waited.y)<.002)
+     let p=waited
+     for(let step=1;step<=steps;step++){
+       const previous=p
+       p=run(5.5,{action:'press',forward:-1})
+       assert.ok(p.y<previous.y-.32)
+       assert.equal(p.near,step===steps?'carving':'storey')
+       assert.ok(!walker.jump&&!walker.grip&&!walker.mantle)
+       run(.5)
+     }
+     assert.ok(Math.abs(p.y-1.84)<.025)
+   }
+ }
+})
+
+test('a resting climber plants fingers and toes on the full resolution figure',async()=>{
+ const scene=new T.Scene(),space=world(scene),first=scene.children.length
+ const walker=expedition(scene,await faces(),space)
+ const hip=scene.children[first].children[0]
+ const arms=hip.children[0].children.filter(o=>Math.abs(o.position.x)===.201)
+ const legs=hip.children.filter(o=>Math.abs(o.position.x)===.086)
+ assert.equal(arms.length,2);assert.equal(legs.length,2)
+ const camera=new T.PerspectiveCamera(52,16/9,.065,245)
+ const {hall,from:[x,y,z,,yaw]}=passages.Carving
+ const h=atlas[hall],run=walkFrom(space,walker,h,x,z,yaw,14,1/60,y)
+ run(1.62,{action:'grab',grapple:true,sprint:true})
+ const hold=run(.85),stone=walker.grip.block
+ assert.ok(walker.grip.sculpture&&hold.y>2.1)
+ const index=space.surfaces()
+ const point=new T.Vector3()
+ const marks=[]
+ for(let i=0;i<=45;i++){
+    const p=run(1/60)
+    walker.pose(2.47+i/60,camera,p.yaw,p.pitch,space.clip,14)
+    assert.ok(Math.abs(p.y-hold.y)<.001)
+    for(const [k,limb] of [...arms,...legs].entries()){
+       if(k<2)limb.children[0].localToWorld(point.set(k===0?.016:-.016,-.401,0))
+       else limb.children[0].children[0].localToWorld(point.set(0,-.062,.207))
+       point.x-=h.x*span;point.z-=h.z*span
+       const hit=index.nearest(point.x,point.y,point.z,.061,owner=>owner===stone)
+       assert.ok(hit,'limb '+k+' in frame '+i+' is off the surface')
+       assert.equal(hit.shape.geometry,models[stone.figure][0])
+       if(i)assert.ok(marks[k].distanceTo(point)<.008)
+       else marks.push(point.clone())
+    }
+ }
+ run(.2,{action:'press',grapple:true})
+ assert.ok(!walker.grip&&!walker.mantle)
+ assert.ok(run(1.5,{grapple:true}).y<hold.y)
+})
+
+test('an undercut in the ruins permits passage and a rising tide stays below the slab',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[48],run=walkFrom(space,walker,h,-15,-11.005,Math.PI)
+ const field=space.terrain()
+ const p=run(1.13,{forward:1})
+ assert.ok(field.height(p.x,p.z)>5)
+ assert.ok(field.ceiling(p.x,p.z)>2.12)
+ assert.equal(p.y,0)
+ const exit=run(1.38,{forward:1})
+ assert.ok(exit.z> -4.8&&exit.y<.1)
+ const rise=walkFrom(space,walker,h,-15,-11.005,Math.PI)
+ rise(.99,{forward:1});rise(.59)
+ let y=0,wet=false
+ for(let j=0;j<420;j++){
+   const a=rise(1/30,{phase:79+j*.14})
+   assert.ok(Math.abs(a.y-y)<.31,'crossed the slab at '+j)
+   assert.ok(field.ceiling(a.x,a.z)>a.y+1.9)
+   wet||=walker.swim
+   y=a.y
+ }
+ assert.ok(wet&&y>1.25)
+})
+
+test('a hem covering the front of the plinth hides the unusable step prompt',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,atlas[5],-9,-13.808,-Math.PI)
+ assert.equal(run(.2).near,'')
+ const p=run(.31,{action:'grab',grapple:true})
+ assert.equal(p.near,'')
+ assert.equal(p.y,0)
+ assert.ok(!walker.mantle&&!walker.grip)
+})
+
+test('the shoulder view clears the Angel’s arm and the gap in the broken blocks',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const [i,x,z,yaw,frames,height] of [[0,-9,2.21,0,510,9.07],[39,-7.051,-8.461,1.856,225,5.93]]){
+    const run=walkFrom(space,walker,atlas[i],x,z,yaw)
+    let prior
+    for(let j=0;j<frames;j++){
+       const grapple=j>=10&&(i!==0||j<180||j>=195)
+       const action=j===10||i===0&&j===195?'grab':null
+       const p=run(1/60,{grapple,action,sprint:true})
+       walker.pose(j/60,cam,p.yaw,p.pitch,space.clip,14)
+       const reach=Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)
+       assert.ok(reach>1.25,'camera entered the body at frame '+j)
+       if(j)assert.ok(Math.abs(reach-prior)<.22,'camera popped at frame '+j)
+       prior=reach
+    }
+    assert.ok(Math.abs(walker.foot.y-height)<.055)
+ }
+})
+
+test('a fresh reach catches a fold during a fall but a held button and a distant hand miss',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[5]
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const fps of [15,30,60,90]){
+   function drop(){
+      const run=walkFrom(space,walker,h,-10.66,12,-Math.PI/2,14,1/fps)
+      run(2.09,{action:'grab',grapple:true,sprint:true})
+      run(.7)
+      assert.ok(walker.grip?.sculpture)
+      const p=run(.2,{action:'press',grapple:true})
+      assert.ok(!walker.grip&&walker.jump&&walker.velocity<0)
+      assert.equal(p.near,'carving')
+      return run
+   }
+   const catchIt=drop()
+   let impacts=0
+   for(let j=0;j<fps;j++){
+      const p=catchIt(1/fps,{action:!j?'grab':null})
+      walker.pose(j/fps,cam,p.yaw,p.pitch,space.clip,14)
+      if(walker.impact?.sound==='catch')impacts++
+      assert.ok(walker.grip?.sculpture&&p.y>2.8&&p.y<3.85)
+      assert.ok(Number.isFinite(cam.position.length()))
+   }
+   assert.equal(impacts,1)
+   assert.equal(catchIt(3,{grapple:true}).near,'descend')
+   const miss=drop()
+   miss(.28,{grapple:true})
+   assert.ok(!walker.grip&&walker.jump)
+   miss(1/fps,{action:'grab'})
+   assert.ok(!walker.grip&&!walker.mantle&&walker.jump)
+ }
+})
+
+test('gallery overhangs support a planted palm around the return on all four walls',async()=>{
+ const scene=new T.Scene(),space=world(scene),first=scene.children.length
+ const walker=expedition(scene,await faces(),space)
+ const arms=scene.children[first].children[0].children[0].children.filter(o=>Math.abs(o.position.x)===.201)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245),point=new T.Vector3()
+ const h=atlas[5]
+ for(const [x,z,yaw] of [[19,10,-Math.PI/2],[-19,10,Math.PI/2],[18,-19,0],[14,19,Math.PI]]){
+    const run=walkFrom(space,walker,h,x,z,yaw,14,1/30)
+    const stone=space.surfaces()
+    let samples=0,previous
+    for(let j=0;j<440;j++){
+       const p=run(1/30,{action:j===0?'grab':null,grapple:true,sprint:true})
+       walker.pose(j/30,cam,p.yaw,p.pitch,space.clip,14)
+       if(!walker.grip?.wall||p.y<17)continue
+       const length=Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)
+       if(previous)assert.ok(Math.abs(length-previous)<.25,'lens snapped under the gallery')
+       previous=length
+       assert.ok(!stone.nearest(p.x,p.y+1.24,p.z,.174),'chest inside a projecting course')
+       let best=Infinity
+       for(const [k,arm] of arms.entries()){
+          const s=2*k-1
+          if(purchase(p.y,s,true).lift>.04)continue
+          arm.children[0].localToWorld(point.set(-s*.016,-.401,0))
+          const hit=stone.nearest(point.x-h.x*span,point.y,point.z-h.z*span,.21)
+          best=Math.min(best,hit?.distance??.21)
+       }
+       if(!Number.isFinite(best))continue
+       assert.ok(best<.16,'missing stone on '+x+','+z+' at height '+p.y)
+       samples++
+    }
+    assert.ok(samples>42)
+    assert.equal(walker.foot.y,24)
+ }
+})

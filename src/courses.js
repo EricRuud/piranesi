@@ -29,3 +29,26 @@ export function drumLips(put,material,x,z,base=0,height=15.3,radius=0){
    put(lip,material,x,y,z,r,small?.74:1,r,n%4?0xd9cebb:0xb8a586)
  }
 }
+
+// Where the Vestibule has collapsed, the stair is cut into rough
+// retaining walls. Only the narrow string courses stand proud of
+// the old blocks. Leave the foot of the flight open to the lower sea.
+export function seaCourses(box,x,s){
+ for(let n=-10;n<=-2;n++){
+    const top=courseTop(n),bottom=top-.5
+    const end=Math.min(9.72,10+2.5*top)
+    let left=-10
+    for(let j=0;left<end-.01;j++){
+       const length=Math.min(end-left,j?2.32+.32*Math.cos(n*5+j):1.59+.57*(n&1))
+       const z=left+length*.5
+       const cut=.031*Math.sin(3*n+1.67*j)
+       const w=length-.012
+       const tint=[0x918572,0xb3a690,0x9e9584,0xb7ab99][(n+j)&3]
+       if(w>.013){
+          box(x+s*(3.346+cut),bottom+.244,z,.577,.488,w,tint)
+          box(x+s*(3.181+cut*.37),top-.049,z,.426,.093,w,0xd6c6ae)
+       }
+       left+=length
+    }
+ }
+}

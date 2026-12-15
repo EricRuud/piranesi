@@ -286,7 +286,7 @@ for(const {value} of els.passage.children){
 press('KeyR')
 assert.match(els.action.textContent,/Listen/)
 assert.equal(height(),0)
-console.log('all 14 walks start and restart at the linked landing and tide, R returns to bed')
+console.log('all '+Object.keys(walks).length+' walks start and restart at the linked landing and tide, R returns to bed')
 els.atlas.onclick();els.list.children[17].onclick()
 els.vantage.value='cloud';els.travel.onclick();tick()
 assert.equal(height(),32)
@@ -592,6 +592,28 @@ assert.match(els.action.textContent,/Drop/)
 advance(96,40)
 up('KeyE')
 assert.ok(height()>1.8&&height()<1.9)
+assert.match(els.action.textContent,/Climb the carving/)
+// A second deliberate reach leaves the pedestrian landing. The same
+// control works by keyboard and by touch on other marble figures.
+for(const [name,top] of [['SeaStairs',9.07],['Carving',5.63],['GreatApe',6.4]]){
+ if(name!=='SeaStairs')land(name)
+ const touch=name==='GreatApe'
+ if(touch)els.grapple.onpointerdown({pointerId:12})
+ else down('KeyE')
+ advance(235,40)
+ if(touch)els.grapple.onlostpointercapture({pointerId:12})
+ else up('KeyE')
+ assert.ok(Math.abs(height()-top)<.05,name+' stopped at '+height())
+ assert.match(els.action.textContent,/Descend/)
+ press('Space')
+ assert.match(els.action.textContent,/Lowering/)
+ down('KeyS')
+ advance(152,40)
+ up('KeyS')
+ assert.ok(height()<top-.32,name+' missed descent')
+ assert.match(els.action.textContent,/Climb (the carving|higher)/)
+}
+console.log('statue climbs and descents by keyboard and touch checked')
 land('Shaft')
 assert.match(els.action.textContent,/Take the stairs/)
 for(const dir of [/Down/,/Up/]){

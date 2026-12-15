@@ -71,7 +71,7 @@ export function traversal(walker){
    if(grapple&&walker.grip&&abs(forward)<.05)forward=1
    const grip=walker.grip,mantle=walker.mantle,approach=walker.approach
    const roof=grip?.dome?grip:walker.slide
-   const face=grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
+   const face=grip?.foundation||grip?.block?.column||grip?.block?.arch||grip?.block?.landing?atan2(grip.dx,grip.dz):null
    const falling=walker.velocity<0
    // A short leap from a backward glance can end before the view
    // has finished turning. The first stride still follows the arch.
@@ -80,6 +80,9 @@ export function traversal(walker){
    if(walker.arc&&!look)yaw+=walker.arc
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52
    if(approach?.cancelled||mantle?.r?.rail?.arch&&grapple&&!walker.mantle)cancelled=true
+   // A swimmer reaching safety should be able to rest on the dry
+   // pedestal. Release and grab again to start a climb on the figure.
+   if(mantle?.r?.foundation&&!walker.mantle&&grapple)cancelled=true
    if(mantle?.r&&!mantle.down&&!manual){
       // As the weight passes onto the upper foot, look down over the
       // coping. Otherwise the rail can completely hide the landing.

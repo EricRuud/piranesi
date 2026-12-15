@@ -75,7 +75,7 @@ export async function faces(){
 // The two coats are cut in body coordinates. Sample the dressed surface
 // for every facing and seam so the edges follow the tension in the cloth.
 const wool=[.057,.074,.109],linen=[.99,.985,.951],flax=[.646,.62,.573],ash=[.23,.234,.227]
-const olive=[.67,.437,.265],skin=[.347,.157,.081],thread=[.79,.752,.666]
+const olive=[.67,.437,.265],skin=[.421,.211,.12],thread=[.79,.752,.666]
 const bell=x=>Math.exp(-x*x)
 function borders(g,fn,c,r=.0016){
  for(const k of [0,1]){
@@ -103,6 +103,15 @@ function torso(guest){
    [.422,.182,.111,.11],[.445,.161,.097,.098],[.47,.119,.077,.081],
    [.492,.069,.059,.061]
  ]
+ // The spare linen gathers in folds at a narrower waist. Leave
+ // enough cloth at the shoulder to meet the rolled sleeve.
+ if(!guest)for(const row of sections){
+   const waist=bell((row[0]-.132)/.237)
+   const fit=1-ease((row[0]-.329)/.149)
+   row[1]*=1-fit*(.066+.104*waist)
+   row[2]*=1-fit*(.086+.105*waist)
+   row[3]*=1-fit*(.105+.067*waist)
+ }
  const low=guest?-.146:-.067
  const top=.492
  function dress(a,h,extra=0){
@@ -363,7 +372,7 @@ function adorn(neck){
 // Sleeve centre lines follow the existing reach solver, including the
 // visitor's forearms. The skin rolls from deltoid to elbow to wrist.
 function limbs(parent,side,guest,hand){
- const arm=joint(parent,side*.214,.405),fore=joint(arm,0,-.308)
+ const arm=joint(parent,side*(guest?.214:.201),.405),fore=joint(arm,0,-.308)
  const g=new Surface(),fabric=guest?wool:flax
  const wrist=guest?-.558:(side<0?-.455:-.415)
  const rings=[
@@ -374,7 +383,9 @@ function limbs(parent,side,guest,hand){
  ]
  const cut=(u,v,d=0)=>{
    const a=u*tau,y=wrist+(.064-wrist)*v
-   const [w,b]=profile(rings,y)
+   const [width,depth]=profile(rings,y)
+   const fit=guest?1:.843+.124*ease((y+.156)/.17)
+   const w=width*fit,b=depth*fit
    const r=bell((y+.305)/.079),hem=bell((y-wrist)/.061)
    const twist=3.6*sin(a+.51*side)+1.3*cos(3*a+y*16)
    const furrow=(guest?.0031:.0068)*(r*sin(y*139+twist)+.55*r*sin(203*y-twist)+.59*hem*cos(174*y+twist)+.42*cos(6*a+sin(12*y)))
@@ -484,17 +495,17 @@ function device(fore){
 // At the last ring positions and weights exactly match the moving cuffs.
 function trousers(parent,sides,guest){
  const g=new Surface(),fabric=guest?wool:[.261,.252,.214]
- for(const {s,ring} of sides){
+ for(const {s,ring,thigh} of sides){
    g.grid(20,44,(u,v)=>{
       const turn=-s*(.25+u),a=turn-Math.floor(turn)
       const hem=ring(a)
-      hem[0]+=.101*s
+      hem[0]+=thigh.position.x
       const below=ease(v/.35),above=Math.max(0,(v-.35)/.65)
       const distance=Math.min(u,1-u),inside=bell(distance/.169)
       const seat=sin(PI*above)
       const pinch=inside*bell((v-.33)/.24)
-      const halfWidth=.181+.021*seat-.012*above
-      const halfDepth=.134+.013*seat-.024*above
+      const halfWidth=(.181+.021*seat-.012*above)*(guest?1:.848)
+      const halfDepth=(.134+.013*seat-.024*above)*(guest?1:.832)
       const seam=s*halfWidth*curved(sin(PI*u),.84)
       const front=-cos(PI*u)
       const back=halfDepth*curved(front,.88)-.004-seat*.021
@@ -516,7 +527,7 @@ function trousers(parent,sides,guest){
  seat.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,-.06,0),.43)
 }
 function legs(parent,s,guest){
- const thigh=joint(parent,s*.101),shin=joint(thigh,0,-.433),foot=joint(shin,0,-.427)
+ const thigh=joint(parent,s*(guest?.101:.086)),shin=joint(thigh,0,-.433),foot=joint(shin,0,-.427)
  const upper=new Surface(),calf=new Surface(),shoe=new Surface()
  let ring
  const cloth=guest?wool:[.261,.252,.214]
@@ -533,6 +544,15 @@ function legs(parent,s,guest){
   [-.272,.062,.069,-.003],[-.193,.069,.081,-.009],[-.121,.074,.085,-.011],
   [-.078,.068,.076,-.002],[-.038,.068,.072,0],[0,.073,.077,.002],[.053,.059,.06,0]
  ]
+ // Recut the garment itself. Both panels meet the same bent knee.
+ // Leave room at the cuff for the exposed ankle and its torn hem.
+ if(!guest)for(const rows of [thighProfile,calfProfile])for(const row of rows){
+    const calf=rows===calfProfile
+    const cuff=calf?ease((-row[0]-.222)/.127):0
+    const kneecap=bell((row[0]+(calf?0:.433))/.072)
+    row[1]*=.768+.052*kneecap+.094*cuff
+    row[2]*=.793+.05*kneecap+.065*cuff
+ }
  for(const [g,rows,top] of [[upper,thighProfile,true],[calf,calfProfile,false]]){
    const low=top?-.495:guest?-.425:-.35+.024*s,high=top?-.176:.053
    const at=(u,t,d=0)=>{
@@ -540,7 +560,7 @@ function legs(parent,s,guest){
      const [w,b,z]=profile(rows,y)
      const strain=top?bell((y+.128)/.063)+bell((y+.414)/.057):bell((y+.36)/.053)+bell((y+.057)/.047)
      const crease=guest?.0046*bell(sin(a)/.106):0
-     const fold=(guest?.0025:.0067)*(strain*(sin(123*y+3*cos(a+.56*s))+.54*cos(177*y+2*sin(3*a)))+.49*cos(5*a+8*y))
+     const fold=(guest?.0025:.0052)*(strain*(sin(123*y+3*cos(a+.56*s))+.54*cos(177*y+2*sin(3*a)))+.49*cos(5*a+8*y))
      return [(w+d+fold)*sin(a),y,z+(b+d+crease+fold)*cos(a)]
    }
    if(top)ring=u=>at(u,1)
@@ -554,7 +574,7 @@ function legs(parent,s,guest){
        const p=at(j/25,0)
        cord(g,[p,[p[0]+.004*sin(j),p[1]-.01-.028*sin(17*j)**2,p[2]]],.0013,thread,.0005)
      }
-     loft(g,[[-.436,.034,.04],[-.411,.035,.043],[-.33,.043,.046],[-.262,.046,.05]],shade(skin,.71),.019)
+     loft(g,[[-.436,.034,.04],[-.411,.035,.043],[-.33,.038,.042],[-.262,.041,.045]],shade(skin,.71),.019)
    }
    if(top&&!guest&&s>0)mend(g,(u,v)=>at(.239*(u-.5),.073+.227*v+.016*sin(8*u),.005),[.146,.138,.119])
  }
@@ -598,7 +618,7 @@ export function traveller(scene,face,guest=false){
  const sides=[-1,1].map(s=>({s,...limbs(chest,s,guest,face.hand),...legs(hip,s,guest)}))
  trousers(hip,sides,guest)
  if(guest)device(sides[0].fore)
- function pose({time:t=0,reading=0,study=0,curve=0,rail=false,dome=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,stepUp,ground,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,course=wallY,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed,freestyle=0,knock,heading=0,wade=0}={}){
+ function pose({time:t=0,plant,reading=0,study=0,curve=0,rail=false,dome=false,corbel=false,stride=0,speed=0,climb=0,swim=0,jump=0,leading=-1,velocity=0,stepUp,ground,speak=0,turn=0,reach=0,land=0,wallY=root.position.y,course=wallY,top=24,gap=.39,lateral=0,mantle=0,waterline=1.214,swell,swimPace=speed,freestyle=0,knock,heading=0,wade=0}={}){
    const run=Math.min(1,Math.max(0,(speed-3)/3.6)),move=Math.min(1,speed/1.9)
    const gait=move*(1-swim)*(1-climb)*(1-jump)
    const step=stride-.147*sin(2*stride)
@@ -631,6 +651,7 @@ export function traveller(scene,face,guest=false){
    const runDrop=.075-.044*cos(2*stride-1.56)
    const stand=.95+.004*breath-walkDrop*(gait-bound)-runDrop*bound-(.08-.034*flight)*jump-.16*land
    hip.position.y=stand*(1-swim-climb)+floatY*swim+(.908+(.041-.008*curve)*rise-.17*reach)*climb
+   if(ground?.feet)hip.position.y-=ground.lower*(1-move)
    hip.position.x=.026*shift+(.032*gait-.019*bound)*cos(step)+.067*sin(tau*course)*climb
    hip.position.z=-.037*climb+.075*reach
    hip.rotation.set(swim*(lean+.088*pair*stroke.breathe)+climb*.043-jump*.052,(.117*gait+.044*bound)*wave+.167*roll*swim-.14*brace,.049*cos(stride)*gait+.057*sin(tau*course)*climb+.061*brace)
@@ -711,7 +732,7 @@ export function traveller(scene,face,guest=false){
       chest.rotation.x+=push*.29
       chest.rotation.y+=leading*.136*push
    }
-   const hold=climb>0&&{y:wallY,course,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel,dome}
+   const hold=climb>0&&{plant,y:wallY,course,top,distance:gap,weight:climb,v:lateral,mantle,curve,rail,corbel,dome}
    for(const [i,{s,arm,fore,thigh,shin,foot}] of sides.entries()){
       const phase=step+i*PI,a=sin(phase),b=cos(phase),lift=Math.max(0,b)
       const kick=3*stride+i*PI

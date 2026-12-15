@@ -317,7 +317,7 @@ const labels={
  rail:'Space  ·  Hang from rail',traverse:'A / D  ·  Traverse     W / S  ·  Up / Down     Space  ·  Drop',
  catch:'Space  ·  Catch the edge',hanging:'A / D  ·  Traverse     W  ·  Pull up     Space  ·  Drop',
  storey:'E  ·  Climb higher     Space  ·  Descend',
- dome:'Space  ·  Climb the dome',sliding:'Space  ·  Catch the stone',
+ carving:'E  ·  Climb the carving',dome:'Space  ·  Climb the dome',sliding:'Space  ·  Catch the stone',
  descend:'Space  ·  Descend',leap:'Space  ·  Leap and catch',grapple:'Space  ·  Take hold',
  wall:'Space  ·  Climb',climbing:'W / S  ·  Climb     Space  ·  Drop',stairs:'Space  ·  Take the stairs',
  downFlight:'W  ·  Down    S  ·  Up    Space  ·  Step off',upFlight:'W  ·  Up    S  ·  Down    Space  ·  Step off',
@@ -327,7 +327,7 @@ const touchLabels={
  books:'Read notebooks',
  ontoArch:'Leap to arch',offArch:'Leap to gallery',
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
- rail:'Hang from rail',traverse:'Let go',storey:'Descend',dome:'Climb dome',sliding:'Catch',
+ rail:'Hang from rail',traverse:'Let go',storey:'Descend',carving:'Climb carving',dome:'Climb dome',sliding:'Catch',
  catch:'Catch the edge',hanging:'Let go',
  home:'Listen',talk:'Talk',chalk:'Read chalk',pebbles:'Read stones',descend:'Descend',leap:'Leap and catch',
  grapple:'Take hold',wall:'Climb',climbing:'Let go',stairs:'Take the stairs',downFlight:'Step off',upFlight:'Step off',
@@ -339,11 +339,12 @@ function route(){
  const seeking=!a&&(path.seeking()||key.has('KeyE')||key.has('Grab'))
  const button=$('action')
  const slide=walker.grip?.dome&&(touch?'Slide':'W / S  ·  Climb     Space  ·  Slide')
- const label=slide||(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
+ const lowering=a==='vault'&&walker.mantle?.down&&'Lowering down'
+ const label=lowering||slide||(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
- const canGrab=['grapple','leap','wall','climbing','traverse','catch','hanging','rim','palms','rubble','step','storey','dome','sliding'].includes(a)||a==='home'&&walker.canReach(yaw)
+ const canGrab=['grapple','leap','carving','wall','climbing','traverse','catch','hanging','rim','palms','rubble','step','storey','dome','sliding'].includes(a)||a==='home'&&walker.canReach(yaw)
  $('hand').hidden=!!walker.topic||!(canGrab||holding)
  $('objective').hidden=!tracking||!!walker.topic
  if(!tracking)return

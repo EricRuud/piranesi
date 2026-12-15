@@ -85,7 +85,7 @@ def hand(old):
     y*=.973
     if old:
         x-=np.clip((-y-84)/82,0,1)**2*9
-    skin=np.array([.62,.394,.254] if old else [.333,.154,.087])
+    skin=np.array([.62,.394,.254] if old else [.405,.208,.127])
     # Palmar surface, creases at the wrist, and warmer tips.
     c=skin*(.88+.135*np.tanh(-x/13)-.093*np.exp(-((y+5-.11*z)/2)**2))[:,None]
     c+=np.clip((-y-115)/38,0,1)[:,None]*[.077,.018,.024]

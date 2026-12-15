@@ -1,5 +1,7 @@
 import {basin,join,active as flooding} from './basin.js'
-import {hasCourses,drumLips} from './courses.js'
+import {slab as bearing,deflect,edgeAt} from './pedestals.js'
+import {surfaceIndex} from './surfaces.js'
+import {hasCourses,drumLips,seaCourses} from './courses.js'
 import {aboveLake,cloudHall,fractureGap} from './gash.js'
 import {archGap,galleryTrim,sidePaving,stairGap,upperGap} from './upper.js'
 import {seaStairs} from './lower.js'
@@ -140,6 +142,7 @@ function room(h,near,adjacent){
        for(let s of [-1,1]){
          box(x+3.07*s,-3.87,0,.36,.54,21.6,grey,0,-.381)
          box(x+3.07*s,.22,9.83,.62,.47,.62)
+         if(near&&ruin)seaCourses(box,x,s)
        }
      }
    }
@@ -254,7 +257,7 @@ function room(h,near,adjacent){
      }
      wall(7.9*s,3,23.12,1.6,22,1.74)
      if(near){
-       for(let j=0;j<5;j++)wall(s*16,5.25*j,22.49,16,.144,.52,grey)
+       for(let j=0;j<5;j++)wall(s*16,5.25*j,22.621,16,.144,.452,grey)
        for(let [y,w,b] of [[.36,2.42,.72],[.86,2.16,.27],[1.16,1.92,.32],[13.48,2.36,.45],[13.88,2.64,.26]])
          wall(s*7.9,y,23.1,w,b,w)
        add(column,M.stone,s*7.91,7.38,22.26,.76,12.34,.76,white)
@@ -321,7 +324,7 @@ function room(h,near,adjacent){
      round(x,y+b+.07,z,r*.84,.14,grey)
      tablet(x,y+.5*b-.135,z,r*.845,r*.845,b-.91,0,(motif+Math.round(x*5+z*3))&3)
    }
-   blocks.push({x,z,r:r*1.07,min:tidal?-8:y,max:y+b+4,plinth:true,climb:y+b+.14})
+   blocks.push({x,z,r:r*1.07,min:tidal?-8:y,max:y+b+4,plinth:true,slab:bearing(r,r,0,r*.84),climb:y+b+.14})
  }
  function statue(name,x,y,z,size,angle,base=1.4,r=Math.max(1.05,size*.228)){
     if(base>0){
@@ -333,13 +336,16 @@ function room(h,near,adjacent){
         tablet(x,y+base*.5-.112,z,w*.445,d*.445,base-.653,angle)
         for(let [h,gap,b,c] of [[.086,.17,.18,grey],[base-.32,.063,.096,gold],[base-.152,.19,.228,white],[base+.043,.07,.163,grey]])
           box(x,y+h,z,w+gap,b,d+gap,c,angle)
-        blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size,plinth:true,climb:y+base+.124})
+        blocks.push({x,z,r:Math.max(w,d)*.465,min:y,max:y+base+size,plinth:true,slab:bearing(w/2+.035,d/2+.035,angle),climb:y+base+.1245})
       }else pedestal(x,y,z,r,base)
       // Falling from a gallery can land on a carving. Use the close
       // mesh's actual height, including any raised arms or attributes.
       const b=blocks.at(-1),sculpt=models[name][0]
       if(!sculpt.boundingBox)sculpt.computeBoundingBox()
-      b.top=true
+      b.top=true;b.figure=name
+      b.extent=Math.max(Math.hypot(b.slab.w,b.slab.d),size*.5*Math.hypot(
+        Math.max(Math.abs(sculpt.boundingBox.min.x),Math.abs(sculpt.boundingBox.max.x)),
+        Math.max(Math.abs(sculpt.boundingBox.min.z),Math.abs(sculpt.boundingBox.max.z))))
       b.max=y+base+.12+size*.5*sculpt.boundingBox.max.y
     }
     if(near){
@@ -348,7 +354,8 @@ function room(h,near,adjacent){
       // The reflected image covers a fraction of the same pixels,
       // through moving water. Keep the full carving in the main view.
       obj.userData.mirrorGeometry=models[name][1]
-      group.add(obj);figures.push({obj,name})
+      const block=base>0?blocks.at(-1):null
+      group.add(obj);figures.push({obj,name,block})
       if(kind==='flock')perchedFlock(put,models[name][0],x,y+base+.12,z,size,angle)
     }else{
       // Keep the silhouette on its plinth through the second doorway.
@@ -517,7 +524,7 @@ function room(h,near,adjacent){
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
  if(aboveLake(h))cloudHall({shards,box,tile,round,put,M,models,blocks,near,column,arc,rnd:random(190)})
- if(ruin)ruins({h,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,adjacent,lake})
+ if(ruin)ruins({h,ashlar:cube,ground:(...args)=>{put(...args);rubble?.add(...args)},put,box,round,arc,column,M,models,blocks,rnd:random(731+103*h.x+237*h.z),near,adjacent,lake})
  if(near){
    if(kind==='bulls')shelter({put,box,round,arc,M,blocks})
    // Plinths continue beneath the pavement and into the open upper galleries.
@@ -692,11 +699,23 @@ export function world(scene){
  }
  // Sweep the boom through the same bounds as the feet. A camera behind
  // the walker must stop before an intervening statue or wall.
+ const isCarving=owner=>owner?.figure
  function clip(eye,delta,gripped,descent=0){
    const r=loaded.get(current.x+','+current.z+'true')
    const shaft=well(current)
-   const radial=shaft?Math.hypot(eye.x-r.group.position.x,eye.z-r.group.position.z):0
-   let limit=1
+   const ox=eye.x-r.group.position.x,oz=eye.z-r.group.position.z
+   const radial=shaft?Math.hypot(ox,oz):0
+   let limit=r.rubble?r.rubble.sight(ox,eye.y,oz,delta):1
+   // Above a pedestal, trace the real marble. A raised arm can cross
+   // the boom far beyond the base. The space below it can be clear.
+   // Only build the high-detail index if the sweep meets a carving.
+   const reach=delta.length()*limit+.24
+   for(const {block:b} of r.figures){
+      if(!b||eye.y+reach<b.climb-.03||eye.y-reach>b.max)continue
+      if((ox-b.x)**2+(oz-b.z)**2>(b.extent+reach)**2)continue
+      limit=Math.min(limit,surfaces().sight(ox,eye.y,oz,delta,isCarving))
+      break
+   }
    for(let i=1;i<=18&&(i-1)/18<limit;i++){
      const t=i/18,x=eye.x-r.group.position.x+t*delta.x,y=eye.y+t*delta.y,z=eye.z-r.group.position.z+t*delta.z
      const edge=y>=23.56?22.56:22.3
@@ -721,11 +740,6 @@ export function world(scene){
         if(gap<=0)return (i-1)/18
         if(gap<.31)limit=Math.min(limit,(i-1)/18+gap/.31)
      }
-     if(r.rubble){
-        const gap=r.rubble.lensGap(x,y,z)
-        if(gap<=0)return (i-1)/18
-        if(gap<.24)limit=Math.min(limit,(i-1)/18+gap/.24)
-     }
      for(const deck of r.decks){
         const gap=deckGap(deck,x,y,z)-.155
         if(gap<=0)return (i-1)/18
@@ -737,7 +751,7 @@ export function world(scene){
           if(gap<=0)return (i-1)/18
           if(gap<.36)limit=Math.min(limit,(i-1)/18+gap/.36)
        }
-       if(y<b.min-.46||y>b.max+.46)continue
+       if(y<b.min-.46||y>b.max+.46||b.figure&&y>b.climb+.16)continue
        const u=x-b.x,v=z-b.z
        const d2=u*u+v*v
        if(b.column&&d2>10.24)continue
@@ -799,6 +813,13 @@ export function world(scene){
         }
      }
      const d=Math.hypot(b.x-x,b.z-z)
+     if(b.figure&&previous&&!crowd&&current.kind!=='bulls'&&!(b.min<0&&pos.y<b.climb-.28)){
+        if(d<b.extent+.51){
+           const step=deflect(b,x,z,px,pz,pos.y,surfaces)
+           if(step){x=step.x;z=step.z}
+        }
+        continue
+     }
      let reach=radiusAt(b,pos.y)+.31
      // Keep the head clear of the square capital on a rising tide
      // and when a released climber falls back past its underside.
@@ -862,6 +883,13 @@ export function world(scene){
       let t=1
       for(const b of r.blocks){
          if(pos.y<b.min||pos.y>=b.max||visitor&&b.x===9&&b.z===0)continue
+         if(b.figure&&!crowd&&current.kind!=='bulls'&&!(b.min<0&&pos.y<b.climb-.28)){
+            if(pos.y<b.climb-.285){
+               const edge=edgeAt(b,px,pz),into=dx*edge.dx+dz*edge.dz
+               if(into>1e-8&&edgeAt(b,x,z).gap<Math.min(.304,edge.gap)-1e-7)t=Math.min(t,Math.max(0,edge.gap-.304)/into)
+            }
+            continue
+         }
          const u=px-b.x,v=pz-b.z
          const start=u*u+v*v
          const clearance=Math.max(0,start-(radiusAt(b,pos.y)+.31)**2)
@@ -935,7 +963,22 @@ export function world(scene){
    bridge??=join(local,wetRoom(standby))
    return bridge.at(phase,blend)
  }
+ // A distant room only needs its silhouette. Keep the detailed climbing
+ // index in the active room, independent of the lens and reflection LOD.
+ function surfaces(){
+    const r=loaded.get(current.x+','+current.z+'true')
+    if(!r.surfaces){
+       const index=surfaceIndex()
+       index.addInstances(r.group,m=>m.material===materials.stone||m.material===materials.pavement||m.material===materials.statue||m.material===materials.relief)
+       for(const {obj,name,block} of r.figures){
+          obj.updateMatrix()
+          index.add(models[name][0],obj.matrix,block||obj)
+       }
+       r.surfaces=index
+    }
+    return r.surfaces
+ }
  function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
  function decks(){return loaded.get(current.x+','+current.z+'true').decks}
- return {enter,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway}
+ return {enter,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway,surfaces}
 }

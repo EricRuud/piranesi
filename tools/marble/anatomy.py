@@ -59,6 +59,12 @@ def fit(points,old):
         dz+=3.56*dab(14,8,19,11)+3.2*dab(44,79,16,13)-2.3*dab(43,52,14,18)
         dy+=1.86*dab(24,37,10,8)+1.09*dab(44,104,11,7)-1.4*dab(19,123,9,8)
         dz+=2.3*dab(18,117,19,7)
+        # Draw in the masseter and the plane below the cheekbone.
+        # Preserve the cheek crest, tear trough and outer eye corners.
+        dx-=s*(5.3*dab(54,47,25,30)+2.45*dab(42,24,24,22))
+        dx-=x*.046*bell(y-51,46)*smooth((a-21)/29)
+        dz-=3.68*dab(42,56,18,19)+1.86*dab(54,37,21,23)
+        dy-=1.26*dab(14,12,22,16)
     # Narrow the cut below the occipital bone to fit the neck socket.
     collar=smooth((9-y)/44)*smooth((62-z)/26)
     return columns((x+dx)*(1-.37*collar),y+dy,(z+dz)*(1-.29*collar)-8*collar)
@@ -69,7 +75,7 @@ def pigment(v,old,rng):
     front=smooth((z-4)/45)
     def mask(u,h,w,d):
         return (bell(a-u,w)*bell(y-h,d)*front)[:,None]
-    skin=np.array([.574,.364,.224] if old else [.334,.147,.079])
+    skin=np.array([.574,.364,.224] if old else [.406,.203,.12])
     c=skin*rng.normal(.995,.036,(len(x),1))
     c+=mask(39,74,19,14)*[.073,.003,.007]+mask(8,66,14,8)*[.085,.012,.005]
     c-=mask(30,104,22,13)*[.062,.049,.027]+mask(30,94,19,4)*[.043,.028,.009]
@@ -220,6 +226,57 @@ def head(old):
     jaw[(part==2)&(y>29)&(z>71)]=0
     return v,f,c,(part<<6)|np.rint(jaw*63).astype('u1')
 
+def unshorn(obj,scalp,s,dark,rng):
+    """Short hooked curls over a denser, longer growth under the jaw.
+    Angle runs from the philtrum around each cheek to the ear."""
+    t=np.linspace(0,1,13)
+    # Follow the actual cheek, then leave its surface below the jaw.
+    # A few scattered roots sit above the denser growth at the edge.
+    for j in range(387):
+        u=(j+.5)/387
+        a=1.311*u
+        corner=smooth((a-.147)/.165)
+        line=22-5*bell(a-.179,.095)+16*corner+45*u**1.85+14*bell(a-1.26,.116)
+        line+=2.3*sin(9*a+s)+1.61*cos(18*a-.37*s)
+        start=line+rng.normal(0,3.73)+rng.random()**8*7-15*rng.random()**3
+        # Shorter under the ear, full through the angle of the jaw and
+        # the throat. The longer locks turn back under their own weight.
+        start=min(start,23+54*smooth((a-.18)/.41))
+        edge=-21+46*u**2.04+3*sin(11*a+.54*s)+2.36*cos(21*a+s)
+        end=edge+rng.normal(0,3.39)+rng.random()**3*19
+        y=start+(end-start)*t
+        seed=8.8*sin(a*7+s)+.7*rng.normal()
+        helix=seed+(12.9+2.41*sin(a*11))*t+1.91*t*t
+        curl=sin(t*pi*.84)**.73
+        root=6+24*u**1.82
+        angle=s*(a-.117*u*t+.051*curl*sin(helix)+.026*sin(7*t+s+23*a))
+        exposed=smooth((root+9-y)/35)
+        depth=1+curl*(6.4+3.18*cos(helix)+2.7*sin(16*a)+rng.uniform(-2,2))
+        path=scalp(angle,np.maximum(y,root),depth)
+        path[:,1]=y+curl*1.68*sin(helix+.683)
+        path[:,0]*=1-.154*exposed
+        path[:,2]-=exposed*(19+4*cos(helix*.5))
+        c=dark*rng.uniform(.78,3.52)
+        obj.stroke(path,rng.uniform(1.39,2.89),c)
+        # Small highlights and stray coils around each dark lock.
+        path+=columns(sin(angle),0,cos(angle))*(2.35+1.03*sin(helix))[:,None]
+        obj.stroke(path,rng.uniform(.49,1.19),c*1.62)
+        if j%4==0:
+            path+=columns(s*3.2*cos(helix),.98*sin(helix*1.37),2.65*sin(helix))
+            obj.stroke(path,.46,c*1.95)
+    # Start at the base of the nose, sweep around the vermilion and
+    # merge the longer outer fibres into the curl below the cheek.
+    for j in range(142):
+        u=(j+.5)/142
+        a=.001+.242*u
+        phase=9*t+u*12+s
+        angle=s*(a+(.033+.106*u)*t+.011*sin(phase))
+        start=52.1-5.18*u*u+rng.normal(0,1.15)
+        y=start-(7.73+10.2*u**2.61+rng.normal(0,1.15))*t+1.48*sin(5*t)*u
+        lift=.55+sin(t*2.28)*(4.38+1.21*cos(phase)+rng.uniform(-1.2,1.9))
+        obj.stroke(scalp(angle,y,lift),rng.uniform(.68,1.43),dark*rng.uniform(.74,3.4),[0,0,1])
+
+
 def hair(obj,p,old,rng):
     scalp=Scalp(p)
     dark=np.array([.068,.038,.022] if old else [.039,.021,.014])
@@ -310,32 +367,26 @@ def hair(obj,p,old,rng):
             a=s*(1.051+.29*j/56+.11*t)
             y=80+21*j/56+48*t
             obj.stroke(scalp(a,y,2.82+1.33*sin(t*pi)),1.68,dark*rng.uniform(.67,2))
+        if not old:
+            unshorn(obj,scalp,s,dark,rng)
+            continue
         # Broad undercoat and individual, lighter guard hairs on the jaw.
         for j in range(272):
             t=np.linspace(0,1,9)
             u=(j+.05)/272
             a=s*(1.17*u-.131*u*t+.024*cos(6*t+j))
-            start=26-7*bell(u-.29,.18)+64*u**2.26+rng.normal(0,2 if old else 2.43)
-            end=(-17 if old else -15)+(43*u**1.18 if old else 37*u**1.76)+rng.normal(0,1.4 if old else 5.1)
+            start=26-7*bell(u-.29,.18)+64*u**2.26+rng.normal(0,2)
+            end=-17+43*u**1.18+rng.normal(0,1.4)
             y=start+(end-start)*t
-            if not old:
-                # Short textured stubble reveals the underlying jaw.
-                end=-3+41*u**1.82+rng.normal(0,1.53)
-                start-=5*bell(u-.8,.25)+1.1*rng.normal()+4.8*bell(u-.07,.153)
-                y=start+(end-start)*t
-                a+=.028*s*sin(j*1.8+4*t)
             h=np.maximum(y,6+17*u)
-            lift=1.7+(7.2 if old else 2.81)*sin(2.92*t)+1.28*sin(8*t+j)-8*t**4
+            lift=1.7+7.2*sin(2.92*t)+1.28*sin(8*t+j)-8*t**4
             path=scalp(a,h,lift)
             path[:,1]=y
             path[:,0]*=1-.137*t**3
             path[:,2]-=11*t**4
-            c=np.array([.955,.929,.864])*rng.uniform(.66,1.49) if old else dark*rng.uniform(.76,3.62)
-            if not old:
-                path[:,0]+=sin(t*11+j)*t*1.6
-                path[:,2]+=cos(t*11+j)*t*1.6
-            obj.stroke(path,rng.uniform(1.21,2.88) if old else rng.uniform(.47,1.4),c)
-            obj.stroke(path+columns(2.4*sin(a),0,2.4*cos(a)),.65 if old else .44,c*1.35)
+            c=np.array([.955,.929,.864])*rng.uniform(.66,1.49)
+            obj.stroke(path,rng.uniform(1.21,2.88),c)
+            obj.stroke(path+columns(2.4*sin(a),0,2.4*cos(a)),.65,c*1.35)
         # Individual hairs leave the philtrum and splay down and out.
         for j in range(192):
             t=np.linspace(0,1,9)
@@ -344,10 +395,5 @@ def hair(obj,p,old,rng):
             y=54.8-6.7*f-2.1*f*f+rng.normal(0,1.3)-t*rng.uniform(8.5,13.9)
             lift=.28+4.5*sin(t*2.53)+rng.uniform(-.57,1.5)*t
             shade=dark*rng.uniform(.72,3.5)
-            if not old:
-                f=(j+.43)/192
-                a=s*(.008+.264*f+(.023+.045*f)*t+.005*sin(8*t+j))
-                y=50.6-4.41*f-3.5*f*f+rng.normal(0,.92)-t*rng.uniform(4.2,7.4)
-                lift=.47+2.2*sin(t*2.53)+rng.uniform(-.25,.64)*t
-            if old:shade+=rng.random()**3*np.array([.26,.21,.178])
-            obj.stroke(scalp(a,y,lift),rng.uniform(.56,1.15) if old else rng.uniform(.15,.44),shade,[0,0,1])
+            shade+=rng.random()**3*np.array([.26,.21,.178])
+            obj.stroke(scalp(a,y,lift),rng.uniform(.56,1.15),shade,[0,0,1])

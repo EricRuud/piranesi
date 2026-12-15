@@ -59,7 +59,7 @@ void main(){
    // The two seam weights are shared between thigh joints and pelvis.
    int base=uv.x>=14.?2:0;
    vec2 w=vec2(uv.x-12.-float(base),uv.y);
-   vec3 hip=vec3(.101,0.,0.);
+   vec3 hip=vec3(base==0?.086:.101,0.,0.);
    vec4 a=thighs[base],b=thighs[base+1];
    float fixedPart=1.-w.x-w.y;
    p=p*fixedPart+(jointTurn(p+hip,a)-hip)*w.x+(jointTurn(p-hip,b)+hip)*w.y;

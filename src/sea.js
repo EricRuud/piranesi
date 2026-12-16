@@ -2,6 +2,7 @@ import {circuit} from './rays.js'
 import {temporal} from './temporal.js'
 import {poolLight} from './highwater.js'
 import {roseLight} from './rose.js'
+import {prismAir} from './prism.js'
 import {shoalPath} from './ribcage.js'
 import {rise} from './vertical.js'
 import {inView} from './frame.js'
@@ -136,23 +137,23 @@ vec3 hallAir(vec3 base,vec3 ray,float end){
  clear+=2.3*smoothstep(68.,115.,end)*horizon;
  float highSun=sunlightAtHeight(eye);
  if(lantern>.5){
-    clear=pow(path*(.005+.006*overcast),1.64)+2.8*smoothstep(77.,101.,end)*horizon;
+    clear=pow(path*(.0047+.006*overcast),1.64)+1.94*smoothstep(72.,125.,end)*horizon;
     base+=.139*solarWhite()*(1.-highSun)*smoothstep(59.,83.,eye.y)*smoothstep(.33,.92,base.r);
  }
  vec3 distanceLight=mix(vec3(.892,.907,.91),vec3(.73,.818,.85),smoothstep(.08,2.2,rolling));
  // Keep the azure openings distinct from the white arcade. The actual
  // cloud belt is drawn over both by vapourAlong.
- distanceLight=mix(distanceLight,vec3(.21,.69,.99),highSun*(1.-.82*overcast));
+ distanceLight=mix(distanceLight,vec3(.215,.57,.86),highSun*(1.-.82*overcast));
  clear*=1.-.96*highSun*smoothstep(150.,177.,end);
  // Long views in the western courts need a continuous depth cue. The
  // sky itself has clear depth, so distant stone can fade independently.
  if(lantern>.5&&eye.x< -339.){
     float west=smoothstep(339.,407.,-eye.x);
     float stone=1.-step(.999999,texture2D(depthTex,uv0).r);
-    float range=pow(end*(.0041+.003*overcast),1.56);
+    float range=pow(end*(.0037+.003*overcast),1.66);
     float fade=smoothstep(166.,238.,end);
     clear=mix(clear,stone*(range+.96*fade)+.08*horizon,west);
-    distanceLight=mix(distanceLight,mix(vec3(.53,.76,.94),vec3(.943,.951,.961),slant),west*highSun);
+    distanceLight=mix(distanceLight,mix(vec3(.308,.544,.812),vec3(.931,.953,.987),slant),west*highSun);
  }
  distanceLight=mix(distanceLight,mix(vec3(.55,.56,.701),vec3(1.,.713,.49),slant),dusk()*highSun);
  float recess=1.-exp(-clear-rolling);
@@ -161,17 +162,22 @@ vec3 hallAir(vec3 base,vec3 ray,float end){
  vec3 fog=mix(vec3(.764,.844,.876),vec3(.515,.649,.681),lake);
  base=mix(base,fog,density);
  float sunPath=stepSize*(bands+glow*2.1)*(.011+.014*slant)*(1.-.77*overcast);
+ // Above the bank there are fewer suspended droplets. Preserve the
+ // silhouette of the far colonnade, except when looking into the sun.
+ sunPath*=mix(1.,.28+.43*slant+.18*dusk(),highSun);
  sunPath+=stepSize*(.036*windowLight+lake*.008*bands);
  vec3 light=solarWhite()*(1.-exp(-sunPath*1.22));
  return base+(1.-.84*base)*light;
 }
 ${roseLight}
+${prismAir}
 vec3 airTo(vec3 base,vec3 ray,float end,float grain){
  if(poolDepth>0.){
     float path=min(end,poolDepth/max(.001,ray.y));
     return mix(base*vec3(.47,.95,1.),vec3(.036,.31,.41),1.-exp(-.17*path));
  }
  vec3 air=lanternAir(hallAir(base,ray,end),ray,end,grain);
+ air=prismDust(air,ray,end);
  return vapourAlong(air,eye,ray,end,.29+.42*grain);
 }
 vec3 relativePoint(vec2 uv,float z){
@@ -243,7 +249,7 @@ ${wetStone}
 float contact(vec3 p,vec3 n,vec2 uv,float dist){
  vec2 size=vec2(textureSize(depthTex,0));
  vec2 r=vec2(.496,.868);
- float radius=clamp(dist*.075,.27,1.35);
+ float radius=clamp(dist*.075,.27,1.35+lantern*1.42);
  float stride=clamp(size.y*.6*radius/dist,4.,47.);
  float ao=0.;
  for(int j=0;j<10;j++){
@@ -258,7 +264,7 @@ float contact(vec3 p,vec3 n,vec2 uv,float dist){
  }
  float proximity=(1.-smoothstep(2.47,5.93,dist));
  float shade=min(.31+proximity*.17,ao*(.113+proximity*.082));
- return (1.-shade*(1.-smoothstep(17.,39.,dist)))*grounding(p,n,uv,dist);
+ return (1.-shade*(1.-smoothstep(17.+lantern*23.,39.+lantern*37.,dist)))*grounding(p,n,uv,dist);
 }
 float spume(vec2 q,float clock,float gradient){
  vec3 dis=water(q*1.52,clock*.53).rgb;
@@ -378,6 +384,29 @@ vec3 softEdge(vec3 base,vec2 uv){
  return mix(base,y<lo||y>hi?narrow:wide,.71);
 }
 ${poolLight}
+// The tag is written only for carved marble above the last ink line.
+// Diffuse a small fraction of incident light beneath the stone. Collect
+// two scales in one spiral and reject taps across gaps between fingers,
+// over the edge of a plinth or on the other side of a doorway.
+vec3 marbleScatter(vec3 base,vec2 uv,float z,float footprint){
+ float reach=min(5.,.065/max(.0001,footprint));
+ if(reach<.5)return base;
+ vec2 delta=vec2(.892,.452);
+ vec2 pixel=1./vec2(textureSize(viewTex,0));
+ float weight=1.;
+ vec3 field=base;
+ for(int j=0;j<8;j++){
+    delta=mat2(-.73737,.67549,-.67549,-.73737)*delta;
+    float t=(float(j)+.5)/8.;
+    vec2 q=uv+pixel*delta*(.75+reach*t*t);
+    vec4 tap=textureLod(viewTex,q,0.);
+    float gap=abs(textureLod(depthTex,q,0.).r-z)/max(1.e-6,1.-z);
+    float w=(1.-.71*t)*(1.-smoothstep(.004,.041,gap));
+    w*=1.-smoothstep(.0007,.0028,abs(tap.a-2./255.));
+    field+=tap.rgb*w;weight+=w;
+ }
+ return mix(base,field/weight,.32*smoothstep(.5,2.2,reach));
+}
 vec3 diffusion(vec2 uv){
  // Two broad kernels in the same mip pyramid approximate light scattered
  // inside the eye. Keep the very dark passages of the House dark.
@@ -403,6 +432,7 @@ void main(){
  float clock=time*(1.-.57*lake);
  vec3 right=normalize(dFdx(r)),up=normalize(dFdy(r));
  float pixelAngle=length(dFdy(r));
+ if(abs(plate.a-2./255.)<.001)color=marbleScatter(scene,uv,sceneZ,distToScene*pixelAngle);
  vec4 raised;
  float top=highPoolHit(r,distToScene,raised);
  if(top>0.){
@@ -415,9 +445,27 @@ void main(){
  float amplitude=mix(.94+surge*1.24,.23,lake);
  float cameraHeight=level<=-8.?99.:eye.y-level;
  float localHeight=cameraHeight-bore(eye.xz);
- vec3 plane=cross(dFdx(delta),dFdy(delta));
- if(distToScene<39.&&dot(plane,plane)>1.e-15&&p.y>level-.015){
-   color*=contact(p,normalize(plane),uv,distToScene);
+ vec3 dx=dFdx(delta),dy=dFdy(delta);
+ vec3 plane=cross(dx,dy);
+ if(distToScene<39.+lantern*37.&&p.y>level-.015){
+   // A 2x2 derivative spanning a silhouette points at the background.
+   // Reconstruct from the nearer side at those boundaries only.
+   vec2 px=1./vec2(textureSize(depthTex,0));
+   float threshold=4.*distToScene*pixelAngle;
+   if(dot(dx,dx)>threshold*threshold){
+      vec2 s=vec2(px.x,0.);
+      vec3 a=delta-relativePoint(uv-s,textureLod(depthTex,uv-s,0.).r);
+      vec3 b=relativePoint(uv+s,textureLod(depthTex,uv+s,0.).r)-delta;
+      dx=dot(a,a)<dot(b,b)?a:b;
+   }
+   if(dot(dy,dy)>threshold*threshold){
+      vec2 s=vec2(0.,px.y);
+      vec3 a=delta-relativePoint(uv-s,textureLod(depthTex,uv-s,0.).r);
+      vec3 b=relativePoint(uv+s,textureLod(depthTex,uv+s,0.).r)-delta;
+      dy=dot(a,a)<dot(b,b)?a:b;
+   }
+   plane=cross(dx,dy);
+   if(dot(plane,plane)>1.e-15)color*=contact(p,normalize(plane),uv,distToScene);
  }
  if(damp>.001&&distToScene<37.&&r.y<0.){
     float tag=texelFetch(viewTex,ivec2(gl_FragCoord.xy),0).a;
@@ -842,7 +890,7 @@ void main(){
    ink=1.-sunlightAtHeight(p);
    printed=printPlate(uv,color,plate.a,sceneZ,distToScene,grain);
    if(ink>=1.){
-     gl_FragColor=vec4(airTo(printed,r,airDistance,grain),1.);return;
+     gl_FragColor=vec4(airTo(printed,r,airDistance,grain),.53);return;
    }
  }
  vec3 gleam=diffusion(uv);
@@ -951,7 +999,7 @@ export function sea(renderer,scene,cam,space){
      original.length=mirrored.length=hidden.length=0
    }
  }
- function draw(tide,h){
+ function draw(tide,h,plate=null){
    const phase=U.phase.value,field=space?.flood(phase)
    falls?.update(h,phase,U.time.value,field)
    river?.update(h,phase,U.time.value,field)
@@ -972,8 +1020,10 @@ export function sea(renderer,scene,cam,space){
    const reflect=needsReflection(cam,tide,h,field)
    const centre=h?new T.Vector3(h.x*span,8+h.storey*rise,h.z*span):cam.position
    inView(scene,centre,cam,U,bounds,()=>{
-     if(accumulate)history.expose(cam,U,target=>expose(tide,reflect,target))
-     else expose(tide,reflect,null)
+     // A film exposure collects independent subframes into its own
+     // target. Never feed those back into the gameplay history.
+     if(accumulate&&!plate)history.expose(cam,U,target=>expose(tide,reflect,target))
+     else expose(tide,reflect,plate)
    })
  }
  function expose(tide,reflect,target){

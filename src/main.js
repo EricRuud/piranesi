@@ -1,6 +1,6 @@
 import {bindAlbum} from './excursions.js'
 import {dial} from './grand.js'
-import {westFrame,westDuration} from './westward.js'
+import {westFrame,westDuration,cuts} from './westward.js'
 import {provisions,refuge} from './provisions.js'
 import {waterAt} from './river.js'
 import {openSketchbook} from './sketchbook.js'
@@ -24,7 +24,7 @@ import {folio} from './folio.js'
 import {walk,chapter,focus,length as walkDuration} from './walk.js'
 import {ambience} from './sound.js'
 import * as T from '../vendor/three.module.min.js'
-import {at,hall,atlas,cycle,span,tide,localTide,sideStair} from './atlas.js'
+import {at,hall,atlas,cycle,span,tide,localTide,sideStair,throughArch} from './atlas.js'
 import {world} from './house.js'
 import {life} from './life.js'
 import {lightField,setupLight,uniforms as U} from './light.js'
@@ -275,6 +275,7 @@ function endTour(restore=false){
  if(!tour)return
  shadowDirty=true
  if(restore){
+    if(tour.west)setEvening(tour.evening)
     if(h!==tour.h||hatched!==tour.hatched)enter(tour.h,tour.hatched)
     p.copy(tour.position)
     if(tour.walking){
@@ -287,6 +288,7 @@ function endTour(restore=false){
     afloat=false
     deck=p.y
  }
+ space.prepare(null)
  tour=null
  $('tour').setAttribute('aria-pressed','false')
  $('tourIcon').setAttribute('d','M6 4l13 8-13 8z')
@@ -297,7 +299,8 @@ function toggleTour(west=false){
  hideSpeech()
  if(tour){endTour(true);return}
  key.clear()
- tour={west,walking:walker.active,elapsed:0,position:p.clone(),phase,time,yaw,pitch,deck,afloat,h,hatched}
+ tour={west,walking:walker.active,elapsed:0,position:p.clone(),phase,time,yaw,pitch,deck,afloat,h,hatched,
+    evening:U.sun.value.y<.5}
  follow(false)
  $('tour').setAttribute('aria-pressed','true')
  $('tourIcon').setAttribute('d','M6 6h12v12H6z')
@@ -309,7 +312,11 @@ function visit(dt){
  const [index,x,y,z,angle,bearing,level,t]=frame?frame.args:walk(tour.elapsed)
  if(frame){
     if(tour.cut!==frame.index){
+       if((U.sun.value.y<.5)!==frame.evening)setEvening(frame.evening)
+       water.reset()
        tour.cut=frame.index;enter(hall(...index))
+       const next=cuts[frame.index+1]
+       tour.next=next?hall(...westFrame(next.at).args[0]):tour.h
     }
     tour.lamp=frame.lamp
  }else{
@@ -789,6 +796,23 @@ async function init(){
    endTour()
    sceneLink()
  }
+ // A western vault can introduce hundreds of instances and several
+ // new materials in a single cut. Compile those variants while the
+ // previous room is on screen, without adding them to its shadow map.
+ const programs=new Set()
+ const parallel=renderer.compileAsync&&renderer.extensions?.has('KHR_parallel_shader_compile')
+ // On a direct link into a tour the traveller is hidden immediately.
+ // Include the return view in the loading screen's compilation work.
+ if(parallel&&tour?.west)await renderer.compileAsync(scene,cam)
+ function prime(group){
+   group.traverse(obj=>{
+      if(!obj.isMesh)return
+      const key=obj.material.id+':'+!!obj.instanceMatrix+':'+!!obj.instanceColor
+      if(programs.has(key))return
+      programs.add(key)
+      renderer.compileAsync(obj,cam,scene).catch(e=>{programs.delete(key);console.warn(e)})
+   })
+ }
  let last=performance.now(),frame=0,average=.017,spare=0
  function render(now){
    // The first RAF timestamp can predate startup when the loader finishes
@@ -842,6 +866,13 @@ async function init(){
    audio?.update(w,p,h,time,yaw,phase,air,space.flood(phase))
    lastWater=w
    water.draw(w,h)
+   // Allow the current view to settle first. On foot, prepare only
+   // the next visible opening and abandon it when the walker turns.
+   if(performance.now()-now<12){
+      const next=tour?.west?tour.next:walker.active&&vertical(h)?
+          throughArch(h,walker.foot,()=>7)?.next:null
+      space.prepare(next,parallel?prime:null)
+   }
    if(frame++%5===0)refresh(w)
    requestAnimationFrame(render)
  }

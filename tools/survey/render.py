@@ -182,9 +182,6 @@ for frame,data in enumerate(shared['frames']):
   matrix=np.array(data['projection']).reshape(4,4)
   inverse=np.linalg.inv(matrix)
   clip=np.array(data['view']).reshape(4,4)@matrix
-  jitter=aa['samples'][frame%len(aa['samples'])]
-  matrix[2,:2]+=2*np.array(jitter)/[W,H]
-  data['projection']=matrix.ravel()
  for unit,tex,key in [(7,neighbor,'farFlow'),(8,flowMap,'flow')]:
   call('ActiveTexture',33984+unit)
   call('BindTexture',3553,tex)
@@ -255,7 +252,7 @@ for frame,data in enumerate(shared['frames']):
   u('depthTex',6)
   u('previousClip',(np.linalg.inv(clip)@last).ravel())
   u('reciprocal',inverse[2:4,3])
-  u('memory',min(.81,frame/(frame+1)))
+  u('memory',min(aa['maximumHistory'],frame/(frame+1)))
   call('DrawArrays',4,0,3)
   call('BindFramebuffer',36160,0)
   prog=display

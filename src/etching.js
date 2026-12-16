@@ -23,7 +23,7 @@ const cuts=`
 // Consequently changes of line spacing don't also change the exposure.
 float incision(float x,float dx,float width){
  float d=abs(fract(x+.5)-.5);
- float a=max(.024,dx*.65);
+ float a=max(.024,dx*.73);
  float r=width*.5;
  float area=clamp((r-d+a)/(2.*a),0.,1.)-clamp((a-r-d)/(2.*a),0.,1.);
  return (area-width)*(1.-smoothstep(.294,.51,dx));
@@ -45,7 +45,7 @@ float cutLine(float x,float dx,float width,float offset){
 }
 float ruling(float t,float width,float pitch,float irregular){
  float fp=max(.000001,length(vec2(dFdx(t),dFdy(t))));
- float power=-log2(fp*pitch*PLATE_SCALE);
+ float power=-log2(fp*(pitch+.44)*PLATE_SCALE);
  // Avoid arbitrarily fine rulings where the projected gradient
  // vanishes momentarily on a curving limb.
  power=min(8.,power);
@@ -54,7 +54,7 @@ float ruling(float t,float width,float pitch,float irregular){
  float blend=smoothstep(.09,.91,fract(power));
  float first=cutLine(x,dx,width,irregular);
  float second=cutLine(2.*x,2.*dx,width,irregular);
- return mix(first,second,blend)*inversesqrt(1.-1.54*blend*(1.-blend));
+ return mix(first,second,blend)*inversesqrt(1.-1.32*blend*(1.-blend));
 }
 float cutPlate(vec3 lit,vec3 normal,vec3 grain,float fog){
  if(engraved<.5||mirror>.5)return 1.;
@@ -180,7 +180,19 @@ vec3 printPlate(vec2 uv,vec3 color,float mark,float z,float dist,float grit){
  tone=mix(tone,.087+.96*pow(key,.69),night);
  float border=(.462*edge+.316*silhouette)*(.82+.34*grit);
  float burr=clamp((light-l-.024)*2.16,0.,.36);
- float stroke=clamp((mark-.5)*(.98+.4*grit),-.38,.61);
+ // A narrow nib deposits a little ink on adjoining fibres. Filter
+ // coverage before the contrast curve. Stop at the outline of the
+ // subject so the sky and the unprinted sea never bleed into paper.
+ float spread=0.;
+ if(mark>=.035){
+   vec4 adjacent=vec4(textureLod(viewTex,uv-dx,0.).a,textureLod(viewTex,uv+dx,0.).a,
+                     textureLod(viewTex,uv-dy,0.).a,textureLod(viewTex,uv+dy,0.).a);
+   vec4 same=step(vec4(.035),adjacent);
+   vec4 gap=abs(vec4(west,east,south,north)-z);
+   same*=1.-smoothstep(vec4(.023),vec4(.11),gap/max(.000001,1.-z));
+   spread=dot(same,adjacent-mark)*.076;
+ }
+ float stroke=clamp((mark+spread-.5)*(1.044+.266*grit),-.38,.61);
  float fibre=.043*(grit-.5)+.024*(noise(gl_FragCoord.xy*.41)-.5);
  float white=clamp(tone-stroke-fade*(border+burr)+fibre,0.,1.);
  if(mark<.035){

@@ -49,9 +49,10 @@ test('the western waterline and current are continuous at internal and exterior 
 test('the guided visit follows the local water and keeps a finite view on either side of every cut',()=>{
  for(const [i,shot] of cuts.entries()){
     for(let j=0;j<shot.seconds*24;j++){
-       const {index,lamp,args}=westFrame(shot.at+j/24)
+       const {index,lamp,args,evening}=westFrame(shot.at+j/24)
        assert.equal(i,index)
        assert.equal(lamp,shot.effect==='lamp')
+       assert.equal(evening,shot.effect==='evening')
        assert.ok(args.slice(1).every(Number.isFinite))
        if(shot.effect==='float'){
           const [room,x,y,z,,,phase]=args

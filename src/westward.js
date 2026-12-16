@@ -28,7 +28,12 @@ const chapters=[
  ['The rose of the afternoon',[-32,-5,7],9,35,47,[[.1,85.32,10],[.03,86,-9],[.4,88,-21]],[[1,106,-64],[15.8,115,-60]]],
  ['The coloured floor',[-32,-6,7],7,44,56,[[-6,96,10],[-1,95,10],[4,87,5]],[[0,84,0],[.1,84,0]]],
  ['Six turns',[-39,-6,7],10,19,9,[[-2,85.7,16],[-7,86,13],[-12,91,6]],[[7,92,4],[-3,96,0]]],
- ['The ring of hours',[-39,-6,18],8,29,2,[[0,217.74,9.58],[1,219,8],[1.6,222,5]],[[.6,178,0],[9,96,-3]]]
+ ['The ring of hours',[-39,-6,18],8,29,2,[[0,217.74,9.58],[1,219,8],[1.6,222,5]],[[.6,178,0],[9,96,-3]]],
+ // Match the hole at the foot of the lens to the one overhead. The
+ // last light enters from the west and carries back to the first gate.
+ ['Through the crown',[-53,-6,7],9,40,13,[[4,88,21],[1.2,90,8],[-1,96,1]],[[0,133,0],[-16,141,-1]],'evening'],
+ ['The shadow of a wing',[-3,-7,22],7,45,16,[[.3,266.3,4],[-6,267.2,5],[-12.1,269,3]], [[-9,270.2,-9],[-9,276,-7]],'evening'],
+ ['The last door',[-8,-6,7],11,58,20,[[7,85.46,.16],[-11,85.74,.24],[-22.16,86.15,.74]],[[-26,85.98,-.8],[-134,99,-21]],'evening']
 
 ]
 export const westDuration=chapters.reduce((a,c)=>a+c[2],0)
@@ -48,5 +53,5 @@ export function westFrame(seconds){
  const point={x:room[0]*span+x,z:room[1]*span+z,y}
  const height=y+(effect==='float'?localTide(phase,hall(...room),point).height:0)
  const pitch=Math.atan2(b-height,Math.hypot(a-x,c-z)),yaw=Math.atan2(x-a,z-c)
- return {title,index,lamp:effect==='lamp',args:[room,x,height,z,pitch,yaw,phase,wind+elapsed]}
+ return {title,index,lamp:effect==='lamp',evening:effect==='evening',args:[room,x,height,z,pitch,yaw,phase,wind+elapsed]}
 }

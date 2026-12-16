@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../vendor/three.module.min.js'
-import {temporal,samples} from '../src/temporal.js'
+import {temporal} from '../src/temporal.js'
 
 function fixture(){
  const cam=new T.PerspectiveCamera(52,16/9,.065,245)
@@ -29,16 +29,12 @@ function fixture(){
  const draw=()=>history.expose(cam,U,frame=>{
     assert.equal(frame.width,1280)
     assert.equal(frame.height,720)
-    assert.ok(cam.projectionMatrix.elements[8]!==0)
+    assert.equal(cam.projectionMatrix.elements[8],0)
  })
  return {cam,U,history,render,draw}
 }
 
-test('adjacent samples cancel, reproject static stone in distant bays and keep the gameplay lens intact',()=>{
- for(let i=0;i<samples.length;i+=2)for(const j of [0,1]){
-    assert.equal(samples[i][j]+samples[i+1][j],0)
-    assert.ok(Math.abs(samples[i][j])<.5)
- }
+test('reproject static stone in distant bays and keep the gameplay lens intact',()=>{
  const {cam,render,draw}=fixture()
  cam.position.set(-14057.8,19053.56,-288)
  const stone=cam.position.clone().add(new T.Vector3(.37,1.44,-6.48))

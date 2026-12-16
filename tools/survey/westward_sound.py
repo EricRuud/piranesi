@@ -186,6 +186,28 @@ if long_cut:
     ring(low+.058,73.416,.082,-.37,10.3)
     ring(hours+.018,110,.064,.11,8,.29)
     gull(hours+1.7,-.53,578)
+    if 'Through the crown' in at:
+        crown=at['Through the crown']
+        wing=at['The shadow of a wing']
+        home=at['The last door']
+        # Climb the overtones of the weight into the open roof. Small
+        # differences in tuning let them beat gently against each other.
+        for j,partial in enumerate([1,2,3,4,6,8]):
+            pan=.63*np.cos(j*2.25)
+            ring(crown-.74+1.32*j,73.416*partial,.062-.006*j,pan,11,.48)
+            ring(crown+.1+1.32*j,73.51*partial,.025-.003*j,-pan,9,.52)
+        gull(wing-.19,.64,584)
+        gull(wing+2.74,-.56,523)
+        for j in range(8):
+            flutter(wing+.34+j*.238,.48,184,2560,.021,.75-.19*j)
+        # A last turn of the clock, then back to the note first heard
+        # underwater. Leave enough air after it for the sunset to fade.
+        ring(wing+4.95,440,.026,-.31,5)
+        ring(wing+5.14,293.66,.031,.48,5.9)
+        for j,hz in enumerate([73.416,110,220,293.66,440,587.33]):
+            ring(home+.21+.78*j,hz,.086-.011*j,.53*np.sin(j*2.13),11,.27)
+        flutter(home+2.4,7.89,92,498,.023,-.47)
+        flutter(home+3.7,6.81,168,1181,.012,.5)
 
 for ch in range(2):
     # Specular reflections off three successive walls followed by a

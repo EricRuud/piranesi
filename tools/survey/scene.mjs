@@ -10,7 +10,7 @@ import {traversal} from '../../src/traversal.js'
 import {size as basinSize} from '../../src/basin.js'
 import {weather} from '../../src/vapour.js'
 import {eveningAxis} from '../../src/rose.js'
-import {resolveGLSL,displayGLSL,samples} from '../../src/temporal.js'
+import {resolveGLSL,displayGLSL,maximumHistory} from '../../src/temporal.js'
 import {focus} from '../../src/walk.js'
 import {outsidePass} from '../../src/sea.js'
 // Serialize the actual Three.js geometry and shaders for a noninteractive render.
@@ -51,7 +51,7 @@ function attribute(attr,count=attr?.count){
 }
 const shots=viewName==='sequence'?JSON.parse(fs.readFileSync(join(dir,'queue.json'))):[{args:views[viewName]||args.map(Number),file:process.env.SURVEY_OUT}]
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
-const common={geoms:{},mats:{},frames:[],temporal:{resolveGLSL,displayGLSL,samples}}
+const common={geoms:{},mats:{},frames:[],temporal:{resolveGLSL,displayGLSL,maximumHistory}}
 const l=life(scene)
 const cast=process.env.SURVEY_CAST
 const kit=provisions({})

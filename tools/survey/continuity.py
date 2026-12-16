@@ -43,6 +43,6 @@ for name,seq,width in sequences():
     diff=np.array(motion)
     local=np.array([np.median(diff[max(0,j-6):j+7]) for j in range(len(diff))])
     outliers=np.where((diff>np.maximum(5,local*2.41))|(diff<.01))[0]
-    print(name,len(seq),'frames · median %.3f · max %.3f at'%(med,max(motion)),seq[mx+1]['file'],'· outliers',[seq[i+1]['file'] for i in outliers][:9])
+    print(name,len(seq),'frames · median %.3f · max %.3f at'%(med,max(motion)),seq[mx+1]['file'],'· outliers',[seq[i+1]['file'] for i in outliers][:9],flush=True)
     if final:assert min(motion)>.01
 if final:assert ids==list(range(len(ids)))

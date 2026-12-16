@@ -567,7 +567,12 @@ void main(){
  #ifdef STATUE
  stone=wt.x*texture2D(marble,P.zy*.24).rgb+wt.y*texture2D(marble,P.xz*.24).rgb+wt.z*texture2D(marble,P.xy*.24).rgb;
  stone=mix(stone,vec3(.81),.57);
-
+ #endif
+ #if defined(STONE) || defined(STATUE)
+ // A pixel covering several normal directions receives a broader,
+ // weaker reflection. Measure the footprint before any divergent work.
+ vec3 slopeX=dFdx(n),slopeY=dFdy(n);
+ float normalVariance=min(.36,.21*(dot(slopeX,slopeX)+dot(slopeY,slopeY)));
  #endif
  vec3 albedo=tint;
  #ifdef STATUE
@@ -854,6 +859,13 @@ void main(){
     float velvet=pow(1.-min(1.,abs(dot(n,ray))),2.);
     color+=vec3(.082,.107,.158)*gloss+vec3(.061,.082,.09)*velvet;
     color+=albedo*(.21+.19*max(0.,n.y));
+ }
+ // A pale breast against a dark sea needs a half-tone beneath the
+ // white shoulder. Preserve the turn of the neck in the ink print.
+ if(engraved>.5&&mirror<.5&&daylight<1.){
+    float value=dot(color,vec3(.257,.655,.088));
+    float turn=.82+.32*max(0.,dot(n,normalize(vec3(-.48,.76,.45))));
+    color*=mix(turn/(.86+1.61*value),1.,daylight);
  }
  #endif
  #ifdef FISH
@@ -1239,9 +1251,9 @@ void main(){
    float skyward=.5+.5*n.y;
    float west=.5+.5*dot(n,vec3(-.79,.24,.56));
    float beam=d*lit*(.64+.36*cloudSun(P))*(1.-.71*overcast);
-   vec3 vault=mix(vec3(.202,.216,.253),vec3(.536,.606,.711),skyward);
+   vec3 vault=mix(vec3(.152,.179,.222),vec3(.542,.597,.721),skyward);
    vault*=1.-.32*dusk()-.22*overcast;
-   vec3 bounce=vec3(.198,.206,.214)*west;
+   vec3 bounce=vec3(.169,.175,.186)*west;
    vec3 sunbeam=solarWhite()*beam*1.032;
    vec3 marble=albedo*(vault+bounce+sunbeam);
    #ifdef STATUE
@@ -1249,15 +1261,20 @@ void main(){
    // into a curl or an eyelid. Only the sunward rim transmits sunlight.
    float chalk=.064+1.014*valueStone;
    float rim=pow(1.-min(1.,abs(dot(n,ray))),3.);
-   float face=max(dot(n,normalize(vec3(.76,.31,.57))),0.);
+   float face=max(dot(n,normalize(vec3(.84,.24,.48))),0.);
    float through=smoothstep(.0,.8,dot(ray,sun))*lit*(1.-overcast);
-   marble=chalk*(.88*vault+.78*bounce+.86*sunbeam+vec3(.316*face));
+   marble=chalk*(.89*vault+.73*bounce+.92*sunbeam+vec3(.37*face));
    marble+=rim*(vec3(.12+.21*face)+.45*through*solarWhite());
+   float lobe=1./(1.+42.*normalVariance);
+   float glint=pow(max(0.,dot(n,normalize(sun-ray))),42.*lobe)*lobe;
+   marble+=solarWhite()*.39*glint*beam;
+   marble+=vec3(.071,.081,.094)*chalk*(1.-.71*overcast);
    #elif defined(STONE)
    // A polished return on mouldings distinguishes them from rough cuts
    // in the same stone. The old material index selects finish alone.
    float polish=smoothstep(.29,.41,tint.r-tint.b);
-   float flash=pow(max(0.,dot(n,normalize(sun-ray))),24.)*lit;
+   float gloss=1./(1.+24.*normalVariance);
+   float flash=pow(max(0.,dot(n,normalize(sun-ray))),24.*gloss)*lit*gloss;
    marble+=polish*(.28*(vault+bounce+sunbeam)+.47*flash*solarWhite());
    #endif
    #if defined(PAVEMENT) || defined(STONE) || defined(STATUE)
@@ -1344,6 +1361,9 @@ void main(){
  #ifdef PAVEMENT
  if(damp>.001&&n.y>.96&&P.y>44.&&daylight>.99&&mirror<.5)mark=4./255.;
  #endif
+ #ifdef STATUE
+ if(daylight>=1.&&mirror<.5)mark=2./255.;
+ #endif
  gl_FragColor=vec4(color,mark);
 }`
 export async function setupLight(scene){
@@ -1384,7 +1404,7 @@ export async function setupLight(scene){
       c*=1.-lake*.371;
       c=mix(haze(r),c,smoothstep(.04,.62,r.y));
       float high=sunlightAtHeight(cameraPosition)*(1.-.75*overcast);
-      vec3 blue=mix(vec3(.32,.83,1.),vec3(.045,.29,.82),smoothstep(-.16,.82,r.y));
+      vec3 blue=mix(vec3(.292,.72,.986),vec3(.048,.238,.669),smoothstep(-.16,.82,r.y));
       float cloudWhite=smoothstep(.57,.94,c.r)*smoothstep(.13,.53,r.y);
       // Seen from the high bridges the clouds are also below the horizon.
       float below=1.-smoothstep(-.48,.14,r.y);

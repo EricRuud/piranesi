@@ -3,12 +3,9 @@
 // this also works without floating-point colour attachments.
 import * as T from '../vendor/three.module.min.js'
 
-// Centred pairs. The sum of each two-frame exposure is on the pixel
-// centre. Short cycles suit cameras which move a long way between frames.
-export const samples=[
- [-.375,-.125],[.375,.125],[.125,-.375],[-.125,.375],
- [.375,-.125],[-.375,.125],[-.125,-.375],[.125,.375]
-]
+// Use the natural subpixel displacement of a moving camera. A synthetic
+// offset can move a whole family of etched lines on an otherwise still wall.
+export const maximumHistory=.72
 
 const vertexShader=`
  varying vec2 uv0;
@@ -56,8 +53,7 @@ export const resolveGLSL=`
     float code=ndc>=1.?0.:encode(depth);
     gl_FragColor=vec4(now.rgb,code);
     if(memory<=0.)return;
-    // The matrix maps unjittered clip positions. Jitter only affects
-    // the new observation. Including it here would undo the sampling.
+    // Reproject each visible point to its previous position on screen.
     vec4 back=previousClip*vec4(uv*2.-1.,ndc,1.);
     if(back.w<=.0)return;
     vec2 old=.5+.5*back.xy/back.w;
@@ -69,7 +65,11 @@ export const resolveGLSL=`
     // Across a depth boundary the four-tap depth may describe neither
     // surface. Confirm against the nearest actual sample before rejecting.
     if(gap>.0039)gap=min(gap,abs(expected-texelFetch(history,ivec2(old/pixel),0).a));
-    float confidence=1.-smoothstep(.004,.017,gap);
+    // At a slow pan the same narrow railing may cover opposite sides
+    // of a pixel on adjacent frames. Resolve this fractional coverage
+    // within the current colour bounds. Reject depth jumps on quick turns.
+    float speed=length((old-uv)/pixel);
+    float confidence=1.-(.28+.72*smoothstep(1.,5.,speed))*smoothstep(.004,.017,gap);
     if(confidence<=0.)return;
     // Compute a variance box in a luminance / opponent-colour basis.
     // Contract the history along one ray to avoid false colours around
@@ -92,7 +92,6 @@ export const resolveGLSL=`
     vec3 limit=abs(delta)/extent;
     float peak=max(1.,max(limit.x,max(limit.y,limit.z)));
     vec3 stable=mid+delta/peak;
-    float speed=length((old-uv)/pixel);
     // Moving water and rain have no reliable opaque surface velocity.
     // Also shorten the exposure on a fast turn or a changing silhouette.
     float weight=memory*confidence*mix(.34,1.,now.a);
@@ -111,7 +110,7 @@ export const displayGLSL=`
             +texture2D(resolved,uv0+vec2(0.,px.y)).rgb+texture2D(resolved,uv0-vec2(0.,px.y)).rgb;
    // Give a soft plane back a fraction of the contrast lost to repeated
    // bilinear reconstruction. Bound the gain on ink, railings and sky.
-   gl_FragColor=vec4(c+clamp((c-.25*axis)*.29,vec3(-.027),vec3(.027)),1.);
+   gl_FragColor=vec4(c+clamp((c-.25*axis)*.18,vec3(-.027),vec3(.027)),1.);
  }
 `
 
@@ -132,8 +131,8 @@ export function temporal(renderer,depth,camera){
     present:{value:frame.texture},depthTex:{value:depth},previousClip:{value:previousClip},
     history,reciprocal:{value:reciprocal},memory})
  const display=pass(geometry,displayGLSL,{resolved})
- const prior=new T.Matrix4(),clip=new T.Matrix4(),inverse=new T.Matrix4()
- const projection=new T.Matrix4(),rotation=new T.Quaternion(),position=new T.Vector3()
+ const prior=new T.Matrix4(),clip=new T.Matrix4()
+ const rotation=new T.Quaternion(),position=new T.Vector3()
  let age=0,lastFov,lastTime,lastPhase,lastStyle
  function reset(){age=0}
  function resize(w,h){
@@ -146,21 +145,16 @@ export function temporal(renderer,depth,camera){
     if(age&&(cam.fov!==lastFov||position.distanceToSquared(cam.position)>4||
        rotation.angleTo(cam.quaternion)>.24||time<lastTime||time-lastTime>.15||
        Math.abs(phase-lastPhase)>.3||lastStyle!==style))reset()
-    projection.copy(cam.projectionMatrix)
-    inverse.copy(cam.projectionMatrixInverse)
-    clip.multiplyMatrices(projection,cam.matrixWorldInverse)
+    const inverse=cam.projectionMatrixInverse
+    clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     // Compose in JS double precision before uploading. Two nearly equal
     // large world coordinates never have to be subtracted in the shader.
     previousClip.copy(clip).invert().premultiply(prior)
     reciprocal.set(inverse.elements[11],inverse.elements[15])
-    const [x,y]=samples[age%samples.length]
-    cam.projectionMatrix.elements[8]+=2*x/frame.width
-    cam.projectionMatrix.elements[9]+=2*y/frame.height
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
     try{
        draw(frame)
        history.value=read.texture
-       memory.value=Math.min(.81,age/(age+1))
+       memory.value=Math.min(maximumHistory,age/(age+1))
        renderer.setRenderTarget(write);renderer.render(accumulate,camera)
        resolved.value=write.texture
        renderer.setRenderTarget(null);renderer.render(display,camera)
@@ -169,8 +163,6 @@ export function temporal(renderer,depth,camera){
        lastTime=time;lastPhase=phase;lastStyle=style;lastFov=cam.fov
        age++
     }finally{
-       cam.projectionMatrix.copy(projection)
-       cam.projectionMatrixInverse.copy(inverse)
        renderer.setRenderTarget(null)
     }
  }

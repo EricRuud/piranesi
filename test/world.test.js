@@ -2645,6 +2645,65 @@ test('back away from the Ring of Hours to take the south stair down',async()=>{
  assert.ok(walker.foot.y<215)
 })
 
+test('preparing the next court keeps the current one intact and retires a cancelled approach',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ const start=hall(-3,-7,22),target=hall(-8,-6,7)
+ space.enter(start)
+ const children=scene.children.slice(),blocks=space.blocks()
+ const warm=[]
+ let retired=0,instances=0
+ const live=new Set()
+ function stage(group){
+   warm.push(group)
+   assert.equal(group.parent,null)
+   group.traverse(o=>{
+      if(o.isInstancedMesh){
+         instances++
+         live.add(o)
+         o.addEventListener('dispose',()=>{retired++;assert.ok(live.delete(o))})
+      }
+   })
+ }
+ for(let i=0;i<9;i++)assert.equal(space.prepare(target,stage),false)
+ assert.equal(warm.length,9)
+ assert.ok(instances>0)
+ assert.equal(retired,0)
+ assert.equal(space.blocks(),blocks)
+ assert.deepEqual(scene.children,children)
+ space.prepare(null)
+ assert.equal(retired,instances)
+ warm.length=0
+ for(let j=0;!space.prepare(target,stage);j++)assert.ok(j<100)
+ assert.ok(warm.length>20)
+ assert.deepEqual(scene.children,children)
+ const previous=retired
+ space.enter(target)
+ for(const group of warm)assert.equal(group.parent,scene)
+ assert.equal(retired,previous)
+ // A change of floor while preparing the same address cannot attach
+ // models from the wrong storey, even if the next visit is immediate.
+ const stale=[]
+ for(let j=0;j<8;j++)space.prepare(hall(-18,-6,7),g=>stale.push(g))
+ space.enter(hall(-18,-6,20))
+ assert.ok(stale.length)
+ assert.ok(stale.every(g=>!g.parent))
+ // Both five-bay footprints still need the bay between them.
+ // Every surviving old instance must still belong to the live scene.
+ const attached=new Set()
+ scene.traverse(o=>attached.add(o))
+ for(const o of live)assert.ok(attached.has(o))
+ assert.equal(retired+live.size,instances)
+ // The rib vault directly below the whale shares its footprint but
+ // is over forty storeys away. Prepare the buried layers off stage.
+ const deep=[],below=hall(-18,-6,-23)
+ for(let j=0;!space.prepare(below,g=>deep.push(g));j++)assert.ok(j<100)
+ assert.ok(deep.length>20&&deep.every(g=>!g.parent))
+ space.enter(below)
+ assert.ok(deep.every(g=>g.parent===scene))
+ space.enter(start)
+ assert.equal(retired,instances)
+})
+
 test('a western neighbour changes detail in place without discarding the entire tower',()=>{
  const scene=new T.Scene(),space=world(scene)
  function inspect(x,n){

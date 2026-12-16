@@ -66,7 +66,9 @@ The Field Guide offers 47 walks. Ten of them begin around this nave.
 
 ## Beyond the lakes
 
-Press **Shift + V** for [Westward](http://127.0.0.1:3000/#Westward), a second guided visit. **V** returns you to your starting place. Move to take over the camera. All the walks below are available individually in **? → Walks in the House**. Choose **Illustrated index of walks** to browse seven groups of pictures. Pick a scene to read about the route, then **Begin** to set out. Browsing keeps the last walk available for **Shift + R**.
+Press **Shift + V** for [Westward](http://127.0.0.1:3000/#Westward). The journey takes just under four minutes. It starts on a returning wave and ends with the setting sun in the western doorway. **V** or **Escape** returns you to your starting place and restores your light. Move to take over the camera and stay in the scene.
+
+All the walks below are available individually in **? → Walks in the House**. Choose **Illustrated index of walks** to browse seven groups of pictures. Pick a scene to read about the route, then **Begin** to set out. Browsing keeps the last walk available for **Shift + R**.
 
 The [Sun Door](http://127.0.0.1:3000/#SunDoor) is at the seventh crossing. Follow the road west. Beyond each low gate another twenty-four stairs surround a vault 240 metres across. Here the upper roads are eleven storeys apart. Cross along the broad road, or follow an octagonal walk back to a stair. In cloud, listen for birds, cloth and the machinery above the bridge.
 
@@ -215,7 +217,7 @@ SURVEY_ATLAS=73 SURVEY_LEVEL=upper node tools/survey/capture.mjs "$work/upper"
 SURVEY_ATLAS=73 SURVEY_LEVEL=lower node tools/survey/capture.mjs "$work/lower"
 ```
 
-The offscreen tools use the macOS ANGLE libraries in a local Playwright Chromium installation. Set `ANGLE_DIR` to the directory with libEGL.dylib, libGLESv2.dylib and vk_swiftshader_icd.json if it differs from the default. Python rendering also needs NumPy and Pillow. The stills and film render the Three.js geometry, shaders, shadow and reflection passes offscreen. They omit the interface and browser particle layers. Some film shots were rendered during development and differ in small details. Use the live browser to judge frame pacing, audio and touch input.
+The offscreen tools use the macOS ANGLE libraries in a local Playwright Chromium installation. Set `ANGLE_DIR` to the directory with libEGL.dylib, libGLESv2.dylib and vk_swiftshader_icd.json if it differs from the default. Python rendering also needs NumPy and Pillow. The software renderer includes the Three.js geometry, shaders, shadows and reflections. It omits the interface and browser particle layers. The native WebGL film renderer below includes the particles. Use the live browser to judge frame pacing, audio and touch input.
 
 
 ### Checking the vertical walks
@@ -225,11 +227,14 @@ Build first. With the local preview running, the Chrome checks below use tempora
 ```sh
 work=$(mktemp -d)
 python3 tools/survey/browser.py "$work/starts" TideOrgan Firmament WhaleEye
+python3 tools/survey/browser.py "$work/dusk" RoseWindow SunDoor SixTurns --evening
 python3 tools/survey/browser.py "$work/starts" TideOrgan Firmament WhaleEye --tall --offline
 python3 tools/survey/browser.py "$work/book" Firmament --tall --write
 python3 tools/survey/organ.py
 node tools/survey/streaming.mjs 12
 ```
+
+With Python Playwright and Chrome installed, run `python3 tools/survey/pacing.py "$work/timing" SunDoor FirstClimb SixTurns --seconds 20` against the local preview to measure actual animation callbacks. Each walk includes a pause, a walk or climb, a pan and a return. For a continuous guided run, use `Westward --seconds 245`. Compare results on the same machine, at the same viewport size and refresh rate. A headless browser cannot measure delivery to the physical display.
 
 To check moving edges, make a controlled dolly with wind and water held at the same instant. This example takes 24 frames at 864 pixels across. It compares the ordinary spatial pass and the temporal resolve with a shared 2592-pixel reference. The first four frames let the history settle.
 
@@ -251,4 +256,12 @@ SURVEY_PATH_ONLY=1 node tools/survey/spiral.mjs "$work/stair" 2 960 -39 -6
 node tools/survey/westward.mjs "$work/proofs" 960 0
 ```
 
-For a full film, use a fresh folder and a frame rate of 24 in place of 0. The renderer saves a manifest and consecutive JPEG frames so a stopped job can resume. Keep the same source build for a resumed shot. Run `python3 tools/survey/continuity.py "$work/film" --final` to check the sequence. `python3 tools/survey/westward_sound.py "$work/film/cuts.json" "$work/score.wav"` synthesizes the stereo score with NumPy and SciPy.
+For a full film, start in a fresh folder. The renderer saves a manifest and consecutive JPEG frames. To resume after an interruption, run the same command with the same build. The software renderer replays a few frames to recover the previous exposure. The last command synthesizes a stereo score with NumPy and SciPy.
+
+```sh
+SURVEY_AA=1 SURVEY_OUTPUT_WIDTH=1920 node tools/survey/westward.mjs "$work/film" 2304 24
+python3 tools/survey/continuity.py "$work/film" --final
+python3 tools/survey/westward_sound.py "$work/film/cuts.json" "$work/score.wav"
+```
+
+Alternatively, use Python Playwright and Chrome to render directly from the browser modules. Run `python3 tools/survey/cinema.py "$work/native" --width 1920 --fps 60 --samples 4`. Each frame combines four independent views across the shutter interval in linear light. The camera, wind, birds and tide advance between samples. Use `--fps 0` for three stills per chapter or `--shots 0 12 28 --limit 30` for a short benchmark. The continuity and sound tools accept the same folder layout as the software renderer.

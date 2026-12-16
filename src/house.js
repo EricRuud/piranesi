@@ -688,19 +688,10 @@ export function world(scene,notes){
     r.basin?.cancel()
     r.group.traverse(m=>{if(m.isInstancedMesh)m.dispose()})
  }
- function enter(h){
-   // A detailed room prepared for the tide becomes the new playable
-   // room at the sill. Retain exactly one other detailed room, offstage.
-   const arriving=same(standby?.h,h)?standby:null
-   if(!same(current,h)){
-      if(standby&&!arriving)disposeRoom(standby)
-      standby=arriving?loaded.get(current.x+','+current.z+'true'):null
-      bridge=null
-      if(!standby)blend=0
-   }
-   if(same(current,h)&&vertical(h)&&current.storey===h.storey)return
-   current=h
-   const keep=new Set()
+ // The streaming footprint is shared by live arrivals and advance
+ // preparation. Keep the current room, water and collision queries live
+ // until the traveller actually crosses the threshold.
+ function* footprint(h){
    const far=western(h.x,h.z)?5:district(h.x,h.z)?3:2
    for(let z=-far;z<=far;z++)for(let x=-far;x<=far;x++){
      const distance=Math.abs(x)+Math.abs(z)
@@ -714,17 +705,86 @@ export function world(scene,notes){
      // place. Preserve their distant architecture as a bridge approaches.
      const near=!x&&!z,adjacent=distance===1
      const id=(h.x+x)+','+(h.z+z)+(adjacent&&!wing?'adj':near)
+     yield {id,x,z,near,adjacent,wing}
+   }
+ }
+ function updateColumn(r,h,adjacent,wing){
+   if(r.stream&&(r.centre!==h.storey||r.inside!==vertical(h)||wing&&r.adjacent!==adjacent)){
+      r.stream(h.storey,vertical(h),adjacent)
+   }
+ }
+ const staged=new Map()
+ let destination,queue
+ function clearStage(){
+   for(const r of staged.values())disposeRoom(r)
+   staged.clear()
+   destination=queue=null
+ }
+ const matches=h=>same(destination,h)&&destination.storey===h.storey
+ // A plunge between distant strata of the same column leaves no
+ // common batch. Keep both sets until the cut, except for active
+ // basins whose simulation must survive the journey.
+ const disjoint=(r,h)=>r?.stream&&!r.basin&&Math.abs(r.centre-h.storey)>=30
+ // Build at most one missing bay per frame, unattached to the scene.
+ // A changed bearing or an early exit releases the unused instances.
+ function prepare(h,prime){
+   if(!h){
+      if(destination)clearStage()
+      return true
+   }
+   if(!matches(h)){
+      clearStage()
+      destination=h
+      queue=footprint(h)
+   }
+   if(!queue)return true
+   for(;;){
+      const {value,done}=queue.next()
+      if(done)break
+      const {id,near,adjacent,wing,x,z}=value
+      const live=loaded.get(id)
+      if((live&&!disjoint(live,h))||(near&&same(standby?.h,h)))continue
+      const r=room(near?h:hall(h.x+x,h.z+z),near,adjacent)
+      updateColumn(r,h,adjacent,wing)
+      staged.set(id,r)
+      prime?.(r.group)
+      return false
+   }
+   queue=null
+   return true
+ }
+ function enter(h){
+   // A detailed room prepared for the tide becomes the new playable
+   // room at the sill. Retain exactly one other detailed room, offstage.
+   const arriving=same(standby?.h,h)?standby:null
+   if(!same(current,h)){
+      if(standby&&!arriving)disposeRoom(standby)
+      standby=arriving?loaded.get(current.x+','+current.z+'true'):null
+      bridge=null
+      if(!standby)blend=0
+   }
+   if(same(current,h)&&vertical(h)&&current.storey===h.storey){clearStage();return}
+   current=h
+   const keep=new Set()
+   const ready=matches(h)
+   for(const {id,near,adjacent,wing,x,z} of footprint(h)){
      keep.add(id)
+     const old=loaded.get(id)
+     if(ready&&staged.has(id)&&disjoint(old,h)&&old!==standby){
+        loaded.delete(id);scene.remove(old.group);disposeRoom(old)
+     }
      if(!loaded.has(id)){
-       const target=near?h:hall(h.x+x,h.z+z)
-       const r=near&&arriving?arriving:room(target,near,adjacent)
+       let r=near&&arriving
+       if(!r&&ready&&staged.has(id)){
+          r=staged.get(id)
+          staged.delete(id)
+       }
+       if(!r)r=room(near?h:hall(h.x+x,h.z+z),near,adjacent)
        scene.add(r.group);loaded.set(id,r)
      }
-     const r=loaded.get(id)
-     if(r.stream&&(r.centre!==h.storey||r.inside!==vertical(h)||wing&&r.adjacent!==adjacent)){
-        r.stream(h.storey,vertical(h),adjacent)
-     }
+     updateColumn(loaded.get(id),h,adjacent,wing)
    }
+   clearStage()
    for(const [key,r] of loaded)if(!keep.has(key)){
      scene.remove(r.group)
      if(r!==standby)disposeRoom(r)
@@ -1067,5 +1127,5 @@ export function world(scene,notes){
  }
  function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
  function decks(){return loaded.get(current.x+','+current.z+'true').decks}
- return {enter,mark,relief,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway,surfaces}
+ return {enter,prepare,mark,relief,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway,surfaces}
 }

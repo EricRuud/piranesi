@@ -917,7 +917,9 @@ export function needsReflection(cam,tide,h,field){
  if(cam.rotation.order==='YXZ'&&cam.rotation.x>cam.fov*Math.PI/360+.02)return false
  if(h&&sheltered(h.kind)&&cam.position.y>=.47&&cam.position.y<3.1&&tide.height<-.82){
    const r=Math.max(Math.abs(cam.position.x-span*h.x),Math.abs(cam.position.z-span*h.z))
-   if(r<14.12)return false
+   // The sleeping hall has continuous paving all the way to the
+   // walls. Leave a margin at the doorways for the adjoining flood.
+   if(r<(h.kind==='bed'?21.5:14.12))return false
  }
  return true
 }

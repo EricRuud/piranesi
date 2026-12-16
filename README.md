@@ -185,6 +185,8 @@ The catalogue is selective. Repeated figures and architectural motifs help susta
 
 ## Working locally
 
+Open [the bedside frame meter](http://127.0.0.1:3000/?perf=1) or add `?perf=1` before the hash in a walk link. The panel shows the animation rate and 95th percentile frame interval over the last 1.5 seconds, average time spent in the game's JavaScript callback, render dimensions and the last frame's draw calls and triangles. It runs in this tab and sends no measurements anywhere. Remove the query to hide it. For a fair comparison, keep one game tab visible and stop other GPU work.
+
 - Run `npm run dev` from this directory to serve **index.html** on the loopback interface. Run `npm run build` to regenerate **The House.html** and the **views/index.html** catalogue after changing code or assets. Both use modern Node.js and the included files. The gallery and the playable pictures share the camera settings in **src/plates.js**.
 - **src/atlas.js** holds the coordinates, room notes and tide curves. **src/arrival.js** sets the atlas views. **src/walk.js** defines the guided visit. **src/house.js** and **src/galleries.js** place the architecture. **src/light.js**, **src/sea.js** and **src/vapour.js** contain the main shaders.
 - **src/vertical.js** and **src/district.js** share the floor plans and collision queries for the two entrance bays and the 25 bays beyond. **src/lantern.js** and **src/precinct.js** build the streamed stonework. The original halls retain their tall volumes and wells.

@@ -44,3 +44,12 @@ test('the reflection pass is retained at a visible waterline',()=>{
  cam.position.y=-.1
  assert.ok(!needsReflection(cam,w,atlas[1]))
 })
+test('the solid pavement hides the mirror at the bed but not at an open sill',()=>{
+ const cam=new PerspectiveCamera(52,1.6,.065,245),w={height:-2}
+ const room=atlas.find(h=>h.kind==='bed')
+ cam.position.set(room.x*48-10.04,1.8,room.z*48+20.5)
+ assert.equal(needsReflection(cam,w,room),false)
+ assert.equal(needsReflection(cam,{height:.23},room),true)
+ cam.position.set(room.x*48,1.8,room.z*48+23)
+ assert.equal(needsReflection(cam,w,room),true)
+})

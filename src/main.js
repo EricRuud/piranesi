@@ -1,4 +1,5 @@
 import {bindAlbum} from './excursions.js'
+import {cadence,frameMeter,fullPixels} from './pacing.js'
 import {dial} from './grand.js'
 import {westFrame,westDuration,cuts} from './westward.js'
 import {provisions,refuge} from './provisions.js'
@@ -39,7 +40,7 @@ const bearings=directions()
 let path,mark,lookout
 let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
-let budget=2500000,winter=false
+let budget=fullPixels,winter=false
 let still=null,lastWater,walker,walking=true,tracking=false,choices=[]
 const plates={...views,...folio,...studies},plateNames=Object.keys(plates)
 const collections=[Object.keys(views),Object.keys(folio),Object.keys(studies)]
@@ -813,30 +814,22 @@ async function init(){
       renderer.compileAsync(obj,cam,scene).catch(e=>{programs.delete(key);console.warn(e)})
    })
  }
- let last=performance.now(),frame=0,average=.017,spare=0
+ const sample=cadence()
+ const meter=new URLSearchParams(window.location?.search).get('perf')==='1'?frameMeter(renderer,canvas):null
+ let last=performance.now(),frame=0
  function render(now){
    // The first RAF timestamp can predate startup when the loader finishes
    // mid-frame. Never integrate the camera or the walker backwards.
-   const dt=clamp((now-last)*.001,0,.08);last=Math.max(last,now)
+   const elapsed=now-last,dt=clamp(elapsed*.001,0,.08);last=Math.max(last,now)
    if(still){
      if(still.dirty){water.draw(lastWater,h);still.dirty=false}
      requestAnimationFrame(render)
      return
    }
+   meter?.begin()
    time+=dt
-   average+=.045*(dt-average)
-   // Leave time for the second reflected view during a flood. A still
-   // print always retains the full-resolution setting.
-   // A heavy cloud or a flood should not permanently lower the detail
-   // of all subsequent rooms. Restore resolution only after sustained
-   // headroom, so hovering near the limit cannot keep resetting history.
-   spare=average<.0195?spare+dt:0
-   if(frame>120&&frame%180===0){
-     const old=budget
-     if(average>(budget>1570000?.027:.036))budget=Math.max(970000,budget*.79)
-     else if(spare>7.5)budget=Math.min(2500000,budget*1.19)
-     if(old!==budget){spare=0;resize()}
-   }
+   const nextBudget=sample(elapsed*.001,budget,canvas.width*canvas.height)
+   if(nextBudget!==budget){budget=nextBudget;resize()}
    // A cold chart seek can take longer than a breaker to pass. Allow
    // movement and looking around, but start the tide when the wave is ready.
    if(!tour&&!walker.topic&&!paused&&(!book.open||!$('table').hidden)&&
@@ -874,6 +867,7 @@ async function init(){
       space.prepare(next,parallel?prime:null)
    }
    if(frame++%5===0)refresh(w)
+   meter?.end(elapsed)
    requestAnimationFrame(render)
  }
  render(last)

@@ -30,6 +30,7 @@ function archGap(a,x,y,z){
  const h=y-a.base,r=hypot(u,h)
  const arch=max(abs(v-a.chord)-.556,-h,a.radius-r,r-a.radius-.522)
  const keystone=max(abs(v-a.chord)-.603,u-.21,abs(h-a.radius-.279)-.345)
+ if(a.filled)return min(arch,keystone,max(abs(v-a.chord)-.47,u-a.half,-h,a.radius-r))
  const pier=max(abs(u-a.half)-.44,abs(v-a.chord)-.44,-h)
  return min(arch,keystone,pier)
 }
@@ -37,7 +38,7 @@ function archGap(a,x,y,z){
 export function ringGap(d,x,y,z){
  const r=hypot(x,z)
  let rim=max(d.inner-r,r-d.outer,d.bottom-y,y-d.top)
- if(d.arch&&y>d.arch.base-.6&&y<d.bottom+.37&&r>7.44&&r<10.48){
+ if(d.arch&&y>d.arch.base-.6&&y<d.bottom+.37&&r>d.arch.chord-.95&&r<d.outer+.29){
     rim=min(rim,archGap(d.arch,x,y,z))
  }
  if(!d.dome||y<d.top-.62||r>d.outer+.44)return rim
@@ -59,6 +60,7 @@ export function ringFloor(d,r,y){
 
 export function ringBalance(d,p,dx,dz,walk){
  const r=hypot(p.x,p.z),speed=hypot(dx,dz)
+ if(d.arch?.filled&&r<walk-.75)return
  const nx=p.x/r,nz=p.z/r
  const radial=dx*nx+dz*nz
  const along=dx*nz-dz*nx
@@ -105,7 +107,8 @@ export function ringExit(d,p,facing){
  if(gap<-.08||gap>1.42)return
  const heading=atan2(p.x,p.z)+(outside?Math.PI:0)
  if(gap>.83&&cos(heading-facing)<.3)return
- return {x:p.x*d.walk/r,z:p.z*d.walk/r,height:d.top,heading,lip:gap,shore:true,tuck:.066}
+ const target=!outside&&d.arch?.filled?d.inner+.72:d.walk
+ return {x:p.x*target/r,z:p.z*target/r,height:d.top,heading,lip:gap,shore:true,tuck:.066}
 }
 
 export function ringPassage(d,p,old,y,line,dt){

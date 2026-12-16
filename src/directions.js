@@ -1,3 +1,8 @@
+import {dial} from './grand.js'
+import {nave} from './district.js'
+import {bridgeGuide} from './crossings.js'
+import {western,reach} from './reaches.js'
+import {vertical,plan,stone,stair,rise} from './vertical.js'
 // Bearings for a walker. Keep one door in mind until a threshold is
 // crossed. Only the stones in the current hall need to be surveyed.
 import {atlas,hall,sideStair,span} from './atlas.js'
@@ -72,6 +77,12 @@ function pavement(h,space,water,x,z){
  const pit=well(h),stairs=seaStairs(h),walls=ledges(h),terrain=space.terrain()
  for(let i=0;i<blocked.length;i++){
     const x=X(i),z=Z(i),u=abs(x),v=abs(z)
+    if(vertical(h)){
+       const y=h.storey*rise
+       if(stone(h,x,z,y).floor!==y||plan(h).piers.some(b=>hypot(x-b.x,z-b.z)<b.r+.52)||
+          max(u,v)>22.35&&min(u,v)>5.9)blocked[i]=1
+       continue
+    }
     if((u>20.7||z< -20.7||z>21.05)&&min(u,v)>5.94||
        pit&&hypot(x,z)<pit.r+.94||
        ring&&(water||outside)&&hypot(x,z)<ring.outer+1.42||
@@ -82,6 +93,13 @@ function pavement(h,space,water,x,z){
        walls.includes(niche)&&abs(z-niche.z)<1.68&&x< -19.31||
        h.kind==='moon'&&x< -11.97&&v<19.22||
        terrain&&terrain.height(x,z)>.28)blocked[i]=1
+ }
+ if(vertical(h)){
+    // A point on a flagstone is not necessarily a safe place for a
+    // running turn. Leave one cell for the second foot at a drop.
+    const mask=blocked.slice()
+    for(let i=0;i<mask.length;i++)if((i%n&&mask[i-1])||
+       ((i+1)%n&&mask[i+1])||mask[i+n]||mask[i-n])blocked[i]=1
  }
  for(const b of space.blocks()){
     if(b.min>water||b.max<=water-2)continue
@@ -148,6 +166,7 @@ function bearings(h,space,goal,water,x,z){
 
 export function directions(){
  let room,task,exit,find,previous,water
+ const along=bridgeGuide()
  function guide(h,walker,space,goal=errand(walker.visited),near){
     if(!goal)return
     const {foot}=walker
@@ -155,8 +174,41 @@ export function directions(){
     const {dest,title,point}=goal
     const change=h!==room||goal!==task
     if(change){
-       room=h;task=goal;water=undefined
+       room=h;task=goal;water=undefined;find=previous=null
        exit=passage(h,dest,x,z)
+       if(!h.storey&&western(h.x,h.z)){
+          const {rim,u,v}=reach(h.x,h.z,0)
+          // At sea level the only straight ways through the western
+          // void are the two central roads. Approach them along the rim.
+          if(rim&&exit&&nave(h.x+Math.sign(exit.x),h.z+Math.sign(exit.z))&&u&&v){
+             const sx=exit.z?-Math.sign(u):0,sz=exit.x?-Math.sign(v):0
+             exit={x:25*sx,z:25*sz,name:'Follow the outer walk',remaining:exit.remaining}
+          }
+       }
+    }
+    if(vertical(h)){
+       if(walker.swim){
+          const shore=near==='rim'
+          return {dx:0,dz:1,hint:shore?'Climb out onto the stone':'Rise through a gap in the walk',stop:shore||foot.y< -3.5,dest,title}
+       }
+       if(walker.stairs?.grand){
+          const landing=dial(walker.stairs)
+          const hint=landing?'Step off at the '+landing:'Descend to the next striped crossing'
+          return {dx:0,dz:1,hint,stop:true,dest,title}
+       }
+       if(nave(h.x,h.z)){
+          const next=along(h,foot,dest)
+          if(next&&!walker.stairs)return {...next,hint:h.storey?'Follow the bridge to the outer stairs':'Follow the crossing to the outer walk',dest,title}
+          return {dx:0,dz:1,hint:walker.stairs?'Follow the flight to its landing':'Return to the bridge or climb to the next landing',dest,title,stop:true}
+       }
+       if(walker.stairs||h.storey){
+          const toward=foot.y>0?'Descend':'Climb'
+          const hint=walker.stairs?(abs(foot.y)>.26?toward+' to the middle pavement':'Step off to the south'):'Find the spiral on the south walk'
+          if(walker.stairs||near==='stairs')return {dx:0,dz:1,hint:walker.stairs?hint:toward+' the spiral',stop:true,dest,title}
+          if(!find||change)find=bearings(h,space,{x:stair.x,z:21.3},0,x,z)
+          const {to}=find(x,z)
+          return {dx:to.x-x,dz:to.z-z,hint,dest,title}
+       }
     }
     if(!exit&&!point)return
     // The ebb can set a swimmer down halfway up a side stair.

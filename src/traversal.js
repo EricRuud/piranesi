@@ -25,7 +25,7 @@ export function traversal(walker){
       face(turn(atan2(-wall.dx,-wall.dz)-yaw),pitch,wall.dome?-.28:wall.rail?-.17:.125)
       return
    }
-   const stair=walker.stairs?.direction||0
+   const stair=walker.stairs?.facing??walker.stairs?.direction??0
    const delta=turn(walker.heading-Math.PI-.13*stair-yaw)
    const tilt=stair?(stair>0?-.45:.015):walker.swim?-.055:-.18
    // Capture the heading once. Following a changing strafe direction
@@ -158,9 +158,9 @@ export function traversal(walker){
      if(align.t===1)align=null
    }
    if(walker.stairs&&!look&&abs(walker.stairs.rate)>.05){
-     const direction=walker.stairs.direction
+     const direction=walker.stairs.facing??walker.stairs.direction
      // Follow the bend from inside the shaft, clear of the outer wall.
-     const target=walker.heading-Math.PI-.13*direction
+     const target=walker.heading-Math.PI-(walker.stairs.suspended?0:.13*direction)
      const k=1-Math.exp(-5*dt)
      yaw+=max(-2.18*dt,min(2.18*dt,k*turn(target-yaw)))
      pitch+=max(-1.54*dt,min(1.54*dt,k*((direction>0?-.45:.015)-pitch)))

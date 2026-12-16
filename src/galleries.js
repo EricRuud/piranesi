@@ -21,12 +21,18 @@ const profiles={
 }
 export const orders=Object.keys(profiles)
 const designed=new Map(orders.flatMap(key=>profiles[key].map(k=>[k,key])))
+function bayIndex(h){
+ const k=Math.imul(h.x+715,1299721)^Math.imul(h.z-7919,48017)
+ return ((k^(k>>>17))>>>0)%13
+}
 export function order(h){
  if(h.kind==='hall'){
    // A stable sequence, with pauses of plain, open nave between complex bays.
-   const k=Math.imul(h.x+715,1299721)^Math.imul(h.z-7919,48017)
-   const n=(k^(k>>>17))>>>0
-   return n%13<6?orders[n%13]:null
+   const bay=bayIndex(h)
+   // Two formerly open bays, including the First Eastern and Fourth
+   // Northern Halls. Keep the six baked lighting profiles in their order.
+   if(bay===7||bay===9)return 'antechamber'
+   return bay<6?orders[bay]:null
  }
  return designed.get(h.kind)
 }
@@ -196,7 +202,69 @@ export function galleryParts({kind,h,near,put,M,column,box,round,arc,statue,bloc
        box(x,y+r+.279,z,.416,.687,1.197,shade,angle)
     }
  }
- if(style==='rotunda'){
+ if(style==='antechamber'){
+    // Four low passages through thick, round masses of stone. The small
+    // opening over the centre widens just enough to clear a spiral stair.
+    const pit=well(h)
+    const R=pit?8.22:6.96,half=R*sin(PI/8),chord=R*cos(PI/8)
+    const inner=pit?pit.r+.88:3.18,outer=pit?10.38:8.54
+    const base=3.94,radius=half-.74,bottom=base+radius+.56
+    const deck={inner,outer,bottom,top:bottom+.78,walk:outer-.86}
+    const arch=deck.arch={angle:PI/2,half,chord,radius,base,filled:true}
+    const span=spandrel(arch.radius+.1,deck.bottom-arch.base,half)
+    for(let i=0;i<8;i++){
+       const a=i*PI/4,t=a+PI/8
+       const post=pillar(R*sin(t),R*cos(t),0,arch.base,.73,verde)
+       landing(post,deck,deck.outer*sin(t),deck.outer*cos(t),-sin(t),-cos(t),deck.outer-deck.walk)
+       if(i%2){
+          const r=pit?2.34:2.03,centre=outer-r-.07
+          const x=centre*sin(a),z=centre*cos(a)
+          round(x,bottom/2,z,r,bottom,pearl)
+          blocks.push({x,z,r,min:-.12,max:bottom})
+          if(near){
+             for(const y of [.22,.51,3.84,bottom-.21])round(x,y,z,r+.09,.196,verde)
+             put(emblem(i>>1),M.statue,x-r*sin(a),2.4,z-r*cos(a),1.17,1.46,.7,limestone,a+PI)
+          }
+       }else{
+          const x=chord*sin(a),z=chord*cos(a)
+          stone(span,x,arch.base,z,1,1,.94,pearl,a)
+          arcade(x,arch.base,z,arch.radius,a,verde)
+       }
+    }
+    roundel(outer,inner,deck.top-bottom,bottom,pearl)
+    if(near){
+       // Inlaid rings trace the light on the pavement and the way back
+       // down from the roof. Leave the middle of a well completely open.
+       for(const r of [inner,inner+.22]){
+          roundel(r+.084,r,.015,0,verde)
+          roundel(r+.084,r,.014,deck.top,verde)
+       }
+       for(const r of [inner+.16,inner+.41,chord-.33,outer-.3])roundel(r,r-.096,.08,bottom-.074,vein)
+       for(let i=0;i<8;i++){
+          const a=(i+.5)*PI/4
+          round(deck.walk*sin(a),deck.top+.003,deck.walk*cos(a),.25,.012,verde)
+       }
+    }
+    // Carry the low sightline almost to the two opposite sills. The
+    // cross passage stays open to the side galleries and their shafts.
+    const east=bayIndex(h)===9
+    const start=outer+2.85,end=20.44,length=(end-start)/2,width=3.13
+    for(const sign of [-1,1]){
+       const mid=sign*(start+length)
+       const roof={x:east?mid:0,z:east?0:mid,w:east?length:width,d:east?width:length,bottom:4.36,top:5.12}
+       decks.push(roof)
+       for(const side of [-1,1])for(const offset of [.85,length,2*length-.85]){
+          const along=sign*(start+offset),across=2.41*side
+          const post=pillar(east?along:across,east?across:along,0,roof.bottom,.455,verde)
+          if(east)landing(post,roof,along,width*side,0,-side)
+          else landing(post,roof,width*side,along,-side,0)
+       }
+       box(roof.x,4.46,roof.z,2*roof.w,.2,2*roof.d,pearl)
+       box(roof.x,4.76,roof.z,2*roof.w-.16,.4,2*roof.d-.16,verde)
+       box(roof.x,5.04,roof.z,2*roof.w,.16,2*roof.d,limestone)
+    }
+    decks.push(deck)
+ }else if(style==='rotunda'){
     const n=12,R=9.42
     const deck={inner:8.258,outer:10.19,bottom:10.021,top:11.51,walk:9.784,dome:true,crown:4.22,peak:18.05,oculus:3.67}
     const half=R*sin(PI/n),chord=R*cos(PI/n)

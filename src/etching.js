@@ -1,13 +1,32 @@
+// Both the material pass and the depth reconstruction must agree on
+// the same piece of stone, including when it is seen across a doorway.
+// The paired spirals rise 12 m. The original galleries begin at 24 m.
+export const elevation=`
+uniform float byHeight;
+// For a supersampled proof, retain the pitch and pen size of the
+// destination plate. The live view has a one-to-one pixel ratio.
+#ifndef PLATE_SCALE
+#define PLATE_SCALE 1.0
+#endif
+float sunlightAtHeight(vec3 p){
+ vec2 edge=abs(p.xz-vec2(-72.,-144.))-vec2(48.,24.);
+ vec2 nave=abs(p.xz+vec2(240.))-vec2(120.);
+ float west=max(p.x+360.,abs(p.z+288.)-168.);
+ float outer=smoothstep(0.,5.,min(west,min(max(edge.x,edge.y),max(nave.x,nave.y))));
+ float landing=mix(12.,24.,outer);
+ return byHeight*(1.-night)*smoothstep(landing-8.,landing-.75,p.y);
+}
+`
 const cuts=`
 // Analytic cut at a single pitch. Integrate the narrow stroke over a
 // pixel, and return the signed departure from the average coverage.
 // Consequently changes of line spacing don't also change the exposure.
 float incision(float x,float dx,float width){
  float d=abs(fract(x+.5)-.5);
- float a=max(.021,dx*.51);
+ float a=max(.024,dx*.65);
  float r=width*.5;
  float area=clamp((r-d+a)/(2.*a),0.,1.)-clamp((a-r-d)/(2.*a),0.,1.);
- return (area-width)*(1.-smoothstep(.373,.60,dx));
+ return (area-width)*(1.-smoothstep(.294,.51,dx));
 }
 `
 // Two passes share the existing RGBA8 view target. RGB retains the original
@@ -26,7 +45,10 @@ float cutLine(float x,float dx,float width,float offset){
 }
 float ruling(float t,float width,float pitch,float irregular){
  float fp=max(.000001,length(vec2(dFdx(t),dFdy(t))));
- float power=-log2(fp*pitch);
+ float power=-log2(fp*pitch*PLATE_SCALE);
+ // Avoid arbitrarily fine rulings where the projected gradient
+ // vanishes momentarily on a curving limb.
+ power=min(8.,power);
  float rate=exp2(floor(power));
  float x=t*rate,dx=fp*rate;
  float blend=smoothstep(.09,.91,fract(power));
@@ -134,7 +156,7 @@ float rim(float center,float a,float b){
  return min(curvature,foreground*1.8)/max(center,.000001);
 }
 vec3 printPlate(vec2 uv,vec3 color,float mark,float z,float dist,float grit){
- vec2 pixel=1./vec2(textureSize(viewTex,0));
+ vec2 pixel=PLATE_SCALE/vec2(textureSize(viewTex,0));
  vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
  float center=inverseView[3].w+(2.*z-1.)*inverseView[2].w;
  float k=inverseView[2].w*2.;
@@ -147,9 +169,9 @@ vec3 printPlate(vec2 uv,vec3 color,float mark,float z,float dist,float grit){
  float edge=smoothstep(.002,.019,max(a,b));
  float silhouette=smoothstep(.041,.22,max(a,b));
  float l=dot(color,vec3(.257,.655,.088));
- vec3 local=textureLod(viewTex,uv,1.67).rgb;
+ vec3 local=textureLod(viewTex,uv,1.67+log2(PLATE_SCALE)).rgb;
  float light=dot(local,vec3(.257,.655,.088));
- float broad=dot(textureLod(viewTex,uv,3.7).rgb,vec3(.257,.655,.088));
+ float broad=dot(textureLod(viewTex,uv,3.7+log2(PLATE_SCALE)).rgb,vec3(.257,.655,.088));
  float key=clamp(l+.32*(l-light)+.23*(light-broad),0.,1.);
  // Keep the same exposure on either side of a doorway. Atmospheric
  // perspective belongs to the air between the eye and the finished ink.
@@ -167,7 +189,7 @@ vec3 printPlate(vec2 uv,vec3 color,float mark,float z,float dist,float grit){
    white=clamp(l+.118*(l-light)-.13*edge-.31*silhouette+.55*fibre,0.,1.);
  }
  white=mix(white,smoothstep(.07,.93,white),.42*(1.-night));
- vec3 paper=vec3(1.,.996,.98);
+ vec3 paper=vec3(.997,.998,1.);
  vec3 ink=vec3(.022,.021,.024);
  vec3 printColor=mix(ink,paper,white);
  if(mark<.035)printColor=clamp(printColor+color-vec3(l),.009,1.);
@@ -183,7 +205,7 @@ export const runningInk=`
 ${cuts}
 uniform highp sampler3D drift;
 float swellMark(float x,float foot,float pitch,float width,float offset){
- float power=-log2(max(.00001,foot)*pitch);
+ float power=-log2(max(.00001,foot)*pitch*PLATE_SCALE);
  float rate=exp2(floor(power));
  float t=x*rate;
  float blend=smoothstep(.06,.94,fract(power));

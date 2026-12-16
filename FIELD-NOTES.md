@@ -42,3 +42,19 @@ Daylight, broken roofs, winter, passing mist and the moonlit western hall are lo
 The great wave at the northern doors (PDF page 226) inspired the strongest front. The three fronts share the compressed tide clock. Their speed, cross-section and timing within each hall are inventions.
 
 The circular wells and winding steps are architectural variations on the openings between levels. Their locations, depths and figures are imagined. A dry well runs beneath the open court in the Eighteenth South-Eastern Hall and another in the Coral Halls. Smaller tidal openings occur in the First North-Western, First Southern, First South-Eastern, First South-Western, Thirty-Seventh South-Western and Eighth Northern Halls and in some connecting galleries. The original sea stairs remain in the Vestibules.
+
+## The paired staircases
+
+The Lantern Stair and the Stair of Shells occupy the two unnamed bays west of the sleeping hall. Their position, the bridges above them, the crowned King, the cistern and the deeper sea are inventions for exploration. The short observations in **My walks** belong to this addition. They have no corresponding page in the book.
+
+The old tide chart still supplies the common sea level. The cistern retains part of the high water as the sea falls below its rim. The pressure difference drives a return through a low opening and over the stair sill. The falling stream can disturb the local wave field. The tide chart itself does not rise in response to this discharge.
+
+The western district uses twenty-five previously unnamed bays. The Nave of the Hours, its sixteen spiral courts, the woman carrying the day, the moon in a cage, the winged clock and the seven drowned musicians are imagined additions. The new ensembles reuse carvings from the sculpture gallery. The high roads, the landing on the arm and the flights on chains let the walker encounter a single figure at several different heights.
+
+The spring, the three lakes and the river mouth belong to this imagined geography. The model assigns four seconds to a stretch of aqueduct and two to a fall. The optional provisions, refuges, lamp and safety line are play mechanics. Their quantities and timing have no textual source.
+
+The vaults beyond the western lakes continue this invention. The planetary engine, the cypresses and silk, the whale and its submerged ribs, the inclined rose and the pendulum are original landmarks. No page numbers are assigned to them. Each has one address. The repeated stair courts and lesser ensembles come from the architecture of the game. Entries in My walks are original field observations stored separately from the reader.
+
+The Nine Soundings uses a chain of connected water levels in the crossing. Pressure differences at the submerged openings and sills can briefly reverse a local current. The sea fixes the levels at the ends of the chain. The seven sections describe this passage, with the nearby wave field supplying finer detail.
+
+The two ranks of the tide organ, the seven rays in the Southern Sky and the House of Stars are also imagined. The organ answers a simulated tide. Its pitches are a musical choice. The stone compasses help distinguish similar western crossings. Their five colours, eight point counts and seven pearl counts give 280 designs before a horizontal repeat. A player's own margin notes remain separate from these observations.

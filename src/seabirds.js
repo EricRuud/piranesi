@@ -263,7 +263,7 @@ export function seabird(kind){
 // A folded, resting pose for the silent flock. Cache it once for each species,
 // then reuse it on the cornices and the nearer marble heads.
 const foldedCache=new Map(),summits=new WeakMap()
-function roost(kind){
+export function roost(kind){
  if(foldedCache.has(kind))return foldedCache.get(kind)
  const bird=seabird(kind)
  bird.pose(5.12,4,true)

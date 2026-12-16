@@ -1,7 +1,16 @@
+import {provisions} from '../../src/provisions.js'
+import {cascade} from '../../src/cistern.js'
+import {waterAt} from '../../src/river.js'
+import {inView} from '../../src/frame.js'
+import {aqueduct} from '../../src/aqueduct.js'
+import {localTide} from '../../src/atlas.js'
+import {rise,vertical} from '../../src/vertical.js'
 import {breakwater} from '../../src/breakwater.js'
 import {traversal} from '../../src/traversal.js'
 import {size as basinSize} from '../../src/basin.js'
 import {weather} from '../../src/vapour.js'
+import {eveningAxis} from '../../src/rose.js'
+import {resolveGLSL,displayGLSL,samples} from '../../src/temporal.js'
 import {focus} from '../../src/walk.js'
 import {outsidePass} from '../../src/sea.js'
 // Serialize the actual Three.js geometry and shaders for a noninteractive render.
@@ -15,8 +24,9 @@ if(!dir)throw Error('Use tools/survey/capture.mjs')
 const root='file://'+process.cwd()+'/'
 const [T,{loadStone,replacements},{uniforms:U,setupLight,lightField},{world},{sea,needsReflection},{atlas,tide,hall},{life}]=await Promise.all(['vendor/three.module.min','src/load','src/light','src/house','src/sea','src/atlas','src/life'].map(a=>import(root+a+'.js')))
 global.window={assets:{}}
+if(process.env.SURVEY_EVENING==='1')U.sun.value.copy(eveningAxis)
 global.ProgressEvent=class{}
-for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a))window.assets[a]='data:application/octet-stream;base64,'+fs.readFileSync('assets/'+a).toString('base64')
+for(let a of fs.readdirSync('assets',{recursive:true}))if(/gz$|glb$/.test(a)&&!a.includes("leaves"))window.assets[a]='data:application/octet-stream;base64,'+fs.readFileSync('assets/'+a).toString('base64')
 if(process.env.HOUSE_CASTS)window.assets['travellers.gz']='data:application/gzip;base64,'+fs.readFileSync(process.env.HOUSE_CASTS).toString('base64')
 T.TextureLoader.prototype.loadAsync=async url=>new T.Texture()
 await loadStone()
@@ -25,7 +35,7 @@ const aspect=process.env.SURVEY_HEIGHT?Number(process.env.SURVEY_WIDTH||1152)/Nu
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(aspect<1?78:67,aspect,.065,245)
 await setupLight(scene)
 const space=world(scene)
-const wallSpray=breakwater(scene)
+const wallSpray=breakwater(scene),river=aqueduct(scene),falls=cascade(scene)
 const file=fs.openSync(join(dir,'mesh.dat'),'w');let off=0
 function write(a){const ret=[off,a.byteLength];off+=a.byteLength;fs.writeSync(file,a);return ret}
 // A shot recycles a single Three scene and buffer pool. Only matrices and
@@ -41,9 +51,10 @@ function attribute(attr,count=attr?.count){
 }
 const shots=viewName==='sequence'?JSON.parse(fs.readFileSync(join(dir,'queue.json'))):[{args:views[viewName]||args.map(Number),file:process.env.SURVEY_OUT}]
 global.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
-const common={geoms:{},mats:{},frames:[]}
+const common={geoms:{},mats:{},frames:[],temporal:{resolveGLSL,displayGLSL,samples}}
 const l=life(scene)
 const cast=process.env.SURVEY_CAST
+const kit=provisions({})
 let expeditionMode,path,follow
 let actor,visitor
 if(cast){
@@ -51,7 +62,7 @@ if(cast){
  const heads=await faces()
  if(process.env.SURVEY_PLAY){
    const {expedition}=await import('../../src/expedition.js')
-   expeditionMode=expedition(scene,heads,space)
+   expeditionMode=expedition(scene,heads,space,kit)
    path=traversal(expeditionMode)
    cam.fov=aspect<1?65:52;cam.updateProjectionMatrix()
  }else{
@@ -71,17 +82,24 @@ for(const capture of shots){
  }
  if(lastRoom!==h||lastHatch!==!!capture.args[8])enter(h)
  cam.position.set(x+h.x*48,y,z+h.z*48)
+ if(vertical(h))w=localTide(phase,h,cam.position)
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
- space.adjust(cam.position,focus[process.env.SURVEY_STOP])
+ space.adjust(cam.position,focus[process.env.SURVEY_STOP],t,phase)
  if(expeditionMode){
     const [opts]=capture.cast||JSON.parse(cast)
     if(!capture.resume){
        path.reset()
+       kit.cancel()
        follow={yaw,pitch,phase}
        // Live inputs begin where the game would actually place the feet,
        // including a flooded landing. Staged poses can use any altitude.
        expeditionMode.start(h,x,z,yaw,y,capture.input?.live?phase:undefined)
        Object.assign(expeditionMode,opts)
+       if(capture.supply){
+          const local=waterAt(phase,h,expeditionMode.foot)
+          if(!kit.enabled)kit.act('mode',h,expeditionMode,local)
+          kit.act(capture.supply,h,expeditionMode,local)
+       }
        if(opts?.topic){
           const {exchange,delivery}=await import(root+'src/voices.js')
           expeditionMode.reply=delivery(exchange(opts.topic,expeditionMode.visited).line,opts.begin??0)
@@ -89,7 +107,7 @@ for(const capture of shots){
        if(!capture.input?.live)expeditionMode.foot.y=y
     }
     if(capture.input){
-       const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,turn=0,tilt=0,live=false}=capture.input
+       const {action,seconds,forward=0,right=0,sprint=false,grapple=false,catching=false,dive=false,surface=false,turn=0,tilt=0,live=false}=capture.input
        if(action){
           if(live&&action==='centre')path.centre(follow.yaw,follow.pitch)
           else if(live)path.act(follow.yaw,follow.pitch,action===true?'press':action)
@@ -99,7 +117,7 @@ for(const capture of shots){
        const elapsed=(phase-follow.phase+180)%180
        for(let i=1;i<=n;i++){
           const time=t-seconds*(1-i/n)
-          const input={yaw,forward,right,sprint,grapple,catching,phase,time,collision:space.collide,change:enter}
+          const input={yaw,forward,right,sprint,grapple,catching,dive,surface,phase,time,collision:space.collide,change:enter}
           if(live){
              follow.yaw+=turn*seconds/n*1.94
              follow.pitch=Math.min(1.07,Math.max(-1.12,follow.pitch+tilt*seconds/n*1.24))
@@ -107,6 +125,7 @@ for(const capture of shots){
              space.waterway(expeditionMode.foot,clock)
              const step=path.move(seconds/n,{...input,...follow,phase:clock,look:turn||tilt})
              w=step.water
+             if(kit.enabled)kit.tick(seconds/n,h,expeditionMode,waterAt(clock,h,expeditionMode.foot))
              follow={yaw:step.yaw,pitch:step.pitch,phase}
              // The camera and limb transitions use their previous pose.
              // Advance both between photographs, even on a long approach.
@@ -117,7 +136,7 @@ for(const capture of shots){
     }
     const view=capture.input?.live?follow:{yaw,pitch}
     expeditionMode.pose(t,cam,view.yaw,view.pitch,space.clip,phase,capture.portrait)
-    if(capture.input?.live)space.adjust(cam.position)
+    if(capture.input?.live)space.adjust(cam.position,undefined,t,phase)
     if(capture.camera){
        const [cx,cy,cz,pt,rot]=capture.camera
        cam.position.set(cx+h.x*48,cy,cz+h.z*48)
@@ -135,14 +154,19 @@ for(const capture of shots){
      }
    }
  }
- const air=weather(h,t,!!capture.args[9]||process.env.SURVEY_WINTER==='1',capture.input?.live?expeditionMode.foot:null)
+ const air=weather(h,t,!!capture.args[9]||process.env.SURVEY_WINTER==='1',capture.input?.live?expeditionMode.foot:cam.position)
  space.season(air.cold)
- const refreshShadow=l.update(t,w,air.cold,phase)||entered
+ const refreshShadow=l.update(t,w,air.cold,phase,air)||entered
  scene.updateMatrixWorld()
- let data={reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
+ let data={lantern:+vertical(h),reflect:needsReflection(cam,w,h),field:lightField(h),time:t,phase,surge:w.surge,mist:Math.max(0,Math.min(1,(cam.position.y-16)/14)),meshes:[],refreshShadow,file:capture.file,eye:cam.position.toArray(),projection:cam.projectionMatrix.elements,view:cam.matrixWorldInverse.elements.slice(),sun:U.sun.value.toArray(),height:w.height,night:h.kind==='moon'?1:0,...air,lake:h.kind==='lake'?1:0}
  space.waterway(capture.input?.live?expeditionMode.foot:cam.position,phase)
  const waterField=space.flood(phase)
  wallSpray.update(waterField,w.height)
+ river.update(h,phase,t,waterField)
+ falls.update(h,phase,t,waterField)
+ data.pools=[...river.pools,falls.pool].map(v=>v.toArray())
+ const pool=waterAt(phase,h,cam.position)
+ data.poolDepth=pool.sea?Math.max(0,pool.height-cam.position.y):0
  if(waterField){
     data.flow=write(waterField.pixels())
     data.bounds=[...waterField.envelope]
@@ -152,6 +176,17 @@ for(const capture of shots){
        data.farFlow=write(waterField.far.pixels())
     }
     common.basinSize=basinSize
+ }
+ const c=new T.Vector3(48*h.x,8+h.storey*rise,48*h.z)
+ const limits=data.bounds?new T.Vector4().fromArray(data.bounds):null
+ inView(scene,c,cam,U,limits,offset=>{
+ if(offset){
+    c.sub(offset)
+    if(data.canopy){data.canopy[0]-=offset.x;data.canopy[1]-=offset.y}
+    scene.updateMatrixWorld()
+    data.eye=cam.position.toArray()
+    data.view=cam.matrixWorldInverse.elements.slice()
+    if(limits)data.bounds=limits.toArray()
  }
  if(cast)data.coat=U.coat.value.map(q=>q.toArray())
  if(cast)data.thighs=U.thighs.value.map(q=>q.toArray())
@@ -166,7 +201,7 @@ for(const capture of shots){
  }
  let mirror=cam.clone();mirror.position.y=2*w.height-cam.position.y;mirror.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ');mirror.updateMatrixWorld()
  data.mirror=mirror.matrixWorldInverse.elements;data.mirrorEye=mirror.position.toArray()
- const light=new T.OrthographicCamera(-40,40,40,-40,.1,170),c=new T.Vector3(48*h.x,8,48*h.z)
+ const light=new T.OrthographicCamera(-40,40,40,-40,.1,170)
  light.position.copy(c).addScaledVector(U.sun.value,85)
  light.lookAt(c);light.updateMatrixWorld()
  data.light=light.projectionMatrix.clone().multiply(light.matrixWorldInverse).elements
@@ -182,7 +217,7 @@ for(const capture of shots){
   const g=m.geometry,mat=m.material
   let mask=0
   for(let j=0;j<3;j++){
-    if(j===0&&(!fixed.has(m.id)||m.parent===wallSpray.root))continue
+    if(j===0&&(!m.layers.test(light.layers)||!fixed.has(m.id)||m.parent===wallSpray.root||m.parent===river.root||m.parent===falls.root))continue
     if(j!==0&&outsidePass(m,passes[j],j===1?w.height:null))continue
     if(m.frustumCulled&&!passes[j].intersectsObject(m))continue
     mask|=1<<j
@@ -206,6 +241,7 @@ for(const capture of shots){
  }
  if(process.env.SURVEY_PROFILE)console.log(capture.file,'draw calls',counts,'triangles',tris)
  common.frames.push(data)
+ })
 }
 fs.closeSync(file)
 fs.writeFileSync(join(dir,'shot.json'),JSON.stringify(common))

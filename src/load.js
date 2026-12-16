@@ -17,6 +17,7 @@ async function unpack(name,size){
 export async function surfaceMap(name,width,height){
   const tex=new T.DataTexture(await unpack(name,width*height*4),width,height)
   tex.magFilter=T.LinearFilter
+  tex.anisotropy=4
   tex.minFilter=T.LinearMipmapLinearFilter
   tex.generateMipmaps=true
   tex.wrapS=tex.wrapT=T.RepeatWrapping

@@ -36,7 +36,8 @@ const gl=new Proxy({
 },{get(o,k){if(k in o)return o[k];if(k.toUpperCase()===k){if(!enums.has(k))enums.set(k,enums.size+1);return enums.get(k)}
   return ()=>({})}})
 class Element{
- set innerHTML(v){this.children=[]}
+ set innerHTML(v){this.html=v;this.children=[]}
+ get innerHTML(){return this.html}
  constructor(){this.width=1;this.height=1;this.style={};this.classList={toggle(){}};this.children=[];this.dataset={};this.value='';this.hidden=true}
  addEventListener(k,handler){if(k==='load')setTimeout(()=>handler.call(this),1)}
  setPointerCapture(){} removeEventListener(){} getContext(n){return n==='2d'?{createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}:gl}
@@ -123,6 +124,14 @@ assert.match(els.status.textContent,/Shallow wash/)
 els.book.close();tick()
 els.water.onclick();els.winter.onclick()
 assert.equal(els.winter.textContent,'Leave winter')
+const {uniforms:lighting}=await import(url+'src/light.js')
+const highSun=lighting.sun.value.clone()
+els.evening.onclick();tick()
+assert.ok(lighting.sun.value.y>0&&lighting.sun.value.y<.2)
+assert.equal(els.evening.textContent,'Return to noon')
+els.evening.onclick();tick()
+assert.ok(lighting.sun.value.equals(highSun))
+assert.equal(els.evening.textContent,'Golden hour')
 els.book.close()
 for(let i of [0,20,3,27,5,23,17,18,48]){
  els.atlas.onclick();els.list.children[i].onclick();els.travel.onclick();tick()
@@ -191,18 +200,20 @@ els.picture.onclick();tick()
 assert.equal(els.room.textContent,atlas[1].name)
 assert.equal(els.book.open,false)
 console.log('picture controls and both wrap directions checked')
-assert.equal(els.impression.value,'1')
+const {uniforms:{engraved,byHeight}}=await import(url+'src/light.js')
+assert.deepEqual([engraved.value,byHeight.value],[1,1])
+assert.equal(els.impression.value,'3')
 window.onkeydown({code:'KeyI',ctrlKey:true})
-assert.equal(els.impression.value,'1')
+assert.equal(els.impression.value,'3')
 window.onkeydown({code:'KeyI'});tick()
-assert.equal(els.impression.value,'2')
+assert.equal(els.impression.value,'1')
 window.onkeydown({code:'KeyI',repeat:true})
-assert.equal(els.impression.value,'2')
+assert.equal(els.impression.value,'1')
 els.help.onclick();els.impression.value='0';els.seePrint.onclick();tick()
 assert.equal(els.book.open,false)
 assert.equal(els.impression.value,'0')
 window.onkeydown({code:'KeyI'});tick()
-assert.equal(els.impression.value,'1')
+assert.equal(els.impression.value,'3')
 const width=els.world.width
 for(const touch of [false,true]){
   const hidden=els.hud.hidden
@@ -214,10 +225,11 @@ for(const touch of [false,true]){
   const before=count
   for(let i=0;i<30;i++)tick()
   assert.equal(count,before)
-  for(const mode of ['2','0','1']){
+  for(const mode of ['1','2','0','3']){
     const prior=count
     window.onkeydown({code:'KeyI'});tick()
     assert.equal(els.impression.value,mode)
+    assert.deepEqual([engraved.value,byHeight.value],mode==='3'?[1,1]:[+mode,0])
     assert.ok(count>prior)
     const held=count
     tick();assert.equal(count,held)
@@ -241,7 +253,7 @@ function press(code,n=1){
 }
 // The shader consumes the walker's actual world position. Check displacement,
 // rather than accepting a changed caption as proof of a successful catch.
-const {uniforms:{walker:position}}=await import(url+'src/light.js')
+const {uniforms:{walker:position,lamp}}=await import(url+'src/light.js')
 const height=()=>position.value.y
 function advance(frames,ms=17){
  for(let i=0;i<frames;i++){t+=ms;frame(t)}
@@ -252,6 +264,21 @@ function up(...codes){for(const code of codes)window.onkeyup({code})}
 // handhold and tide as a direct link, even from a gallery picture.
 const {passages:walks}=await import(url+'src/passages.js')
 assert.deepEqual(els.passage.children.map(el=>el.value),Object.keys(walks))
+const {itineraries}=await import(url+'src/excursions.js')
+assert.deepEqual(itineraries.flatMap(([,names])=>names).sort(),Object.keys(walks).sort())
+assert.equal(els.itinerary.children.length,7)
+els.album.open=true
+els.album.ontoggle()
+for(const [j,[,names]] of itineraries.entries()){
+ els.itinerary.value=String(j)
+ els.itinerary.onchange()
+ assert.equal(els.thumbnails.children.length,7)
+ const where=position.value.clone()
+ els.thumbnails.children[2].onclick()
+ assert.equal(els.passage.value,names[2])
+ assert.equal(els.passageNote.textContent,walks[names[2]].note)
+ assert.ok(position.value.equals(where))
+}
 for(const {value} of els.passage.children){
  land(value)
  const expected=position.value.clone(),hint=els.action.textContent
@@ -287,6 +314,123 @@ press('KeyR')
 assert.match(els.action.textContent,/Listen/)
 assert.equal(height(),0)
 console.log('all '+Object.keys(walks).length+' walks start and restart at the linked landing and tide, R returns to bed')
+{
+ const {cuts,westDuration,westFrame}=await import(url+'src/westward.js')
+ const {hall}=await import(url+'src/atlas.js')
+ land('HighOrchard')
+ const from=position.value.clone(),room=els.room.textContent
+ window.onkeydown({code:'KeyV',shiftKey:true});tick();up('KeyV')
+ assert.match(els.room.textContent,/Mouth of the River/)
+ press('Escape')
+ assert.equal(els.room.textContent,room)
+ assert.ok(from.clone().sub(position.value).length()<.01)
+ land('Westward')
+ let elapsed=0
+ for(const c of cuts){
+    const at=c.at+c.seconds/2,n=Math.round((at-elapsed)/.08)
+    advance(n,80);elapsed+=.08*n
+    const frame=westFrame(at)
+    assert.equal(els.room.textContent,hall(...frame.args[0]).name,c.title)
+    assert.equal(lamp.value,+frame.lamp,c.title)
+ }
+ advance(Math.ceil((westDuration-elapsed)/.08)+3,80)
+ assert.equal(els.room.textContent,room)
+ assert.equal(els.tour.attributes.get('aria-pressed'),'false')
+ assert.ok(from.clone().sub(position.value).length()<.01)
+ assert.equal(lamp.value,0)
+ console.log('Westward completed all '+cuts.length+' chapters, with lamp, skip and return checked')
+}
+land('RibVault')
+const entryDepth=height(),jaw=position.value.z
+down('KeyW')
+advance(65)
+assert.ok(Math.abs(height()-entryDepth)<.12&&position.value.z<jaw-.9)
+down('KeyZ');advance(32);up('KeyZ')
+assert.ok(height()>entryDepth+1)
+down('KeyX');advance(75);up('KeyX','KeyW')
+assert.ok(height()<entryDepth-.6)
+console.log('level strokes and simultaneous ascent and descent controls checked under the rib vault')
+land('Choir')
+advance(24)
+assert.ok(height()<-90)
+assert.equal(lamp.value,1)
+press('KeyL')
+assert.equal(lamp.value,0)
+press('KeyU')
+assert.equal(els.pack.hidden,false)
+assert.equal(els.suppliesList.hidden,true)
+els.modePack.onclick()
+assert.equal(els.suppliesList.hidden,false)
+assert.match(els.inventory.textContent,/coils/)
+els.modePack.onclick()
+assert.equal(els.suppliesList.hidden,true)
+els.book.close()
+land('DayBearer')
+press('KeyN')
+assert.equal(els.sketchbook.hidden,false)
+assert.match(els.drawing.innerHTML,/data-place/)
+assert.match(els.entryName.textContent,/Stars/)
+els.margin.value='The third white wing <b>turns</b>.'
+els.margin.oninput()
+window.onkeydown({code:'KeyM',target:{tagName:'TEXTAREA'}})
+assert.equal(els.sketchbook.hidden,false)
+els.findPage.value='third white wing'
+els.findPage.oninput()
+assert.equal(els.register.children.length,1)
+assert.doesNotMatch(els.drawing.innerHTML,/third white wing/)
+els.findPage.value=''
+els.kindPage.value='margin'
+els.kindPage.onchange()
+assert.equal(els.register.children.length,1)
+els.margin.value=''
+els.margin.oninput()
+assert.equal(els.register.children.length,0)
+els.kindPage.value=''
+els.findPage.value='stars'
+els.findPage.oninput()
+assert.ok(els.register.children.length>0)
+els.findPage.value='an impossible sequence of letters'
+els.findPage.oninput()
+assert.equal(els.register.children.length,0)
+els.findPage.value=''
+els.kindPage.value='unique'
+els.kindPage.onchange()
+assert.ok(els.register.children.length>0)
+assert.ok(els.register.children.every(el=>el.textContent.includes('✶')))
+els.kindPage.value=''
+els.kindPage.onchange()
+els.cut.onclick()
+assert.match(els.drawing.innerHTML,/Vertical section/)
+els.planView.onclick()
+assert.match(els.drawing.innerHTML,/Plan of this landing/)
+els.book.close()
+land('Suspended')
+press('Space')
+down('ShiftLeft','KeyW');advance(115,70);up('ShiftLeft','KeyW')
+assert.ok(Math.abs(height()-96)<.001)
+console.log('lamp, pack, free exploration, both personal maps and suspended stairs checked')
+land('LanternStair')
+press('KeyK')
+press('Space')
+down('ShiftLeft','KeyW');advance(115,70);up('ShiftLeft','KeyW')
+assert.ok(height()>12&&height()<15)
+assert.match(els.action.textContent,/Step off/)
+assert.doesNotMatch(els.room.textContent,/Lantern Stair/)
+land('Seven')
+assert.equal(height(),84)
+down('KeyW');advance(19,70);up('KeyW')
+advance(66,70)
+assert.ok(height()< -2.5)
+down('KeyX','ShiftLeft');advance(48,70);up('KeyX','ShiftLeft')
+assert.ok(height()< -19)
+advance(85,70)
+assert.ok(height()> -3.5)
+land('LanternStair')
+els.help.onclick()
+assert.match(els.chalkMark.textContent,/Rub out/)
+els.chalkMark.onclick()
+press('KeyR')
+console.log('vertical stair, seven-storey plunge, dive, resurfacing and chalk return checked')
 els.atlas.onclick();els.list.children[17].onclick()
 els.vantage.value='cloud';els.travel.onclick();tick()
 assert.equal(height(),32)
@@ -559,12 +703,25 @@ press('KeyF')
 assert.ok(els.book.open&&!els.papers.hidden)
 for(let i=0;i<100&&!els.leaf.children.length;i++)await new Promise(r=>setTimeout(r,10))
 assert.equal(els.volume.children.length,14)
-assert.equal(els.folioNo.textContent,'p. 5')
-press('ArrowLeft');assert.equal(els.folioNo.textContent,'p. 4')
-els.findLeaf.value='Ghanaian';els.findLeaf.oninput()
-assert.equal(els.leafList.children.length,1)
-els.leafList.children[0].onclick()
-assert.equal(els.folioNo.textContent,'p. 164')
+if(window.assets['folios.bin']){
+ assert.ok(!window.assets['leaves.gz'])
+ assert.equal(els.leafHeading.textContent,'Index to the Journals')
+ assert.equal(els.findLeaf.disabled,true)
+ assert.ok(els.leaf.children.some(el=>el.type==='file'&&el.accept.includes('application/pdf')))
+ const previous=els.binding.textContent
+ els.volume.value=String((Number(els.volume.value)+1)%14)
+ els.volume.onchange()
+ assert.notEqual(els.binding.textContent,previous)
+ console.log('sealed public index and local PDF chooser checked')
+}else{
+ assert.ok(window.assets['leaves.gz'])
+ assert.equal(els.folioNo.textContent,'p. 5')
+ press('ArrowLeft');assert.equal(els.folioNo.textContent,'p. 4')
+ els.findLeaf.value='Ghanaian';els.findLeaf.oninput()
+ assert.equal(els.leafList.children.length,1)
+ els.leafList.children[0].onclick()
+ assert.equal(els.folioNo.textContent,'p. 164')
+}
 press('Escape');assert.ok(!els.book.open)
 land('Visitor')
 down('KeyB');tick();assert.equal(position.value.w,-1)

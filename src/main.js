@@ -1,3 +1,11 @@
+import {bindAlbum} from './excursions.js'
+import {dial} from './grand.js'
+import {westFrame,westDuration} from './westward.js'
+import {provisions,refuge} from './provisions.js'
+import {waterAt} from './river.js'
+import {openSketchbook} from './sketchbook.js'
+import {vertical,court,storeyAt,rise} from './vertical.js'
+import {notebook} from './notebook.js'
 import {passages} from './passages.js'
 import {traversal} from './traversal.js'
 import {controlsState} from './input.js'
@@ -8,6 +16,7 @@ import {directions,errand,crossings} from './directions.js'
 import {manuscripts} from './leaves.js'
 import {exchange,reading,delivery} from './voices.js'
 import {weather} from './vapour.js'
+import {solarAxis,eveningAxis} from './rose.js'
 import {arrival,viewpoints,bedside} from './arrival.js'
 import {studies} from './gash.js'
 import {plates as views} from './plates.js'
@@ -23,7 +32,7 @@ import {loadStone,replacements} from './load.js'
 import {sea} from './sea.js'
 
 const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
-const reader=manuscripts()
+const reader=manuscripts(),notes=notebook(),pack=provisions()
 const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick=key.stick
 const bearings=directions()
@@ -36,9 +45,13 @@ const plates={...views,...folio,...studies},plateNames=Object.keys(plates)
 const collections=[Object.keys(views),Object.keys(folio),Object.keys(studies)]
 let bookmark=0,captionUntil=0
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
+const impressions=[3,1,2,0]
+let impression=3
 function setImpression(mode){
- if(![0,1,2].includes(mode))return
- U.engraved.value=mode
+ if(!impressions.includes(mode))return
+ impression=mode
+ U.byHeight.value=+(mode===3)
+ U.engraved.value=mode===3?1:mode
  $('impression').value=String(mode)
  if(still)still.dirty=true
 }
@@ -54,7 +67,7 @@ function resize(){
    Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*d)))
  renderer.setSize(Math.floor(w*ratio),Math.floor(d*ratio),false)
  cam.aspect=w/d;setLens()
- water.resize(canvas.width,canvas.height)
+ water.resize(canvas.width,canvas.height,!!still)
  if(still)still.dirty=true
 }
 // Re-use the exact current pose, animal transforms and lighting, including
@@ -72,12 +85,14 @@ function releaseView(){
  still=null
  resize()
 }
-function enter(room,afterHatching=false){
+function enter(room,afterHatching=false,from){
  hatched=afterHatching
  h=room;space.enter(h);animals.enter(h,hatched);shadowDirty=true
  $('room').textContent=h.name
+ if(walker.active&&!tour&&from)notes.visit(h,from)
  $('hud').classList.toggle('arrived',true)
  clearTimeout(quiet);quiet=setTimeout(()=>($('hud').classList.toggle('arrived',false)),4700)
+ U.lantern.value=+vertical(h)
  U.field.value=lightField(h)
  U.night.value=+(h.kind==='moon');U.lake.value=+(h.kind==='lake')
 
@@ -112,6 +127,8 @@ function follow(on){
  $('flyGuide').hidden=on
 }
 function onFoot(x,z,altitude=0){
+ pack.cancel()
+ notes.visit(h)
  walker.start(h,x,z,yaw,altitude,phase)
  follow(true)
  pitch=-.055;shadowDirty=true
@@ -131,8 +148,9 @@ function switchMode(){
    const x=p.x-h.x*span,z=p.z-h.z*span
    // After flying, test the actual height of the boots. The decks,
    // stepped arches and stair landings lie at different elevations.
-   const level=p.y>=23?Math.max(24,p.y-1.67):p.y-1.67
-   onFoot(clamp(x,-20.75,20.75),clamp(z,-20.75,20.75),level)
+   const level=!vertical(h)&&p.y>=23?Math.max(24,p.y-1.67):p.y-1.67
+   if(vertical(h))onFoot(x,z,level)
+   else onFoot(clamp(x,-20.75,20.75),clamp(z,-20.75,20.75),level)
  }else{
    p.copy(walker.foot);p.y+=1.67
    deck=p.y;afloat=false;follow(false)
@@ -153,23 +171,27 @@ function home(){
 // move the starting point of a retry.
 let lastPassage
 function beginPassage(name){
- const {hall,from,phase:start=14}=passages[name]
+ const {hall:index,address,from,phase:start=14}=passages[name]
  const [x,y,z,tilt,bearing]=from
  key.clear()
  walking=true
  phase=start
  if(passages[name].tide&&paused)$('pause').onclick()
  if(passages[name].clock!==undefined)time=passages[name].clock
- travel(atlas[hall])
+ if(address){captionUntil=0;enter(hall(...address))}
+ else travel(atlas[index])
  yaw=bearing
  onFoot(x,z,y)
  pitch=tilt
+ if(!pack.enabled)pack.lamp(!!passages[name].lamp)
  lastPassage=name
+ $('album').open=false
  $('passage').value=name
  $('passageNote').textContent=passages[name].note
 }
 function sceneLink(){
  const name=window.location?.hash.slice(1)
+ if(name==='Westward'){if(!h)home();toggleTour(true);return}
  if(openPlate(name))return
  if(Object.hasOwn(passages,name))return beginPassage(name)
  const index={EastWash:0,Breaker:0,Blast:0,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
@@ -190,6 +212,17 @@ function sceneLink(){
 function travel(room,view='middle'){
  if(view==='cloud')return beginPassage('CloudHall')
  captionUntil=0
+ if(vertical(room)){
+    const n=view==='upper'?2:view==='lower'?-1:0
+    enter(hall(room.x,room.z,n))
+    yaw=0;pitch=-.19;afloat=false
+    deck=n*rise+1.72
+    p.set(h.x*span,deck,h.z*span+21.7)
+    if(walking&&view==='middle')onFoot(0,21.7)
+    else follow(false)
+    cam.rotation.set(pitch,yaw,0,'YXZ')
+    return
+ }
  const landing=arrival(room,phase,view)
  enter(room,landing.hatched)
  ;({yaw,pitch,afloat,deck,phase}=landing)
@@ -224,9 +257,17 @@ function choosePlate(name){
  try{window.history?.replaceState(null,'','#'+name)}catch{}
 }
 function setWinter(value){
+ water?.reset()
  winter=value
  $('winter').setAttribute('aria-pressed',String(winter))
  $('winter').textContent=winter?'Leave winter':'Enter winter'
+ shadowDirty=true
+}
+function setEvening(on){
+ water?.reset()
+ U.sun.value.copy(on?eveningAxis:solarAxis)
+ $('evening').setAttribute('aria-pressed',String(on))
+ $('evening').textContent=on?'Return to noon':'Golden hour'
  shadowDirty=true
 }
 let tour=null,quiet
@@ -252,11 +293,11 @@ function endTour(restore=false){
  $('tour').title='Guided visit (V)'
  $('hud').classList.toggle('visiting',false)
 }
-function toggleTour(){
+function toggleTour(west=false){
  hideSpeech()
  if(tour){endTour(true);return}
  key.clear()
- tour={walking:walker.active,elapsed:0,position:p.clone(),phase,time,yaw,pitch,deck,afloat,h,hatched}
+ tour={west,walking:walker.active,elapsed:0,position:p.clone(),phase,time,yaw,pitch,deck,afloat,h,hatched}
  follow(false)
  $('tour').setAttribute('aria-pressed','true')
  $('tourIcon').setAttribute('d','M6 6h12v12H6z')
@@ -264,16 +305,24 @@ function toggleTour(){
  $('hud').classList.toggle('visiting',true)
 }
 function visit(dt){
- const [index,x,y,z,angle,bearing,level,t]=walk(tour.elapsed)
- const mid=focus[chapter(tour.elapsed)]
- if(tour.mid!==mid){tour.mid=mid;shadowDirty=true}
- if(h!==atlas[index])enter(atlas[index])
+ const frame=tour.west&&westFrame(tour.elapsed)
+ const [index,x,y,z,angle,bearing,level,t]=frame?frame.args:walk(tour.elapsed)
+ if(frame){
+    if(tour.cut!==frame.index){
+       tour.cut=frame.index;enter(hall(...index))
+    }
+    tour.lamp=frame.lamp
+ }else{
+    const mid=focus[chapter(tour.elapsed)]
+    if(tour.mid!==mid){tour.mid=mid;shadowDirty=true}
+    if(h!==atlas[index])enter(atlas[index])
+ }
  p.set(h.x*span+x,y,h.z*span+z)
  pitch=angle;yaw=bearing;phase=level;time=t
  cam.rotation.set(pitch,yaw,0,'YXZ')
  tour.elapsed+=dt
- if(tour.elapsed>=walkDuration)endTour(true)
- return tide(phase,h.kind)
+ if(tour.elapsed>=(tour.west?westDuration:walkDuration))endTour(true)
+ return frame?localTide(phase,h,p):tide(phase,h.kind)
 }
 function interaction(topic){
  key.clear()
@@ -310,6 +359,7 @@ function perform(interact){
  path.act(yaw,pitch)
 }
 const labels={
+ dive:'X  ·  Dive     Z  ·  Rise     Swim to hold depth',
  books:'F  ·  Read notebooks',
  ontoArch:'Space  ·  Leap to the arch',offArch:'Space  ·  Leap to the gallery',
  toHive:'Space  ·  Swim to the hive',approaching:'Space  ·  Stop',besideHive:'Space  ·  Look up at the hive',
@@ -324,6 +374,7 @@ const labels={
  palms:'Space  ·  Climb back from the hands',rim:'Space  ·  Climb out',rubble:'Space  ·  Scramble up',step:'Space  ·  Vault',vault:'Pulling up'
 }
 const touchLabels={
+ dive:'↓ Dive  ·  ↑ Rise',
  books:'Read notebooks',
  ontoArch:'Leap to arch',offArch:'Leap to gallery',
  toHive:'Swim to the hive',approaching:'Stop',besideHive:'Look up at the hive',
@@ -335,12 +386,17 @@ const touchLabels={
 }
 function route(){
  const a=walker.near(yaw)
- const touch=window.matchMedia?.('(pointer:coarse)').matches
+ $('hud').classList.toggle('diving',vertical(h)&&!!walker.swim)
+ const touch=innerWidth<=820||window.matchMedia?.('(pointer:coarse)').matches
  const seeking=!a&&(path.seeking()||key.has('KeyE')||key.has('Grab'))
  const button=$('action')
  const slide=walker.grip?.dome&&(touch?'Slide':'W / S  ·  Climb     Space  ·  Slide')
  const lowering=a==='vault'&&walker.mantle?.down&&'Lowering down'
- const label=lowering||slide||(touch?touchLabels:labels)[a]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
+ // The view turns downhill as S takes hold. W still climbs.
+ const flight=walker.stairs,landing=dial(flight)
+ const prompt=flight?(flight.direction>0?'downFlight':'upFlight'):a
+ const label=landing?landing+(touch?' · Step off':'   ·   Space to step off'):
+   lowering||slide||(touch?touchLabels:labels)[prompt]||(seeking?'Move closer to the stone':touch?'Jump':'Space  ·  Jump')
  if(button.textContent!==label)button.textContent=label
  button.hidden=!!walker.topic||!a&&!seeking&&(!!walker.swim||innerWidth>820&&!touch)
  const holding=key.has('Grab')
@@ -374,9 +430,10 @@ function update(dt){
    const step=path.move(held?0:dt,{
       yaw,pitch,look:turn||tilt,forward:held?0:+key.has('KeyW')-key.has('KeyS')-stick.y,
       right:held?0:+key.has('KeyD')-key.has('KeyA')+stick.x,
-      sprint:key.has('ShiftLeft')||key.has('ShiftRight'),grapple:key.has('KeyE')||key.has('Grab'),
-      catching:key.has('Space'),phase,time,collision:space.collide,change:enter})
+      sprint:pack.canRun&&(key.has('ShiftLeft')||key.has('ShiftRight')),grapple:key.has('KeyE')||key.has('Grab'),
+      catching:key.has('Space'),dive:key.has('KeyX')||key.has('KeyQ'),surface:key.has('KeyZ'),phase,time,collision:space.collide,change:room=>enter(room,false,h)})
    yaw=step.yaw;pitch=step.pitch
+   if(!held&&pack.enabled)pack.tick(dt,h,walker,waterAt(phase,h,walker.foot))
    walker.pose(time,cam,yaw,pitch,space.clip,phase,!held&&key.has('KeyB'))
    route()
    return step.water
@@ -395,10 +452,12 @@ function update(dt){
  p.x+=speed*(right*Math.cos(yaw)-forward*Math.sin(yaw))
  p.z-=speed*(right*Math.sin(yaw)+forward*Math.cos(yaw))
  if(up)afloat=false
- p.y=clamp(p.y+speed*up,1.17-(well(h)?.depth??8),39)
+ p.y=vertical(h)?p.y+speed*up:clamp(p.y+speed*up,1.17-(well(h)?.depth??8),39)
  if(right||forward||up)space.collide(p,previous)
- const next=at(p.x,p.z)
- if(next.x!==h.x||next.z!==h.z)enter(next)
+ const inCourt=court(Math.round(p.x/span),Math.round(p.z/span))
+ const n=inCourt?storeyAt(vertical(h)?h:at(p.x,p.z),{y:p.y-1.67}):0
+ const next=at(p.x,p.z,n)
+ if(next.x!==h.x||next.z!==h.z||next.storey!==h.storey)enter(next)
  w=localTide(phase,h,p)
  const x=Math.abs(p.x-h.x*span),z=p.z-h.z*span
  if(afloat){
@@ -434,7 +493,10 @@ function refresh(w){
  $('bearing').textContent=dirs[(Math.round(yaw*4/Math.PI)%8+8)%8]
  const name=plateNames[bookmark]
  const label=performance.now()<captionUntil&&!tour&&atlas[plates[name][1][0]]===h
- $('level').textContent=label?plates[name][0]:(walker.active?'On foot · ':'The House · ')+(p.y<0?'Lower':p.y>22?'Upper':'Middle')+' Halls'
+ const mode=innerWidth<=680?'':walker.active?'On foot · ':'The House · '
+ $('level').textContent=label?plates[name][0]:mode+(h.region||((p.y<0?'Lower':p.y>22?'Upper':'Middle')+' Halls'))
+ $('supplies').hidden=!pack.enabled||!walker.active
+ if(pack.enabled)$('supplies').textContent=pack.caption
  $('stage').textContent=w.name
  $('height').textContent=(h.kind==='coral'?'Coral':(w.height<0?'−':'+')+Math.abs(w.height).toFixed(1)+' m')+'  ·  '+(tour?'Guided visit':paused?'Paused':'Tides ↗')
  $('clock').value=phase
@@ -443,15 +505,42 @@ function refresh(w){
  $('reading').style.display=h.kind==='coral'?'none':''
  $('status').textContent=w.name+' · '+(h.kind==='coral'?'No seawater':Math.abs(w.height).toFixed(1)+' m '+(w.height<0?'below':'above')+' the pavement')
 }
+function provisionsPage(message){
+ $('inventory').textContent=pack.enabled?pack.inventory():'Free exploration'
+ $('modePack').textContent=pack.enabled?'Return to free exploration':'Begin survival'
+ $('lampPack').textContent=(pack.lit?'Put out lamp':'Light lamp')+'  ·  L'
+ $('suppliesList').hidden=!pack.enabled
+ $('belay').textContent=pack.anchor?'Untie line':'Tie a line'
+ $('packNote').textContent=message||(pack.enabled?(refuge(h,walker.foot)?'A refuge. I can rest and fill my bag here.':'Food, lamp oil and cord for the journey.'):'The lamp lights nearby marble, even under the sea.')
+}
 function show(which,dest=h){
  path.reset()
  hideSpeech()
  endTour()
  if(book.open){book.close();return}
  key.clear()
- for(const s of ['table','keys','map','papers'])$(s).hidden=s!==which
- if(which==='map')select(dest)
+ for(const s of ['table','keys','map','papers','sketchbook','pack'])$(s).hidden=s!==which
+ if(which==='pack')provisionsPage()
+ if(which==='sketchbook')openSketchbook($,notes,h)
+ if(which==='map')select(dest.storey?hall(dest.x,dest.z):dest)
  if(which==='keys'){
+    $('chalkMark').hidden=!walker.active||!!(walker.swim||walker.grip||walker.jump||walker.mantle||walker.stairs)
+    $('chalkMark').textContent=notes.sign(h)?'Rub out my cross  ·  K':'Leave a chalk cross  ·  K'
+    const pages=notes.entries(),log=$('journey')
+    $('journeyTitle').textContent='My walks · '+pages.length+(pages.length===1?' place':' places')+(notes.saved?'':' · this session')
+    log.innerHTML=''
+    // The full searchable record lives in My Walks. Keep the small
+    // index in the Field Guide quick to open on a long journey.
+    for(const page of pages.slice(-32).reverse()){
+       const line=document.createElement('p')
+       line.textContent=(page.mark?'✕  ':'')+page.name+(page.region?' · '+page.region:'')
+       log.append(line)
+       if(page.note){
+          const entry=document.createElement('i')
+          entry.textContent=page.note
+          log.append(entry)
+       }
+    }
     $('pictures').value=plateNames[bookmark]
     $('trail').hidden=!walker.active||!tracking&&!errand(walker.visited)
     $('trail').textContent=tracking?'Put away directions':'Follow the trail'
@@ -482,13 +571,35 @@ function select(room){
  for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){
    let x=110+i*30,z=84+j*27
    let active=!i&&!j,here=room.x+i===h.x&&room.z+j===h.z
-   let named=atlas.some(a=>a.x===room.x+i&&a.z===room.z+j)
-   svg+='<g data-dx="'+i+'" data-dz="'+j+'" transform="translate('+x+' '+z+')" stroke="'+(active?'#902e16':named?'#302414':'#9a8967')+'"><rect x="-14" y="-13" width="28" height="26" fill="transparent" stroke="none"/><path d="M-11 -10h7v-4m8 0v4h7v6h4m0 8h-4v6H4v4m-8 0v-4h-7V4h-4m0-8h4v-6"/>'+(active?'<path d="M0 -6 5 0 0 6 -5 0Z M-9 -8l6 -2m-6 5 6 -2M3 9l6 -2M3 6l6 -2" stroke-width="1.5"/>':'')+(here?'<circle r="2.6" fill="#21160d"/>':'')+'</g>'
+   const cell=hall(room.x+i,room.z+j)
+   const named=atlas.includes(cell)
+   const trace=notes.sign(cell)?'<path d="M-3 -3L3 3M-3 3L3 -3" stroke="#902e16" stroke-width="1.4"/>':
+      notes.seen(cell)?'<circle r="2" fill="#902e16"/>':''
+   svg+='<g data-dx="'+i+'" data-dz="'+j+'" transform="translate('+x+' '+z+')" stroke="'+(active?'#902e16':named?'#302414':'#9a8967')+'"><rect x="-14" y="-13" width="28" height="26" fill="transparent" stroke="none"/><path d="M-11 -10h7v-4m8 0v4h7v6h4m0 8h-4v6H4v4m-8 0v-4h-7V4h-4m0-8h4v-6"/>'+(active?'<path d="M0 -6 5 0 0 6 -5 0Z M-9 -8l6 -2m-6 5 6 -2M3 9l6 -2M3 6l6 -2" stroke-width="1.5"/>':'')+(here?'<circle r="3.8" fill="none"/>':'')+trace+'</g>'
  }
  $('plan').innerHTML='<svg viewBox="0 0 220 158">'+svg+'</svg>'
  Array.from($('list').children).forEach((btn,i)=>btn.classList.toggle('selected',room===atlas[i]))
 }
+function chalk(){
+ if(!walker.active||walker.swim||walker.grip||walker.jump||walker.mantle||walker.stairs)return
+ const {x,y,z}=walker.foot
+ notes.mark(h,{x:x-h.x*span,y,z:z-h.z*span,yaw})
+ space.mark(h)
+}
 function controls(){
+ $('myPack').onclick=()=>{book.close();show('pack')}
+ $('supplies').onclick=()=>show('pack')
+ for(const action of ['mode','lamp','meal','eat','cast','gather','braid','belay','rest']){
+    const button=action==='mode'||action==='lamp'?action+'Pack':action
+    $(button).onclick=()=>{
+       const message=pack.act(action,h,walker,waterAt(phase,h,walker.foot))
+       provisionsPage(message)
+       if(action==='cast'&&pack.fishing)book.close()
+    }
+ }
+ window.onpagehide=()=>{if(pack.enabled)pack.save()}
+ $('mySurvey').onclick=$('myMap').onclick=()=>{book.close();show('sketchbook')}
+ $('chalkMark').onclick=()=>{book.close();chalk()}
  key.look(canvas,()=>{
     if(walker.topic||book.open)return false
     if(still){releaseView();return false}
@@ -507,7 +618,7 @@ function controls(){
     key.button($(id),'Grab',grab)
     $(id).onclick=e=>{if(e.detail===0)grab()}
  }
- for(const [id,code] of [['up','KeyE'],['down','KeyQ'],['sprint','ShiftLeft']]){
+ for(const [id,code] of [['up','KeyE'],['down','KeyQ'],['surface','KeyZ'],['sprint','ShiftLeft']]){
     key.button($(id),code,endTour)
  }
  window.onkeydown=e=>{
@@ -523,7 +634,7 @@ function controls(){
      return
    }
    if(!book.open&&e.code==='KeyI'){
-     if(!e.repeat)setImpression((U.engraved.value+1)%3)
+     if(!e.repeat)setImpression(impressions[(impressions.indexOf(impression)+1)%impressions.length])
      return
    }
    if(walker.topic){
@@ -538,7 +649,7 @@ function controls(){
      if(!e.repeat&&['KeyP','Escape'].includes(e.code))releaseView()
      return
    }
-   if(book.open&&e.target?.tagName==='SELECT')return
+   if(book.open&&(e.target?.tagName==='SELECT'||e.target?.tagName==='INPUT'||e.target?.tagName==='TEXTAREA'))return
    if(!book.open&&e.code==='Space'){
      e.preventDefault?.()
      // The press that restores a suspended climb must not release it.
@@ -548,6 +659,7 @@ function controls(){
      if(!book.open&&e.code==='KeyC'){switchMode();return}
      if(!book.open&&walker.active&&e.code==='KeyG'){toggleTrail();return}
      if(!book.open&&walker.active){
+       if(e.code==='KeyK'){chalk();return}
        if(e.code==='KeyF'){perform(true);return}
        if(e.code==='Space'){
          if(!walker.grip&&!walker.stairs)key.add('Space')
@@ -564,9 +676,16 @@ function controls(){
        choosePlate(series[(series.indexOf(name)+step+series.length)%series.length])
        return
      }
-     if(!book.open&&e.code==='KeyV'){toggleTour();return}
+     if(!book.open&&e.code==='KeyV'){toggleTour(!!e.shiftKey);return}
      if(!book.open&&tour&&e.code==='Escape'){endTour(true);return}
      if(tour&&/^(Key[WASDQEFR]|Arrow)/.test(e.code))endTour()
+     if(e.code==='KeyL'&&(!book.open||!$('pack').hidden)){
+        const message=pack.lamp()
+        if(book.open)provisionsPage(message)
+        return
+     }
+     if(e.code==='KeyU')show('pack')
+     if(e.code==='KeyN')show('sketchbook')
      if(e.code==='KeyM')show('map')
      if(e.code==='KeyT')show('table')
      if(e.code==='Slash')show('keys')
@@ -594,7 +713,8 @@ function controls(){
    book.close()
  }
  $('leave').onclick=hideSpeech
- $('tour').onclick=toggleTour
+ $('tour').onclick=()=>toggleTour()
+ $('goWest').onclick=()=>{book.close();toggleTour(true)}
  $('atlas').onclick=()=>show('map')
  $('water').onclick=()=>show('table')
  $('help').onclick=()=>show('keys')
@@ -616,7 +736,7 @@ function controls(){
     passage.append(opt)
  }
  passage.value='FirstClimb'
- passage.onchange=()=>{$('passageNote').textContent=passages[passage.value].note}
+ bindAlbum($,passages)
  passage.onchange()
  $('beginWalk').onclick=()=>{
     book.close()
@@ -632,7 +752,7 @@ function controls(){
  }
  $('picture').onclick=()=>choosePlate($('pictures').value)
  const choice=new URLSearchParams(window.location?.search).get('ink')
- setImpression(({'sea':2,'stone':1,'off':0})[choice]??1)
+ setImpression(({'sea':2,'stone':1,'off':0})[choice]??3)
  $('impression').onchange=()=>setImpression(Number($('impression').value))
  $('seePrint').onclick=()=>{setImpression(Number($('impression').value));book.close()}
  $('still').onclick=holdView
@@ -641,6 +761,7 @@ function controls(){
  for(let b of book.querySelectorAll('[data-time]'))b.onclick=()=>seek(b.dataset.time)
  $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume tide':'Pause tide'}
  $('winter').onclick=()=>setWinter(!winter)
+ $('evening').onclick=()=>setEvening(U.sun.value.y>.5)
  $('sound').onclick=toggleSound
 }
 let audio
@@ -656,8 +777,8 @@ async function init(){
  renderer.debug.onShaderError=(gl,program,vs,fs)=>{throw Error(gl.getProgramInfoLog(program)+gl.getShaderInfoLog(vs)+gl.getShaderInfoLog(fs))}
  const [drawShadow,,heads]=await Promise.all([setupLight(scene),loadStone().then(replacements),faces()])
  shadow=drawShadow
- space=world(scene);animals=life(scene);water=sea(renderer,scene,cam,space)
- walker=expedition(scene,heads,space)
+ space=world(scene,notes);animals=life(scene);water=sea(renderer,scene,cam,space)
+ walker=expedition(scene,heads,space,pack)
  path=traversal(walker)
  window.onresize=resize;resize();controls()
  sceneLink()
@@ -668,7 +789,7 @@ async function init(){
    endTour()
    sceneLink()
  }
- let last=performance.now(),frame=0,average=.017
+ let last=performance.now(),frame=0,average=.017,spare=0
  function render(now){
    // The first RAF timestamp can predate startup when the loader finishes
    // mid-frame. Never integrate the camera or the walker backwards.
@@ -682,8 +803,15 @@ async function init(){
    average+=.045*(dt-average)
    // Leave time for the second reflected view during a flood. A still
    // print always retains the full-resolution setting.
-   if(frame>120&&frame%180===0&&average>(budget>1570000?.025:.034)&&budget>850000){
-     budget=Math.max(850000,budget*.73);resize()
+   // A heavy cloud or a flood should not permanently lower the detail
+   // of all subsequent rooms. Restore resolution only after sustained
+   // headroom, so hovering near the limit cannot keep resetting history.
+   spare=average<.0195?spare+dt:0
+   if(frame>120&&frame%180===0){
+     const old=budget
+     if(average>(budget>1570000?.027:.036))budget=Math.max(970000,budget*.79)
+     else if(spare>7.5)budget=Math.min(2500000,budget*1.19)
+     if(old!==budget){spare=0;resize()}
    }
    // A cold chart seek can take longer than a breaker to pass. Allow
    // movement and looking around, but start the tide when the wave is ready.
@@ -691,18 +819,22 @@ async function init(){
        space.flood(phase)?.ready!==false)phase=(phase+dt)%cycle
    space.waterway(walker.active?walker.foot:p,phase)
    const w=tour?visit(dt):update(dt)
+   U.lamp.value=+(tour?!!tour.lamp:pack.lit)
    U.mist.value=clamp((p.y-16)/14,0,1)
    const air=weather(h,time,winter,walker.active?walker.foot:p)
+   if(air.canopy)U.canopy.value.fromArray(air.canopy)
+   else U.canopy.value.set(0,0,0,0)
+   U.rain.value=air.rain;U.damp.value=air.damp
    U.cold.value=air.cold
    space.season(air.cold)
    U.bank.value=air.bank;U.low.value=air.low;U.overcast.value=air.overcast
    U.time.value=time;U.phase.value=phase
-   space.adjust(p,tour?.mid)
-   if(animals.update(time,w,air.cold,phase))shadowDirty=true
+   space.adjust(p,tour?.mid,time,phase)
+   if(animals.update(time,w,air.cold,phase,air))shadowDirty=true
    if(shadowDirty){
      const shown=walker.active
      if(shown)walker.display(false)
-     animals.visible(false);shadow(renderer,new T.Vector3(h.x*span,8,h.z*span));animals.visible(true)
+     animals.visible(false);shadow(renderer,new T.Vector3(h.x*span,8+h.storey*rise,h.z*span));animals.visible(true)
      if(shown){walker.display(true);walker.pose(time,cam,yaw,pitch,space.clip,phase)}
      shadowDirty=false
    }

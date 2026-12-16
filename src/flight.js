@@ -1,3 +1,4 @@
+import {flightLine} from './thermal.js'
 // The column of birds in the Seventeenth Vestibule. A few continuous streams
 // share an updraft. Each bird follows its own moving line through that stream.
 // One instanced draw includes both wing joints, with the strokes on the GPU.
@@ -43,7 +44,8 @@ export function flight(parent,material,rand){
  const count=692
  const mesh=new T.InstancedMesh(starling(),material,count)
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
- mesh.frustumCulled=false
+ mesh.boundingBox=new T.Box3()
+ mesh.boundingSphere=new T.Sphere()
  parent.add(mesh)
  const bird=new T.Object3D()
  const birds=Array.from({length:count},(_,i)=>{
@@ -52,13 +54,17 @@ export function flight(parent,material,rand){
    return [i%5,rand(),rand(),rand(),1.04+.69*rand()]
  })
  const a=new T.Vector3(),b=new T.Vector3()
- function update(t,w,kind){
-   mesh.visible=kind==='swirl'||kind==='flight'
+ function update(t,w,kind,court){
+   mesh.visible=!!court||kind==='swirl'||kind==='flight'
    if(!mesh.visible)return
+   mesh.count=court?176:count
+   mesh.position.y=court?.y||0
    mesh.position.z=kind==='flight'?48:0
+   mesh.boundingBox.makeEmpty()
    const bottom=Math.max(1.37,w.height+1.17)
    const height=Math.max(3.6,23.8-bottom)
    function at(p,time,ribbon,q,u,v){
+     if(court)return flightLine(p,court,time,ribbon,q,u,v)
      // The braid compresses and opens as it climbs. A slower lateral
      // oscillation carries the whole column from one side of the hall to the other.
      const rise=q*tau+time*(.159+.009*ribbon)+ribbon*1.71
@@ -71,16 +77,21 @@ export function flight(parent,material,rand){
      const z=1.76*sin(7*h+time*.46)+sin(twist)*radius
      return p.set(x,bottom+h*height+.411*cos(twist*2.+v*8.),z)
    }
-   for(let i=0;i<count;i++){
+   for(let i=0;i<mesh.count;i++){
      const [stream,q,u,v,scale]=birds[i]
      at(a,t,stream,q,u,v)
      at(b,t+.016,stream,q,u,v).sub(a)
      bird.position.copy(a)
+     bird.position.y-=mesh.position.y
+     mesh.boundingBox.expandByPoint(bird.position)
      bird.rotation.set(-Math.atan2(b.y,Math.hypot(b.x,b.z)),Math.atan2(b.x,b.z),.61+.256*cos(t*1.47+i),'YXZ')
-     bird.scale.setScalar(scale)
+     bird.scale.setScalar(court?1.56*scale:scale)
      bird.updateMatrix()
      mesh.setMatrixAt(i,bird.matrix)
    }
+   // Include the wing sweep. None of these vertices are visible from
+   // the opposite side of a high, downward-facing reflection camera.
+   mesh.boundingBox.expandByScalar(.94).getBoundingSphere(mesh.boundingSphere)
    mesh.instanceMatrix.needsUpdate=true
  }
  return update

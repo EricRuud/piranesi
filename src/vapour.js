@@ -1,3 +1,5 @@
+import {roofAt,exposed} from './rainroof.js'
+import {squall} from './squall.js'
 import {aboveLake} from './gash.js'
 import {span,throughArch} from './atlas.js'
 
@@ -6,7 +8,11 @@ import {span,throughArch} from './atlas.js'
 // One moving cloud shadow for light on the floor, wave crests and suspended
 // droplets. Project every point to the same plane along the solar direction.
 export const sunlight=`
-uniform float bank;
+uniform float bank,rain,damp;
+// Use one spectral balance for the disc, its direct light, airborne
+// droplets and glints in the sea. Sky fill is independent of the disc.
+float dusk(){return 1.-smoothstep(.14,.39,sun.y);}
+vec3 solarWhite(){return mix(vec3(1.),vec3(1.47,.804,.363),dusk());}
 // The long waves carry the bank westward. The second wave shears
 // the lower edge so the cloud can hide a capital before its plinth.
 vec2 mistWind(vec3 p){return p.xz+time*vec2(1.14,-.31);}
@@ -37,7 +43,80 @@ float lancets(vec3 p){
 export const vapour=`
 uniform highp sampler3D cloud;
 uniform float low;
+uniform float lantern;
+float cloudDensity(vec3 point,float altitude){
+ vec3 q=vec3(mistWind(point)*.019,.5+.023*altitude);
+ float canopy=textureLod(cloud,q,0.).r;
+ float pass=.63+.5*sin(.13*time+.036*point.x-.051*point.z);
+ // At the heart of the deck wind folds a ragged ribbon back on
+ // itself. Even between large cumuli, there are a few metres where
+ // the next pier disappears. The veil thins above and below a stair.
+ float fold=altitude+2.2*sin(q.x*4.1+q.y*2.7)+1.43*cos(q.y*7.4-q.x*1.7);
+ float veil=(1.-smoothstep(1.8,7.2,abs(fold)))*(.74+.38*pass);
+ return (1.-smoothstep(5.,18.,abs(altitude)))*pass*(.044+1.06*canopy)
+     +veil*(.45+.56*canopy);
+
+}
 vec3 vapourAlong(vec3 bg,vec3 origin,vec3 r,float endDistance,float jitter){
+ // The two stairs pierce the bank. Keep the near-field wisps in world
+ // space so that looking down through two openings reveals the same cloud.
+ if(lantern>.01&&origin.y>0.){
+   // Shade the top as well as the underside. Beyond the near wisps
+   // integrate the first deck reached by the ray, even from many
+   // floors above it. Accumulate in front-to-back optical depth.
+   float optical=0.,weight=0.;
+   // Forward scattering in a bank of droplets. The normalization is
+   // relative to isotropic skylight rather than the full solar disc.
+   float mu=dot(r,sun),g=.56;
+   float phaseLight=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+   float transmittance=1.;
+   for(int i=0;i<24;i++){
+      // Spend half the samples within arm's reach of the near bank.
+      // The second half still reaches the same far integration plane.
+      float a=i<12?float(i)*.80:9.6+float(i-12)*2.92;
+      if(a>=endDistance||optical>5.)break;
+      float stepSize=min(endDistance-a,i<12?.80:2.92);
+      float d=a+(.35+.3*jitter)*stepSize;
+      vec3 v=origin+r*d;
+      float localY=v.y<104.?v.y-48.:mod(v.y-96.,132.)-66.;
+      if(abs(localY)>18.)continue;
+      float sigma=stepSize*smoothstep(2.15,4.9,d)*cloudDensity(v,localY);
+      if(sigma<.001)continue;
+      // Trace back through two progressively wider intervals to the
+      // sun. The first lit edge is bright even against a dense interior.
+      float shade=3.8*cloudDensity(v+1.9*sun,localY+1.9*sun.y);
+      shade+=8.4*cloudDensity(v+8.*sun,localY+8.*sun.y);
+      float direct=exp(-shade)*(.19+.135*phaseLight)*(1.-.86*rain);
+      float ambient=.25+.36*smoothstep(-11.,11.,localY)+.14*exp(-shade*.33);
+      float fraction=1.-exp(-sigma);
+      weight+=transmittance*fraction*(direct+ambient);
+      transmittance*=1.-fraction;
+      optical+=sigma;
+   }
+   if(endDistance>44.64&&abs(r.y)>.016&&optical<5.){
+      float y=origin.y+r.y*44.64;
+      float target=r.y<0.?(y<162.?48.:162.+132.*floor((y-162.)/132.)):
+                            (y<=48.?48.:162.+132.*ceil((y-162.)/132.));
+      float d=(target-origin.y)/r.y;
+      if(d>44.64&&d<endDistance){
+         vec2 uv=mistWind(origin+r*d)*.009;
+         vec4 crest=textureLod(cloud,vec3(uv,.55),0.);
+         float curl=textureLod(cloud,vec3(uv*3.48,.37+.24*crest.r),0.).r;
+         float veil=(.41+3.63*crest.r+1.32*curl)*smoothstep(0.,9.,endDistance-d);
+         weight+=transmittance*(1.-exp(-veil))*(.38+.26*crest.g+.26*curl+.27*max(0.,-r.y));
+         transmittance*=exp(-veil);
+         optical+=veil;
+      }
+   }
+   // A cool rain curtain closes the line of sight across the vault.
+   float sheet=rain*min(endDistance,133.)*.019;
+   optical+=sheet;
+   weight+=.35*transmittance*(1.-exp(-sheet));
+   float light=weight/max(1.-exp(-optical),.00001);
+   vec3 pearl=mix(vec3(.39,.55,.71),mix(vec3(1.),solarWhite(),.67),min(1.,light+.09));
+   bg=mix(bg,pearl,(1.-exp(-optical))*lantern);
+   if(lantern>.99)return bg;
+ }
  float drop=23.7*low;
  if(night>.01||max(origin.y,origin.y+r.y*endDistance)+drop<18.1)return bg;
  float invY=1./(abs(r.y)<.00001?.00001:r.y);
@@ -81,7 +160,7 @@ vec3 vapourAlong(vec3 bg,vec3 origin,vec3 r,float endDistance,float jitter){
    float density=1.-exp(-sigma*stepSize);
    float soft=f.b+f.a*.4;
    vec3 l=vec3(.336,.424,.511)+vec3(.314,.323,.33)*soft;
-   l+=vec3(1.,.855,.627)*(f.g*forwardScatter*.69+f.a*.238)*(1.-.66*overcast);
+   l+=solarWhite()*(f.g*forwardScatter*.62+f.a*.202)*(1.-.66*overcast);
    float foot=1.-smoothstep(20.,36.,p.y);
    l=mix(l,vec3(.818,.85,.864),.22*foot);
    l=mix(l,vec3(.79,.838,.858),.5*smoothstep(31.,103.,d));
@@ -94,7 +173,7 @@ vec3 vapourAlong(vec3 bg,vec3 origin,vec3 r,float endDistance,float jitter){
    trans*=1.-density;
    if(trans<.02)break;
  }
- return front+trans*bg;
+ return mix(front+trans*bg,bg,lantern);
 }`
 
 // Broken ceilings let part of the cloud bank descend to the pavement.
@@ -115,10 +194,22 @@ function air(h,t,winter){
 const reach=()=>7
 export function weather(h,t,winter=false,foot){
  const here=air(h,t,winter)
+ const front=!winter&&h.kind==='lantern'&&foot?squall(t,foot):{rain:0,damp:0}
+ Object.assign(here,front)
+ if(front.damp>0||front.rain>0){
+    here.canopy=roofAt(foot)
+    here.exposure=exposed(foot,here.canopy)
+ }
+ here.overcast=Math.max(here.overcast,.85*front.rain+.1*front.damp)
  // A long still interval, a short clearing, then the cloud rolls back.
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
  const phase=(t%52+52)%52
  here.bank=aboveLake(h)?1-smooth((phase-15)/10)+smooth((phase-35)/12):0
+ if(h.kind==='lantern'&&foot){
+    const belt=foot.y<104?Math.abs(foot.y-48):Math.abs((foot.y-96)%132-66)
+    here.bank=(1-smooth((belt-5)/13))*(.71+.25*Math.sin(t*.13+.036*foot.x-.051*foot.z))
+    here.overcast=Math.max(here.overcast,here.bank*.76)
+ }
  const opening=foot&&throughArch(h,foot,reach)
  if(opening){
     const {next,f}=opening,there=air(next,t,winter)

@@ -1,3 +1,9 @@
+import {windChest} from './organ-sound.js'
+import {resonator,bearing} from './resonance.js'
+import {lakes,riverX} from './district.js'
+import {rise} from './vertical.js'
+import {reservoir,waterAt} from './river.js'
+import {cistern} from './cistern.js'
 import {arrivalFront,frontAt} from './breaker.js'
 import {contactSample,contactVoice} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
@@ -48,6 +54,9 @@ export function ambience(){
      volume.gain.setTargetAtTime(gain,ctx.currentTime,.23)
    }
  }
+ const organ=windChest(ctx,master,echo)
+ const ring=resonator(ctx,master,echo,air('bandpass',0))
+ const silk=air('bandpass',0),shower=air('highpass',.18)
  const foam=air('bandpass',0),boom=air('lowpass',-.16),surf=air('lowpass',.37),wind=air('bandpass',-.61)
  let next=2,lastTick=-1
  function drip(t){
@@ -152,8 +161,14 @@ export function ambience(){
    }else previous=null
    if(t-lastTick<.08)return
    lastTick=t
+   ring(eye,yaw,clock)
+   organ(eye,yaw,phase,y<w.height)
+   shower(1800+370*Math.sin(clock*.9),.034*(weather.rain||0)*(.21+.79*(weather.exposure??1)),.21*Math.cos(clock*.51))
+   const cloth=bearing(eye,yaw,-25*span,7*rise+18,-6*span,126)
+   const flap=.5+.32*Math.sin(clock*1.34)+.18*Math.sin(clock*.69)
+   silk(680+914*flap,.135*cloth.level*(.19+.81*flap*flap),cloth.pan)
    const local=flow?.sample(eye.x,eye.z)
-   const surface=w.height+(local?.rise||0)
+   const surface=waterAt(phase,h,eye).height+(local?.rise||0)
    const below=w.height>-8&&y<surface,still=['moon','lake','coral'].includes(kind)
    const cloud=Math.max((weather.bank??0)*Math.max(0,Math.min(1,(y-20)/9)),weather.low??0)
    if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird&&cloud<.61){
@@ -165,6 +180,10 @@ export function ambience(){
          nextBird=t+1.77+Math.random()*4.66
       }
    }
+   if(kind==='lantern'&&!below&&y>24&&t>=nextBird){
+      soundAt(t,517,.014/(1+.012*y),.57*Math.sin(clock*.73),false)
+      nextBird=t+4.81+Math.random()*9
+   }
    if(kind==='bed'&&!below&&t>=rustleTime&&cloud<.53)rustle()
    // Keep the great wash down in the flooded halls. Up among
    // the cornices only the wind and the lowest notes carry.
@@ -175,17 +194,38 @@ export function ambience(){
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
    const front=arrivalFront(h,phase)
    const bounce=rebound(flow,eye,yaw)
+   if(kind==='lantern'){
+      if(w.currentZ){
+         const stream=Math.abs(w.currentZ)/(1+.19*Math.abs(y-w.height))
+         bounce.amount+=stream*.59
+         bounce.pan=(bounce.pan+.44*stream*Math.sign(w.currentZ)*Math.sin(yaw))/(1+stream)
+      }
+      if(h.x<=-4)for(const [i,l] of lakes.entries()){
+         const x=-7*span+riverX-eye.x,z=l.z*span+40.3-eye.z
+         const dy=(i===2?w.height:l.n*rise-21)-y
+         const d=Math.hypot(x,z,dy)
+         const hiss=Math.sqrt(reservoir(i,phase).landing)*.91/(1+.081*d)
+         bounce.pan=(bounce.pan+hiss*(x*Math.cos(yaw)-z*Math.sin(yaw))/(d+.1))/(1+hiss)
+         bounce.amount+=hiss
+      }
+      const dx=-span+9-eye.x,dz=-3*span-8-eye.z
+      const d=Math.hypot(dx,dz,y-1)
+      const spill=cistern(phase).flow/(1+.16*d)
+      bounce.amount+=spill
+      bounce.pan=(bounce.pan+spill*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(.1+d))/(1+spill)
+   }
    foam(below?210:570+1420*bounce.amount,.082*power*bounce.amount*hush,.83*bounce.pan)
    const impact=local?local.air:frontAt(front,eye.x,eye.z,w.height).foam
    const side=local?(local.z*Math.sin(yaw)-local.x*Math.cos(yaw))/Math.max(.35,Math.hypot(local.x,local.z)):
        front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
-   boom(122+75*w.surge,power*(.46+.54*distance)*(.245+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
+   const warning=kind==='lantern'&&phase>=98&&phase<114?Math.sin(Math.PI*(phase-98)/16):0
+   boom(below?68:122+75*w.surge,(below?.53:1)*power*(.46+.54*distance)*(.245+.29*warning+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
    surf(370+550*pulse+1810*w.surge,power*(.18+.82*distance)*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
    const gust=kind==='nest'?Math.min(1,Math.max(0,(-w.height-5)/3))*Math.min(1,Math.max(0,-y/6)):0
    // The rising westerly is audible just before the view opens.
    const clearing=kind==='lake'&&y>25?Math.exp(-(((clock%52-19)/3.8)**2)):0
    wind(488-167*cloud+133*Math.sin(t*.32)+gust*(143+86*Math.cos(t*1.7)),
-      (.049+.037*Math.cos(t*.45)+.002*Math.max(0,y)+.127*clearing+gust*(.112+.058*Math.sin(t*1.29)))*hush)
+      (.049+.037*Math.cos(t*.45)+.002*Math.min(85,Math.max(0,y))+.127*clearing+gust*(.112+.058*Math.sin(t*1.29)))*hush)
    if(t>next&&!below&&kind!=='coral'&&kind!=='moon'){
      drip(t);next=t+(1.8+Math.random()*7.6)*(1-.68*cloud)
    }

@@ -1,3 +1,7 @@
+import {western} from './reaches.js'
+import {district} from './district.js'
+import {vertical,court,bounds,sight,rise} from './vertical.js'
+import {lantern} from './lantern.js'
 import {basin,join,active as flooding} from './basin.js'
 import {slab as bearing,deflect,edgeAt} from './pedestals.js'
 import {surfaceIndex} from './surfaces.js'
@@ -37,13 +41,13 @@ const pi=Math.PI,{cos,sin}=Math
 const cube=new T.BoxGeometry(),disk=new T.CylinderGeometry(1,1,1,32),sphere=new T.SphereGeometry(1,14,10)
 const slab=new T.PlaneGeometry()
 const arcs=new Map()
-function arc(radius,width){
-  const key=radius+':'+width
+function arc(radius,width,segments=20){
+  const key=radius+':'+width+':'+segments
   if(!arcs.has(key)){
     let path=new T.Shape()
     path.absarc(0,0,radius+width,0,pi,false)
     path.absarc(0,0,radius,pi,0,true)
-    const g=new T.ExtrudeGeometry(path,{depth:1,bevelEnabled:false,curveSegments:20})
+    const g=new T.ExtrudeGeometry(path,{depth:1,bevelEnabled:false,curveSegments:segments})
     g.translate(0,0,-.5)
     arcs.set(key,g)
   }
@@ -100,6 +104,7 @@ export function batch(group,trim){
   return {put,finish}
 }
 function room(h,near,adjacent){
+ if(vertical(h))return lantern(h,near,adjacent,batch,arc,column,random)
  const group=new T.Group(),kind=h.kind
  group.position.set(span*h.x,0,span*h.z)
  const rand=random(1272+h.x*9629+h.z*3127)
@@ -429,7 +434,7 @@ function room(h,near,adjacent){
      if(!ruin){
        put(disk,M.stone,x,32,z,.94,18,.94)
        if(near)springing(box,x,z)
-       if(near&&!['bulls','moon','giants','lake'].includes(kind))for(let j=0;j<4;j++){
+       if(near&&style!=='antechamber'&&!['bulls','moon','giants','lake'].includes(kind))for(let j=0;j<4;j++){
          const y=3+j*3.08
          box(x-s*1.04,y,z,1.51,.24,1.93)
          put(consoleStone(),M.statue,x-s*1.06,y-.09,z,1,.89,1,white,-s*pi/2)
@@ -483,6 +488,10 @@ function room(h,near,adjacent){
           size=roomHeight*(.97+.054*rand())
        }
        if(style==='bridges'||style==='loggia'&&j!==1)continue
+       if(style==='antechamber'){
+          if(j===1)continue
+          size*=.66
+       }
        if(style==='rotunda'&&j===1)continue
        if(kind==='flock'&&j===1)type=s<0?'gardener':'sage'
        if(kind==='tides'){
@@ -520,7 +529,7 @@ function room(h,near,adjacent){
      }
    }
  }
- if(style&&(near||adjacent))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks})
+ if(style&&(near||adjacent||style==='antechamber'))galleryParts({kind,h,near,put,M,column,box,round,arc,statue,blocks,decks})
  // Keep the figure at the door visible from either side of the threshold.
  if(kind==='faun'&&(near||adjacent))statue('faun',-21.06,0,7.76,4.4,1.22)
  if(aboveLake(h))cloudHall({shards,box,tile,round,put,M,models,blocks,near,column,arc,rnd:random(190)})
@@ -652,10 +661,29 @@ function room(h,near,adjacent){
  finish()
  return {group,blocks,figures,h,near,rubble,decks,trim}
 }
-export function world(scene){
+export function world(scene,notes){
+ const chalk=new T.MeshBasicMaterial({color:0xfff4c7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+ function mark(h){
+    if(!notes)return
+    const r=loaded.get(h.x+','+h.z+'true')
+    if(r.sign)r.group.remove(r.sign)
+    const pose=notes.sign(h)
+    if(!pose)return
+    const group=r.sign=new T.Group()
+    group.position.set(pose.x,pose.y+.028,pose.z)
+    for(const s of [-1,1]){
+       const line=new T.Mesh(cube,chalk)
+       line.scale.set(.054,.008,.89)
+       line.rotation.y=pose.yaw+s*.68
+       group.add(line)
+    }
+    r.group.add(group)
+ }
  const loaded=new Map()
  let current,standby,bridge,blend=0
- const same=(a,b)=>a&&b&&a.x===b.x&&a.z===b.z
+ // The reflecting sea and its worker belong to the whole column.
+ // Each streamed floor within it has its own storey and detail key.
+ const same=(a,b)=>a&&b&&a.x===b.x&&a.z===b.z&&vertical(a)===vertical(b)
  function disposeRoom(r){
     r.basin?.cancel()
     r.group.traverse(m=>{if(m.isInstancedMesh)m.dispose()})
@@ -670,15 +698,31 @@ export function world(scene){
       bridge=null
       if(!standby)blend=0
    }
+   if(same(current,h)&&vertical(h)&&current.storey===h.storey)return
    current=h
    const keep=new Set()
-   for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
-     if(Math.abs(x)+Math.abs(z)>2)continue
-     const near=!x&&!z,adjacent=Math.abs(x)+Math.abs(z)===1,id=(h.x+x)+','+(h.z+z)+(adjacent?'adj':near)
+   const far=western(h.x,h.z)?5:district(h.x,h.z)?3:2
+   for(let z=-far;z<=far;z++)for(let x=-far;x<=far;x++){
+     const distance=Math.abs(x)+Math.abs(z)
+     const wing=district(h.x+x,h.z+z)
+     // The far ranks are visible through the open nave. Keep adjacent
+     // inhabited halls on their existing, smaller streaming radius.
+     if(distance>2&&!(far>=3&&wing&&x*x+z*z<=(far===5?25:10)))continue
+     if(h.x===-1&&vertical(h)&&wing&&distance>1&&Math.abs(h.storey)>5)continue
+     if(vertical(h)&&(x||z)&&Math.abs(h.storey)>5&&!court(h.x+x,h.z+z))continue
+     // The western rooms can switch the nearest band of floors in
+     // place. Preserve their distant architecture as a bridge approaches.
+     const near=!x&&!z,adjacent=distance===1
+     const id=(h.x+x)+','+(h.z+z)+(adjacent&&!wing?'adj':near)
      keep.add(id)
      if(!loaded.has(id)){
-       const r=near&&arriving?arriving:room(hall(h.x+x,h.z+z),near,adjacent)
+       const target=near?h:hall(h.x+x,h.z+z)
+       const r=near&&arriving?arriving:room(target,near,adjacent)
        scene.add(r.group);loaded.set(id,r)
+     }
+     const r=loaded.get(id)
+     if(r.stream&&(r.centre!==h.storey||r.inside!==vertical(h)||wing&&r.adjacent!==adjacent)){
+        r.stream(h.storey,vertical(h),adjacent)
      }
    }
    for(const [key,r] of loaded)if(!keep.has(key)){
@@ -686,8 +730,10 @@ export function world(scene){
      if(r!==standby)disposeRoom(r)
      loaded.delete(key)
    }
+   mark(h)
  }
- function adjust(pos,focus){
+ function adjust(pos,focus,clock=0,phase=0){
+   if(current.x<=-6)for(const view of loaded.values())view.wind?.(clock,phase)
    const r=loaded.get(current.x+','+current.z+'true')
    const [x,y,z]=focus||[pos.x-r.group.position.x,pos.y,pos.z-r.group.position.z]
    for(let {obj,name} of r.figures){
@@ -704,6 +750,7 @@ export function world(scene){
    const r=loaded.get(current.x+','+current.z+'true')
    const shaft=well(current)
    const ox=eye.x-r.group.position.x,oz=eye.z-r.group.position.z
+   if(vertical(current))return Math.min(sight(current,ox,eye.y,oz,delta),surfaces().sight(ox,eye.y,oz,delta))
    const radial=shaft?Math.hypot(ox,oz):0
    let limit=r.rubble?r.rubble.sight(ox,eye.y,oz,delta):1
    // Above a pedestal, trace the real marble. A raised arm can cross
@@ -794,6 +841,20 @@ export function world(scene){
    let x=pos.x-r.group.position.x,z=pos.z-r.group.position.z
    const px=previous?previous.x-r.group.position.x:0
    const pz=previous?previous.z-r.group.position.z:0
+   if(vertical(current)){
+      const local={x,z}
+      bounds(current,local,{x:px,z:pz},pos.y)
+      if(previous){
+         for(const height of [.36,.91,1.5]){
+            const hit=surfaces().nearest(local.x,pos.y+height,local.z,.29,bearingStone)
+            if(!hit||Math.abs(hit.normal.y)>.77)continue
+            const k=(.29-hit.distance)/(1-hit.normal.y**2)
+            local.x+=hit.normal.x*k;local.z+=hit.normal.z*k
+         }
+      }
+      pos.x=r.group.position.x+local.x;pos.z=r.group.position.z+local.z
+      return
+   }
    const crowd=current.kind==='moon'&&pos.y<4.3
    const visitor=current.kind==='meeting'&&pos.y>1.14
    const goalX=x,goalZ=z
@@ -904,6 +965,7 @@ export function world(scene){
  }
  function season(cold){
    const room=loaded.get(current.x+','+current.z+'true')
+   if(room.stream)return
    if(cold&&!room.snow)room.snow=snowdrifts(room,materials.botany,models,batch,random)
    if(room.snow)room.snow.visible=!!cold
  }
@@ -917,13 +979,15 @@ export function world(scene){
      // sculpted bodies, excluding decorative reliefs, garlands and leaves.
      const bodies=new Map()
      for(const pair of Object.values(models))for(const geometry of pair)bodies.set(geometry,pair[1])
-     for(const m of r.group.children){
+     const layers=r.layers?[...r.layers.values()].filter(g=>g.position.y===0||g.position.y===rise):[r.group]
+     for(const layer of layers)for(const m of layer.children){
        if(!m.isInstancedMesh)continue
        const body=m.material===materials.statue&&bodies.get(m.geometry)
        if(!body&&m.material!==materials.stone&&m.material!==materials.pavement)continue
-       const matrices=m.instanceMatrix.array,g=body||m.geometry
-       if(g===cube||g===disk||g===column){
-          plan.stone.push({matrices,round:g!==cube})
+       const matrices=r.layers?m.instanceMatrix.array.slice():m.instanceMatrix.array,g=body||m.geometry
+       if(r.layers)for(let i=13;i<matrices.length;i+=16)matrices[i]+=layer.position.y
+       if(g===cube||g===disk||g===column||g.type==='BoxGeometry'||g.type==='CylinderGeometry'){
+          plan.stone.push({matrices,round:g.type!=='BoxGeometry'})
        }else if(body||g.type==='ExtrudeGeometry'){
           // At high tide the arch ring itself narrows the usable span.
           for(let i=0;i<m.count;i++)plan.figures.push({positions:g.attributes.position.array,
@@ -940,7 +1004,7 @@ export function world(scene){
    return r.basin
  }
  function waterway(pos,phase){
-   const arch=flooding(current,phase)&&throughArch(current,pos,()=>12)
+   const arch=(!vertical(current)||Math.abs(current.storey)<=3)&&flooding(current,phase)&&throughArch(current,pos,()=>12)
    const closed=arch&&(current.kind==='moon'&&arch.next.x<=current.x||
        arch.next.kind==='moon'&&current.x<=arch.next.x)
    if(!arch||closed||!flooding(arch.next,phase)){
@@ -957,7 +1021,7 @@ export function world(scene){
    }
  }
  function flood(phase){
-   if(!flooding(current,phase))return null
+   if(!flooding(current,phase)||vertical(current)&&Math.abs(current.storey)>3)return null
    const local=wetRoom(loaded.get(current.x+','+current.z+'true'))
    if(!standby||!blend)return local.at(phase)
    bridge??=join(local,wetRoom(standby))
@@ -969,6 +1033,22 @@ export function world(scene){
     const r=loaded.get(current.x+','+current.z+'true')
     if(!r.surfaces){
        const index=surfaceIndex()
+       if(r.layers)for(const g of r.layers.values()){
+          const offset=g.position.y-current.storey*rise
+          if(offset>rise)continue
+          // A distant root can carry a nearby head, fin or arch. Cache
+          // the actual vertical extent of a static batch on the first
+          // query, and index it only while it can meet a person or boom.
+          const reaches=m=>{
+             if(!m.userData.bearing)return false
+             if(offset>=-2*rise)return true
+             if(!m.boundingBox)m.computeBoundingBox()
+             return m.boundingBox.max.y+offset>=-5
+          }
+          index.addInstances(g,m=>offset< -rise?reaches(m):
+             m.material===materials.stone||m.material===materials.pavement||m.material===materials.statue,
+             new T.Matrix4().makeTranslation(0,g.position.y,0))
+       }
        index.addInstances(r.group,m=>m.material===materials.stone||m.material===materials.pavement||m.material===materials.statue||m.material===materials.relief)
        for(const {obj,name,block} of r.figures){
           obj.updateMatrix()
@@ -978,7 +1058,14 @@ export function world(scene){
     }
     return r.surfaces
  }
+ const bearingStone=m=>m.userData.bearing
+ function relief(p,y,drop){
+   const index=surfaces()
+   const below=index.cast(p.x,y+.29,p.z,0,-1,0,drop+.32,bearingStone)
+   const above=index.cast(p.x,y+.31,p.z,0,1,0,2.8,bearingStone)
+   return {floor:below?.y??-Infinity,ceiling:above?.y??Infinity}
+ }
  function blocks(){return loaded.get(current.x+','+current.z+'true').blocks}
  function decks(){return loaded.get(current.x+','+current.z+'true').decks}
- return {enter,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway,surfaces}
+ return {enter,mark,relief,adjust,collide,season,clip,terrain,blocks,decks,flood,waterway,surfaces}
 }

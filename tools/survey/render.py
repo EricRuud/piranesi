@@ -48,7 +48,9 @@ def program(v,f):
  prog=call('CreateProgram')
  for t,source in enumerate([v,f]):
   pre='#version 300 es\nprecision highp float;\nprecision highp int;\n#define texture2D texture\n'
-  pre+=('#define varying in\nout vec4 frag;\n#define gl_FragColor frag\n' if t else '#define varying out\nuniform mat4 viewMatrix,modelMatrix,projectionMatrix;\nlayout(location=0) in vec3 position;layout(location=1) in vec3 normal;layout(location=2) in vec2 uv;layout(location=3) in vec3 color; layout(location=4) in mat4 instanceMatrix;layout(location=8) in vec3 instanceColor;\n')
+  if os.getenv('SURVEY_REFERENCE')=='1':
+   pre+='#define PLATE_SCALE '+str(W/int(os.getenv('SURVEY_OUTPUT_WIDTH',W)))+'\n'
+  pre+=('#define varying in\nout vec4 frag;\n#define gl_FragColor frag\n' if t else '#define varying out\nuniform mat4 viewMatrix,modelMatrix,modelViewMatrix,projectionMatrix;\nlayout(location=0) in vec3 position;layout(location=1) in vec3 normal;layout(location=2) in vec2 uv;layout(location=3) in vec3 color; layout(location=4) in mat4 instanceMatrix;layout(location=8) in vec3 instanceColor;\n')
   call('AttachShader',prog,shader([35633,35632][t],pre+'uniform vec3 cameraPosition;\n'+source))
  call('LinkProgram',prog)
  log=create_string_buffer(4096)
@@ -113,9 +115,15 @@ def ptr(i,n,stride,o,div=0):
  call('VertexAttribPointer',i,n,5126,0,stride,P(o))
  call('VertexAttribDivisor',i,div)
 def common():
- u('engraved',float(os.getenv('SURVEY_ENGRAVED','2' if os.getenv('SURVEY_FOLIO') else '1')))
+ mode=float(os.getenv('SURVEY_ENGRAVED','2' if os.getenv('SURVEY_FOLIO') else '3'))
+ u('engraved',1. if mode==3 else mode)
+ u('byHeight',float(mode==3))
+ u('lamp',float(os.getenv('SURVEY_LAMP','0')))
  u('farBasin',7);u('archLink',data.get('arch',[0,0,0,0]))
  u('basinMap',8);u('basinBounds',data.get('bounds',[0,0,0,0]))
+ u('poolDepth',float(data.get('poolDepth',0.)))
+ for i,cell in enumerate(data.get('pools',[[0.,0.,-1.,0.]]*4)):u(f'highPools[{i}]',cell)
+ u('canopy',data.get('canopy',[0,0,0,0]))
  u('walker',data.get('walker',[0,0,0,-1]))
  for i,q in enumerate(data.get('coat',[])):u(f'coat[{i}]',q)
  for i,q in enumerate(data.get('thighs',[])):u(f'thighs[{i}]',q)
@@ -128,7 +136,7 @@ def common():
  for i,k in enumerate(['marble','relief','sky','shade','reflected','viewTex','depthTex']):u(k,i)
  u('irradiance',9);u('swell',10);u('cloud',11);u('luna',12)
  u('shimmer',13);u('drift',14);u('wear',15)
- for k in ['field','night','lake','overcast','low','cold','bank']:u(k,float(data[k]))
+ for k in ['field','night','lake','overcast','low','cold','bank','lantern','rain','damp']:u(k,float(data.get(k,0)))
  for a in ('time','phase','surge','mist'):u(a,float(data[a]))
  u('level',float(data['height']))
  u('lightMatrix',data['light']);u('sun',data['sun'])
@@ -136,7 +144,23 @@ depthPrograms={}
 for inst in [False,True]:
  matrix='modelMatrix*instanceMatrix' if inst else 'modelMatrix'
  depthPrograms[inst]=program('void main(){gl_Position=projectionMatrix*'+matrix+'*vec4(position,1.);}','void main(){gl_FragColor=vec4(1.);}')
-water_program=program('varying vec2 uv0;void main(){uv0=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(uv0*2.-1.,0.,1.);}',shared['sea'])
+screen='varying vec2 uv0;void main(){uv0=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(uv0*2.-1.,0.,1.);}'
+water_program=program(screen,shared['sea'])
+temporal=os.getenv('SURVEY_AA')=='1'
+if temporal:
+ aa=shared['temporal']
+ resolve=program(screen,aa['resolveGLSL'])
+ display=program(screen,aa['displayGLSL'])
+ # Only the resolve and display passes sample these texture units.
+ def target():
+  fb=gen('Framebuffer')
+  call('BindFramebuffer',36160,fb)
+  colour=tex(16,W,H)
+  call('FramebufferTexture2D',36160,36064,3553,colour,0)
+  assert call('CheckFramebufferStatus',36160)==36053
+  return fb,colour
+ current,prior,write=target(),target(),target()
+ last=np.eye(4)
 import time
 from datetime import datetime
 deadline=datetime.fromisoformat(os.environ['SURVEY_DEADLINE'].replace('Z','+00:00')).timestamp() if os.getenv('SURVEY_DEADLINE') else float('inf')
@@ -154,6 +178,13 @@ neighbor=gen('Texture')
 flowFile=open(root/'mesh.dat','rb')
 for frame,data in enumerate(shared['frames']):
  if time.time()>=deadline:raise RuntimeError('End of render window')
+ if temporal:
+  matrix=np.array(data['projection']).reshape(4,4)
+  inverse=np.linalg.inv(matrix)
+  clip=np.array(data['view']).reshape(4,4)@matrix
+  jitter=aa['samples'][frame%len(aa['samples'])]
+  matrix[2,:2]+=2*np.array(jitter)/[W,H]
+  data['projection']=matrix.ravel()
  for unit,tex,key in [(7,neighbor,'farFlow'),(8,flowMap,'flow')]:
   call('ActiveTexture',33984+unit)
   call('BindTexture',3553,tex)
@@ -179,6 +210,7 @@ for frame,data in enumerate(shared['frames']):
    u('projectionMatrix',data['light'] if k==0 else data['projection'])
    u('viewMatrix',np.eye(4).ravel() if k==0 else data['mirror' if k==1 else 'view'])
    side=shared['mats'][key][-1]
+   call("DepthFunc",515 if side==1 else 513)
    if k==0 and side==1:continue
    if side==2 or k==0:call('Disable',2884)
    else:call('Enable',2884);call('CullFace',1028 if side else 1029)
@@ -186,6 +218,9 @@ for frame,data in enumerate(shared['frames']):
     if not (mask & (1<<k)):continue
     if mat!=key:continue
     u('modelMatrix',m)
+    if k:
+     view=np.array(data['mirror' if k==1 else 'view']).reshape(4,4)
+     u('modelViewMatrix',(np.array(m).reshape(4,4)@view).ravel())
     (o,_),(p,n)=shared['geoms'][str(g)]
     for j,(size,delta) in enumerate([(3,0),(3,12),(2,24),(3,32)]):ptr(j,size,44,o+delta)
     if a:
@@ -198,7 +233,7 @@ for frame,data in enumerate(shared['frames']):
      for j in range(4,9):call('DisableVertexAttribArray',j)
     call('DrawElementsInstanced',4,n//4,5125,P(p),a[1]//64 if a else 1)
   assert call('GetError')==0
- call('BindFramebuffer',36160,0);call('Disable',2929);call('Disable',2884)
+ call('BindFramebuffer',36160,current[0] if temporal else 0);call('Disable',2929);call('Disable',2884)
  call('ActiveTexture',33984+5)
  call('GenerateMipmap',3553)
  call('TexParameteri',3553,10241,9987)
@@ -209,10 +244,34 @@ for frame,data in enumerate(shared['frames']):
  camera[3,:3]=0.
  u('inverseView',np.linalg.inv(camera@np.array(data['projection']).reshape(4,4)).ravel())
  call('DrawArrays',4,0,3)
+ if temporal:
+  call('BindFramebuffer',36160,write[0])
+  prog=resolve
+  call('UseProgram',prog)
+  for i,(name,target) in enumerate([('present',current),('history',prior)],16):
+   call('ActiveTexture',33984+i)
+   call('BindTexture',3553,target[1])
+   u(name,i)
+  u('depthTex',6)
+  u('previousClip',(np.linalg.inv(clip)@last).ravel())
+  u('reciprocal',inverse[2:4,3])
+  u('memory',min(.81,frame/(frame+1)))
+  call('DrawArrays',4,0,3)
+  call('BindFramebuffer',36160,0)
+  prog=display
+  call('UseProgram',prog)
+  call('ActiveTexture',33984+16)
+  call('BindTexture',3553,write[1])
+  u('resolved',16)
+  call('DrawArrays',4,0,3)
+  prior,write=write,prior
+  last=clip
  out=create_string_buffer(w*h*4)
  call('ReadPixels',0,0,w,h,0x1908,5121,out)
  assert call('GetError')==0
  dest=Path(data['file'])
+ if os.getenv('SURVEY_CONTROL')=='1':dest=dest.with_suffix('.control.jpg')
+ if os.getenv('SURVEY_REFERENCE')=='1':dest=dest.with_suffix('.reference.jpg')
  temp=dest.with_suffix('.unfinished.jpg')
  image=Image.frombytes('RGBA',(w,h),out.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert("RGB")
  width=int(os.getenv('SURVEY_OUTPUT_WIDTH',w))

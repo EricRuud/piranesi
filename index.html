@@ -40,6 +40,7 @@
     <span>Hold <kbd>E</kbd> to climb</span>
   </button>
 </div>
+<button id="supplies" hidden title="Open my pack (U)"></button>
 <section id="speech" hidden aria-live="polite">
  <button id="leave" aria-label="Leave" title="Leave (Esc)">×</button>
  <div id="who" class="caps"></div>
@@ -58,7 +59,7 @@
   <button id="centre" title="Centre the view (Q)" aria-label="Centre the view behind me">
     <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 8a10 10 0 1 1-2 10M2 7l4 2 1-5"/><path d="M14 6l4 14-4-3-4 3zM14 8v9"/><path d="M23 12h-2M7 12H5M14 21v2"/></svg>
   </button>
-  <button id="grapple" aria-label="Hold to grapple and climb">Climb</button><button id="sprint" aria-label="Hold to run or swim freestyle">⇧</button><button id="down">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
+  <button id="grapple" aria-label="Hold to grapple and climb">Climb</button><button id="sprint" aria-label="Hold to run or swim freestyle">⇧</button><button id="surface" aria-label="Swim up">↑</button><button id="down" aria-label="Descend">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
 </div>
 <dialog id="book">
   <button class="close" aria-label="Close">×</button>
@@ -86,8 +87,42 @@
     <small>Susanna Clarke &ensp; · &ensp; <i>Piranesi</i> &ensp; · &ensp; Printed page numbers</small>
   </section>
   <section id="map" hidden>
-    <div class="caps">Tab. I &ensp; · &ensp; Catalogue</div><h2>Atlas of the Halls</h2>
+    <div class="caps">Tab. I &ensp; · &ensp; Catalogue</div><h2>Atlas of the Halls</h2><button id="myMap" class="action">My walks &nbsp; N</button>
     <div class="spread"><div id="list"></div><article><div id="plan"></div><h3 id="title"></h3><p id="notes"></p><div class="travel"><select id="vantage" aria-label="Choose a view"></select><button class="action" id="travel">Travel &nbsp; →</button></div><button class="action" id="trace" hidden></button></article></div>
+  </section>
+  <section id="pack" hidden>
+    <div class="caps">Tab. V &ensp; · &ensp; Provisions</div><h2>My pack</h2>
+    <p id="inventory"></p>
+    <div class="tools"><button class="action" id="modePack">Begin survival</button><button class="action" id="lampPack">Light lamp &nbsp; L</button></div>
+    <p id="packNote" aria-live="polite"></p>
+    <div id="suppliesList">
+      <div class="tools"><button class="action" id="meal">Eat a meal</button><button class="action" id="cast">Cast a line</button><button class="action" id="gather">Gather wrack</button><button class="action" id="eat">Eat wrack</button><button class="action" id="braid">Braid cord</button><button class="action" id="belay">Tie a line</button><button class="action" id="rest">Rest &amp; refill</button></div>
+      <p class="small">Wade in or tread water, cast a line and keep still for five seconds. Gather seaweed in salt water. Eat a bundle or braid two into a coil. Tie a safety line before leaving a high ledge. It catches one fall within eight metres in the same bay.</p>
+      <p class="small">Return to the bed or look for a carved sun by the south stair in a corner court to restore your supplies. When strength runs low, eat before sprinting. U opens this pack.</p>
+    </div>
+    <p class="small">Survival is optional. In free exploration the lamp burns indefinitely and the House asks for no provisions. Your supplies stay in this browser when storage is available. Each new session begins in free exploration.</p>
+  </section>
+  <section id="sketchbook" hidden>
+    <div class="caps">Tab. IV &ensp; · &ensp; My walks</div>
+    <h2>A Survey of the House</h2>
+    <div class="spread"><article>
+      <div class="row"><button class="action" id="planView">Plan</button><button class="action" id="cut">Section</button><button class="action" id="locate">Here</button></div>
+      <div id="drawing"></div>
+      <p id="entryLevel" class="caps"></p><h3 id="entryName"></h3><div id="entrySeal" class="small"></div>
+      <p id="entryText"></p><p class="small" id="neighbours"></p>
+      <details id="writing">
+        <summary id="writeLabel">Write in the margin</summary>
+        <textarea id="margin" rows="4" maxlength="800" aria-label="My note about this place" aria-describedby="kept" autocomplete="off" placeholder="What I saw here…"></textarea>
+        <small id="kept"></small>
+      </details>
+      <details id="routeBook"><summary>Trace my steps</summary><p id="retrace"></p></details>
+    </article><article>
+      <div id="legend" class="caps"></div><p class="small">Choose a visit to centre the drawing. The dot marks your place. A star marks a wonder. Dotted lines follow your steps. The section looks north through a single row of halls.</p>
+      <div id="findWalk"><input type="search" id="findPage" placeholder="Search my walks" aria-label="Search names, regions, entries and inlays" autocomplete="off">
+        <select id="kindPage" aria-label="Filter my walks"><option value="">All</option><option value="mark">Chalk</option><option value="unique">Wonders</option><option value="note">Entries</option><option value="margin">My notes</option></select></div>
+      <div id="register"></div>
+      <div class="row" id="turnPages"><button id="newerWalks">Newer</button><span id="leafRange" aria-live="polite" class="small"></span><button id="olderWalks">Older</button></div>
+    </article></div>
   </section>
   <section id="table" hidden>
     <div class="caps" id="chartRoom">Ninth Vestibule</div><h2>Table of Tides</h2>
@@ -97,39 +132,66 @@
     <div class="row"><button data-time="10">Low</button><button data-time="74">Eastern</button><button data-time="98">Western</button><button data-time="116">Northern</button><button data-time="122">Joined</button></div>
     <div class="row"><button data-time="56">First wash</button><button data-time="85">West breaker</button><button data-time="108">North wave</button></div>
     <p id="referenceNote" class="small"></p>
-    <div class="seasons"><button class="action" id="pause">Pause tide</button><button class="action" aria-pressed="false" id="winter">Enter winter</button></div>
+    <div class="seasons">
+      <button class="action" id="pause">Pause tide</button>
+      <button class="action" aria-pressed="false" id="winter">Enter winter</button>
+      <button class="action" aria-pressed="false" id="evening">Golden hour</button>
+    </div>
   </section>
   <section id="keys" hidden>
     <div class="caps">Tab. III &ensp; · &ensp; Field Guide</div><h2>Exploring the House</h2><div class="vignette" aria-hidden="true"></div>
     <p>Look for the raised stone bands on the pillar beside the bed. Hold E or Climb to take hold. Release to hang. Plain shafts offer no grip. Move up or down with W and S. Press Space to drop. At the top, release your movement keys before walking on.</p>
     <div class="caps shelf">Walks in the House</div>
+    <button class="action" id="goWest">Westward &nbsp; · &nbsp; Shift + V</button>
+    <p class="small">A guided flight through the drowned halls, past the whale and the rose window to the Ring of Hours. Press V to return, or move to explore.</p>
+    <details id="album">
+      <summary>Illustrated index of walks</summary>
+      <select id="itinerary" aria-label="Group of walks"></select>
+      <div id="thumbnails"></div>
+    </details>
     <div class="travel"><select id="passage" aria-label="Choose a walk" aria-describedby="passageNote"></select><button class="action" id="beginWalk">Begin &nbsp; →</button></div>
     <p id="passageNote" aria-live="polite"></p>
     <p class="small">Press Shift + R to begin the last walk again at its original tide. R alone returns you to the bed.</p>
+    <div class="tools"><button class="action" id="mySurvey">My walks &nbsp; N</button><button class="action" id="myPack">My pack &nbsp; U</button></div>
+    <details><summary>Above and below the sleeping hall</summary>
+    <p>Go west from the bed, then south to the spiral just east of the south door. At its foot press Space. Hold W to ascend and S to descend. At the polished stripe press Space again and step south onto the balcony. A second stair waits in the next bay west.</p>
+    <p>Continue west along the south walk. At the third spiral, climb seven turns. Go north two halls to the Gate of Noon and look west. To reach the giant’s hand, climb three more turns here and cross the narrow bridge.</p>
+    <p>The river falls through three lakes at the western edge of the great hall. The steps are on the eastern bank of each lake. Far beneath the giant, seven musicians stand in a circle. Light the lamp with L or open My pack.</p>
+    <p>Hold X or ↓ to dive. Deep underwater, swim to hold your depth. Stop swimming to float up, or hold Z or ↑ to rise as you swim. At the edge of a bridge press Space to climb out. On the west walk, a pier with raised bands offers a shorter climb.</p>
+    <p>West of the lakes, follow the seventh road under the turning spheres to the orchard, the sails and the coloured window. The next stair takes six turns to climb. Step off after three at the Ring of Hours. At the inner rim, look down the wire to see the weight swing through the clouds.</p>
+    <p>Listen for the organ below the silk galleries. The left pipes sound on the flood and the right on the ebb. Farther west, rain passes through the eye of the starry dome.</p>
+    <p>Look for a compass in the stone at each western gate. Press N to compare its points and pearls with the drawing in My walks. Choose Write in the margin to save a note in this browser.</p>
+    <p>Press K while standing to leave a chalk cross. Press K again in that place to rub it out.</p>
+    <button id="chalkMark" class="action">Mark or erase chalk &nbsp; K</button>
+    </details>
+    <details><summary id="journeyTitle">My walks</summary>
+    <p class="small">Field notes from this walk and earlier visits on this browser. The stairs and these entries are imagined additions to the House.</p>
+    <div id="journey"></div></details>
     <details><summary>Swimming with the tides</summary>
     <p>Where the pavement falls away, stop moving to tread water. Move to swim breaststroke. Hold Shift or ⇧ as you swim for a faster crawl. A breaking wave can sweep you sideways. Take hold of the stone before it reaches you.</p>
     </details>
     <details><summary>Handholds and crossings</summary>
     <p>Hold Space while moving to jump and catch the next handhold. To climb down, press Space at the edge and hold S. Where stone steps cross the great arches, look for a place to leap from the gallery. Space takes you across the gap.</p>
     <p>At the rail between upper columns, press Space to hang. Move sideways with A and D. Hold S to follow the rail to a banded column and climb down. W pulls you back over the rail. If you step off the open gallery above a doorway, tap E or Climb as you fall to catch the edge. Pull up with W or let go with Space.</p>
-    <p>In the Ninth Vestibule, look for two marks of gold on the north arch or beside the western niche. Press Space near the wall to take hold, or on the approach to leap and catch. W climbs. S climbs down. Shift quickens your pace.</p>
+    <p>In the Ninth Vestibule, look for two cut chevrons on the north arch or beside the western niche. Press Space near the wall to take hold, or on the approach to leap and catch. W climbs. S climbs down. Shift quickens your pace.</p>
     <p>In the Derelict Halls, Space lets you scramble over fallen stone. Hold Shift as you run to take the ledges in stride. Beneath the open court of the Eighteenth South-Eastern Hall, use Space at the south lip to follow the spiral. W and S take you along it. Space lets go.</p>
     </details>
     <p>In the Second South-Western Hall a visitor waits beside an empty plinth. Speak with F. The rooks know where to look for writing. G shows the way. To choose your own destination, turn to a hall in the Atlas and select <i>Walk here</i>. G puts away the directions.</p>
     <p>Behind the Angel in the Second Northern Hall, press F to open the bag. J opens the notebooks wherever you are. Use ← and → to turn the pages.</p>
     <button class="action" id="satchel">Read the notebooks &nbsp; J</button>
     <button class="action" id="trail" hidden>Follow the trail</button>
-    <p class="small">The atlas opens at the middle pavement. Choose a study for a closer look. A named tide sets the clock. The table of tides also admits winter.</p>
+    <p class="small">The atlas opens at the middle pavement. A dot marks a visit and a cross marks your chalk. Choose a study for a closer look. A named tide sets the clock. The Table of Tides lets you change the season or lower the sun to golden hour.</p>
     <div class="caps shelf">A collection of views</div>
     <div class="travel"><select id="pictures" aria-label="Choose a picture"></select><button class="action" id="picture">Enter &nbsp; →</button></div>
     <p class="small">While exploring, press [ or ] to step through these views.</p>
     <div class="caps shelf">Impression &ensp; · &ensp; I</div>
     <div class="travel"><select id="impression" aria-label="Rendering style">
+      <option value="3">Ink below, colour above</option>
       <option value="1">Etched House, living sea</option>
       <option value="2">Etched House and sea</option>
       <option value="0">Full colour</option>
     </select><button class="action" id="seePrint">View &nbsp; →</button></div>
-    <p class="small">Press I to turn through the three impressions. The sky keeps its colour. Hold a still with P to compare the same instant.</p>
+    <p class="small">Climb to see the ink give way to sunlit marble. Press I to turn through the four impressions. Hold a still with P to compare the same instant.</p>
     <button class="action" id="still">Hold this view &nbsp; P</button>
     <p class="small">Freeze the scene at higher resolution without the controls. Tap the picture or press P again to return.</p>
     <dl><dt>Walk / free camera</dt><dd>C</dd><dt>Grapple and climb</dt><dd>Hold E</dd><dt>Jump, climb or let go</dt><dd>Space</dd><dt>On a wall</dt><dd>W S to climb · A D sideways</dd><dt>Self-portrait on foot</dt><dd>Stand still and hold B</dd><dt>Talk or read</dt><dd>F · 1–5 to reply</dd><dt>Show / hide directions</dt><dd>G</dd><dt>Move</dt><dd>W A S D &nbsp; / &nbsp; touch stick</dd><dt>Look around</dt><dd>Drag or arrow keys</dd><dt>Centre the view on foot</dt><dd>Q or the compass arrow</dd><dt>Free camera · descend / rise</dt><dd>Q / E &nbsp; or &nbsp; ↓ / ↑ buttons</dd><dt>Free camera · float</dt><dd>F</dd><dt>Move faster</dt><dd>Shift</dd><dt>Atlas / tides</dt><dd>M / T</dd><dt>Guided visit</dt><dd>V to start or return. Move to take over.</dd><dt>Hide interface</dt><dd>H</dd><dt>Return to bed</dt><dd>R</dd><dt>Close panel</dt><dd>Esc</dd></dl>

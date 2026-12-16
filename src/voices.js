@@ -19,7 +19,7 @@ export function exchange(key,seen){
     ['A woman listening to the stone.','echo'],['I would leave it empty.','empty'])
  case 'echo':return response('Yes, possibly. Listen, how many stars did you count through that doorway?',back,bye)
  case 'empty':return response('Excellent. Then we can get down to work.',back,bye)
- case 'above':return response('Look for the gold chevrons at the right of the north arch. The seams in the stone take a hand very well. Climb until you feel a breeze across your knuckles.',back,bye)
+ case 'above':return response('Look for the cut chevrons at the right of the north arch. The seams in the stone take a hand very well. Climb until you feel a breeze across your knuckles.',back,bye)
  case 'heights':return response(seen.has('hive')?'The hive, yes. A useful height for a sighting. Did you happen to look out of a window while you were up there?':'That’s quite a climb. How much of the sky could you see from up there?',
    ['I was looking at the Statues.','climbers'],back)
  case 'climbers':return response('I rather thought you might be. Take the map with you next time.',back,bye)

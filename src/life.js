@@ -1,3 +1,6 @@
+import {shower} from './squall.js'
+import {thermal,wheel,turnBird} from './thermal.js'
+import {rise} from './vertical.js'
 import {aboveLake} from './gash.js'
 import {order} from './galleries.js'
 import {lilies,yellowLeaf} from './botany.js'
@@ -91,6 +94,7 @@ export function life(scene){
     bird.scale.setScalar(i<2?1.02:rand()*.284+.38)
     group.add(bird);birds.push(bird)
  }
+ const rain=shower(group,M.rain)
  const swim=shoal(group,rand)
  // Evaluate the same path slightly ahead for heading. The lean is
  // proportional to curvature, so it unwinds when the wings level out.
@@ -112,10 +116,8 @@ export function life(scene){
        p.set((rx+slip)*cos(a)+wind,Math.max(minY,y),(rz-.48*slip)*sin(a)+spread*cos(.72*clock+i))
     }
     trace(b.position,t);trace(ahead,t+.083);trace(later,t+.245)
-    later.sub(ahead);ahead.sub(b.position)
-    const bank=Math.atan2(later.x*ahead.z-later.z*ahead.x,ahead.x*later.x+ahead.z*later.z)
-    b.rotation.set(-Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z)),Math.atan2(ahead.x,ahead.z),
-      Math.max(-.69,Math.min(.69,bank*3.37))+.031*sin(t*2.36+i),'YXZ')
+    turnBird(b,ahead,later)
+    b.rotation.z+=.031*sin(t*2.36+i)
  }
  const flock=flight(group,M.bird,random(15908))
  const smallBirds=sparrows(group,M.bird,random(295))
@@ -149,17 +151,23 @@ export function life(scene){
     dew.setColorAt(i,new T.Color(.79,.884,.932))
  }
  dew.frustumCulled=false;group.add(dew)
- let kind,style,vestibule,priorLift=0,priorTurn=0,wasResting=false,flakes
+ let court,balcony=0,colony=false,kind,style,vestibule,priorLift=0,priorTurn=0,wasResting=false,flakes
  function enter(h,hatched=false){
    group.position.set(h.x*span,0,h.z*span)
-   dew.visible=aboveLake(h)
-   kind=h.kind;style=order(h);leafGroup.visible=kind==='fox';down.visible=kind!=='coral'&&kind!=='moon';vestibule=h.name.includes('Vestibule'); pads.visible=kind==='lake'
-   weed.visible=!sheltered(kind)&&!['moon','lake','coral'].includes(kind)
+   court=thermal(h)
+   balcony=(h.storey||0)*rise
+   colony=h.region==='Remote Upper Halls'
+   dew.visible=aboveLake(h)||h.region==='Cloud Halls'
+   dew.position.y=h.kind==='lantern'?balcony-21:0
+   runoff.position.y=balcony
+   kind=h.kind;style=order(h);leafGroup.visible=kind==='fox';down.visible=kind!=='lantern'&&kind!=='coral'&&kind!=='moon';vestibule=h.name.includes('Vestibule'); pads.visible=kind==='lake'
+   weed.visible=kind!=='lantern'&&!sheltered(kind)&&!['moon','lake','coral'].includes(kind)
    margins.visible=vestibule
    shell.visible=kind==='nest'&&!hatched
    chick.visible=kind==='nest'&&hatched
  }
- function update(t,w,cold=0,phase=73){
+ function update(t,w,cold=0,phase=73,weather={}){
+   rain(weather.rain||0)
    if(dew.visible){
      let visible=0
      for(const [i,[x,y,z,sway]] of points.entries()){
@@ -205,15 +213,34 @@ export function life(scene){
      spray.attributes.position.needsUpdate=true
      splash.material.opacity=w.surge*.84
    }
-   motes.position.y=4+Math.sin(t*.16);motes.rotation.y=t*.009
+   motes.position.y=balcony+4+Math.sin(t*.16);motes.rotation.y=t*.009
    if(chick.visible)chick.update(t)
    birds.forEach((b,i)=>{
+     if(court){
+        b.visible=i<9
+        if(!b.visible)return
+        wheel(b.position,court,t,i)
+        wheel(ahead,court,t+.047,i)
+        wheel(later,court,t+.14,i)
+        turnBird(b,ahead,later)
+        b.pose(t,i,false);b.resting=false
+        return
+     }
+     if(kind==='lantern'){
+        b.visible=balcony>=0&&i<(colony?21:6)
+        if(!b.visible)return
+        const k=i%4,a=t*(.21+.031*k)+i*2.41
+        b.position.set((8+k)*cos(a),Math.max(w.height+1.5,balcony+4.3+k+.81*sin(a*2+i)),(5+k)*sin(a))
+        b.rotation.set(.05*cos(a),Math.atan2(-(8+k)*sin(a),(5+k)*cos(a)),-.28-.07*k,'YXZ')
+        b.pose(t,i,false);b.resting=false
+        return
+     }
      const high=kind==='tides'&&i>=8&&i<=11
      b.visible=kind!=='moon'&&(i<8||high||['rooks','flock','gulls','horse','nest','swirl'].includes(kind))
      if(!b.visible)return
      const a=t*(.175+.025*(i%4))+i*2.41
      const perched=kind==='nest'&&i<2
-     const narrow=style==='rotunda'||style==='vault'||style==='aisles'||style==='bridges'
+     const narrow=style==='rotunda'||style==='vault'||style==='aisles'||style==='bridges'||style==='antechamber'
      if(narrow)b.visible=style==='rotunda'?w.height<4.7:w.height<2.7
      if(!perched&&kind!=='flock'&&kind!=='swirl')soar(b,i,t,w,high,narrow)
      const feeding=kind==='rooks'&&i>=13&&i<19
@@ -260,7 +287,7 @@ export function life(scene){
      b.pose(t,i,perched||ledge,greeting,feeding)
    })
    swim(t,w,kind)
-   flock(t,w,kind)
+   flock(t,w,kind,court)
    smallBirds(kind,t,phase,cold)
    const turn=kind==='nest'?greetingAt(t,0).turn:0
    const changed=kind==='nest'&&(Math.abs(priorLift-birds[0].lift)>.103||Math.abs(turn-priorTurn)>.18||wasResting!==birds[0].resting)

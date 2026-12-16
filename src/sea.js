@@ -1,6 +1,18 @@
+import {circuit} from './rays.js'
+import {temporal} from './temporal.js'
+import {poolLight} from './highwater.js'
+import {roseLight} from './rose.js'
+import {shoalPath} from './ribcage.js'
+import {rise} from './vertical.js'
+import {inView} from './frame.js'
+import {wetStone} from './squall.js'
+import {lucent} from './medusa.js'
+import {aqueduct} from './aqueduct.js'
+import {waterAt} from './river.js'
+import {cascade} from './cistern.js'
 import {breakwater} from './breakwater.js'
 import {size,floodGLSL} from './basin.js'
-import {impression,runningInk} from './etching.js'
+import {impression,runningInk,elevation} from './etching.js'
 import {span,sheltered} from './atlas.js'
 import {vapour,sunlight} from './vapour.js'
 import {moonDirection} from './moon.js'
@@ -10,13 +22,16 @@ import {uniforms as U,materials} from './light.js'
 // Reconstruct world-space depth, intersect the view ray with the moving sea,
 // then blend the submerged scene with the view from below the waterline.
 const frag=`
+${shoalPath}
+${circuit}
 varying vec2 uv0;
-uniform sampler2D viewTex,depthTex,reflected,shade;
+uniform highp sampler2D viewTex,depthTex,reflected,shade;
 uniform highp sampler3D swell;
 uniform mat4 inverseView,lightMatrix;
 uniform vec3 eye,sun;
 uniform vec4 walker,ripples[5],plunge;
-uniform float time,level,surge,lake,night,phase,overcast;
+uniform float time,level,surge,lake,night,phase,overcast,poolDepth,lamp;
+${elevation}
 const mat2 ROT=mat2(.8,.6,-.6,.8);
 ${sunlight}
 ${vapour}
@@ -112,40 +127,85 @@ vec3 hallAir(vec3 base,vec3 ray,float end){
        vapourDepth+=lengthInAir*mass*(.56+2.4*tuft)*smoothstep(1.,15.,d);
     }
  }
- float rolling=vapourDepth*.075;
+ float rolling=vapourDepth*.075*(1.-.92*lantern);
  float clear=pow(path*(.0046+.0022*overcast+.008*low+.007*smoothstep(16.,30.,eye.y)),1.64);
  // Lose the outermost bay gently in the horizon. Leave the sky
  // above the vaults clear even on very long rays.
  float horizon=1.-smoothstep(.095,.55,ray.y);
  clear*=1.-smoothstep(112.,182.,end)*(1.-horizon);
  clear+=2.3*smoothstep(68.,115.,end)*horizon;
- float recess=1.-exp(-clear-rolling);
+ float highSun=sunlightAtHeight(eye);
+ if(lantern>.5){
+    clear=pow(path*(.005+.006*overcast),1.64)+2.8*smoothstep(77.,101.,end)*horizon;
+    base+=.139*solarWhite()*(1.-highSun)*smoothstep(59.,83.,eye.y)*smoothstep(.33,.92,base.r);
+ }
  vec3 distanceLight=mix(vec3(.892,.907,.91),vec3(.73,.818,.85),smoothstep(.08,2.2,rolling));
+ // Keep the azure openings distinct from the white arcade. The actual
+ // cloud belt is drawn over both by vapourAlong.
+ distanceLight=mix(distanceLight,vec3(.21,.69,.99),highSun*(1.-.82*overcast));
+ clear*=1.-.96*highSun*smoothstep(150.,177.,end);
+ // Long views in the western courts need a continuous depth cue. The
+ // sky itself has clear depth, so distant stone can fade independently.
+ if(lantern>.5&&eye.x< -339.){
+    float west=smoothstep(339.,407.,-eye.x);
+    float stone=1.-step(.999999,texture2D(depthTex,uv0).r);
+    float range=pow(end*(.0041+.003*overcast),1.56);
+    float fade=smoothstep(166.,238.,end);
+    clear=mix(clear,stone*(range+.96*fade)+.08*horizon,west);
+    distanceLight=mix(distanceLight,mix(vec3(.53,.76,.94),vec3(.943,.951,.961),slant),west*highSun);
+ }
+ distanceLight=mix(distanceLight,mix(vec3(.55,.56,.701),vec3(1.,.713,.49),slant),dusk()*highSun);
+ float recess=1.-exp(-clear-rolling);
  base=mix(base,distanceLight,recess);
  float density=1.-exp(-stepSize*haze*(.017+.043*lake+.019*low));
  vec3 fog=mix(vec3(.764,.844,.876),vec3(.515,.649,.681),lake);
  base=mix(base,fog,density);
  float sunPath=stepSize*(bands+glow*2.1)*(.011+.014*slant)*(1.-.77*overcast);
  sunPath+=stepSize*(.036*windowLight+lake*.008*bands);
- vec3 light=vec3(1.,.935,.791)*(1.-exp(-sunPath*1.38));
+ vec3 light=solarWhite()*(1.-exp(-sunPath*1.22));
  return base+(1.-.84*base)*light;
 }
+${roseLight}
 vec3 airTo(vec3 base,vec3 ray,float end,float grain){
- vec3 air=hallAir(base,ray,end);
+ if(poolDepth>0.){
+    float path=min(end,poolDepth/max(.001,ray.y));
+    return mix(base*vec3(.47,.95,1.),vec3(.036,.31,.41),1.-exp(-.17*path));
+ }
+ vec3 air=lanternAir(hallAir(base,ray,end),ray,end,grain);
  return vapourAlong(air,eye,ray,end,.29+.42*grain);
 }
-vec3 pos(vec2 uv,float z){
+vec3 relativePoint(vec2 uv,float z){
  vec4 p=inverseView*vec4(vec3(uv,z)*2.-1.,1.);
- return eye+p.xyz/p.w;
+ return p.xyz/p.w;
 }
+vec3 pos(vec2 uv,float z){return eye+relativePoint(uv,z);}
 // Project a direction relative to the eye using the orthogonal
 // columns of the inverse perspective transform. The mirror is a
 // reflected eye, so reverse world Y before projection and image Y
 // afterwards. A flat surface lands at the original pixel exactly.
 vec2 screenRay(vec3 d){
  vec3 x=inverseView[0].xyz,y=inverseView[1].xyz;
- float z=max(.001,dot(d,inverseView[3].xyz));
- return .5+.5*vec2(dot(d,x)/dot(x,x),dot(d,y)/dot(y,y))/z;
+ float z=max(.001,dot(d,normalize(cross(y,x))));
+ vec3 lateral=d/z-inverseView[3].xyz;
+ return .5+.5*vec2(dot(lateral,x)/dot(x,x),dot(lateral,y)/dot(y,y));
+}
+// Dispersion in water. The middle wavelength already found the bed.
+// Trace the other two with their own indices and the refined path length.
+// Suppress splitting where a tap would jump across a dry silhouette.
+vec3 throughWater(vec2 glass,vec3 hit,vec3 ray,vec3 n,float travel,float mip){
+ vec3 mid=textureLod(viewTex,glass,mip).rgb;
+ vec3 incident=hit-eye;
+ vec2 ref=screenRay(incident+refract(ray,n,.7502)*travel);
+ vec2 red=screenRay(incident+refract(ray,n,.7522)*travel)-ref;
+ vec2 blue=screenRay(incident+refract(ray,n,.7463)*travel)-ref;
+ vec2 screen=vec2(textureSize(viewTex,0));
+ float scale=min(1.,1.52/max(.001,length(screen*blue)));
+ vec2 a=glass+red*scale,b=glass+blue*scale;
+ float z=textureLod(depthTex,glass,0.).r;
+ float change=max(abs(z-textureLod(depthTex,a,0.).r),abs(z-textureLod(depthTex,b,0.).r));
+ float split=1.-smoothstep(.025,.105,change/max(1.e-6,1.-z));
+ vec3 rgb=vec3(textureLod(viewTex,a,mip).r,mid.g,textureLod(viewTex,b,mip).b);
+ return mix(mid,rgb,split);
 }
 // Trace a short ray towards the opening over each nearby ledge. This
 // grounds very small objects such as a shell or an individual chessman
@@ -177,6 +237,7 @@ float grounding(vec3 p,vec3 n,vec2 uv,float dist){
  float occluded=smoothstep(.58,4.62,obstruction);
  return 1.-occluded*.373*smoothstep(.44,.88,n.y)*(1.-smoothstep(2.91,6.8,dist));
 }
+${wetStone}
 // Short-range obscurance complements the coarser baked light fields.
 // Neighbour samples come from the original opaque pass.
 float contact(vec3 p,vec3 n,vec2 uv,float dist){
@@ -267,7 +328,7 @@ vec3 glitter(vec3 sea,vec3 ray,vec2 slope,vec3 broad,vec3 ref,float lit,float cl
  vec2 s=slope+resolve*wind*facets*min(1.,amplitude+.32);
  vec3 n=normalize(vec3(-s.x,1.,-s.y));
  float variance=min(.004,.53*foot*foot);
- vec3 sunFlash=vec3(1.,.916,.72)*lit*(
+ vec3 sunFlash=solarWhite()*lit*(
      3.4*glimmer(n,ray,sun,.00054,variance)+.31*glimmer(n,ray,sun,.009,variance));
  // Daylight from the centre of the next arch catches a different
  // strip of water in each bay. The mirror supplies the local exposure.
@@ -282,7 +343,7 @@ vec3 glitter(vec3 sea,vec3 ray,vec2 slope,vec3 broad,vec3 ref,float lit,float cl
  float extent=abs(ray.x*ray.x-ray.z*ray.z);
  float gate=smoothstep(.03,.36,extent)*(1.-smoothstep(18.,24.,max(abs(local.x),abs(local.y))));
  float energy=mix(gate*(.18+.88*sky+.38*lit)*(1.-.73*overcast),1.,night);
- vec3 gleam=mix(vec3(1.,.954,.846),vec3(.57,.79,1.),night)*energy;
+ vec3 gleam=mix(solarWhite(),vec3(.57,.79,1.),night)*energy;
  // Small facets also catch bright stone and strips of sky beside
  // the arch. A tilted facet can flash where the long swell stays dark.
  vec3 bounced=reflect(ray,n);
@@ -314,8 +375,9 @@ vec3 softEdge(vec3 base,vec2 uv){
  vec3 narrow=.5*(textureLod(viewTex,uv+d*.167,0.).rgb+textureLod(viewTex,uv-d*.167,0.).rgb);
  vec3 wide=(textureLod(viewTex,uv+d*.5,0.).rgb+textureLod(viewTex,uv-d*.5,0.).rgb)*.25+.5*narrow;
  float y=luma(wide);
- return mix(base,y<lo||y>hi?narrow:wide,.82);
+ return mix(base,y<lo||y>hi?narrow:wide,.71);
 }
+${poolLight}
 vec3 diffusion(vec2 uv){
  // Two broad kernels in the same mip pyramid approximate light scattered
  // inside the eye. Keep the very dark passages of the House dark.
@@ -332,21 +394,34 @@ vec3 diffusion(vec2 uv){
 void main(){
  vec2 uv=uv0;
  float sceneZ=texture2D(depthTex,uv).r;
- vec3 p=pos(uv,sceneZ);
- vec3 r=normalize(p-eye);
+ vec3 delta=relativePoint(uv,sceneZ);
+ vec3 p=eye+delta;
+ vec3 r=normalize(delta);
  vec4 plate=textureLod(viewTex,uv,0.);
  vec3 scene=softEdge(plate.rgb,uv),color=scene;
- float distToScene=length(p-eye),airDistance=distToScene;
+ float distToScene=length(delta),airDistance=distToScene;
  float clock=time*(1.-.57*lake);
  vec3 right=normalize(dFdx(r)),up=normalize(dFdy(r));
  float pixelAngle=length(dFdy(r));
+ vec4 raised;
+ float top=highPoolHit(r,distToScene,raised);
+ if(top>0.){
+    vec3 film=highSurface(raised,r,top,distToScene,uv);
+    if(eye.y>=raised.z)film=airTo(film,r,top,hash(gl_FragCoord.xy));
+    gl_FragColor=vec4(film,.16);
+    return;
+ }
  float depth=level-p.y;
  float amplitude=mix(.94+surge*1.24,.23,lake);
  float cameraHeight=level<=-8.?99.:eye.y-level;
  float localHeight=cameraHeight-bore(eye.xz);
- vec3 plane=cross(dFdx(p),dFdy(p));
+ vec3 plane=cross(dFdx(delta),dFdy(delta));
  if(distToScene<39.&&dot(plane,plane)>1.e-15&&p.y>level-.015){
    color*=contact(p,normalize(plane),uv,distToScene);
+ }
+ if(damp>.001&&distToScene<37.&&r.y<0.){
+    float tag=texelFetch(viewTex,ivec2(gl_FragCoord.xy),0).a;
+    if(abs(tag-4./255.)<.001)color=wetMarble(color,p,r,distToScene);
  }
  float wet=depth;
  bool waterInk=false;
@@ -491,6 +566,55 @@ void main(){
    color+=vec3(.105,.254,.231)*rays*.17*(.48+.78*r.y*r.y);
    color+=vec3(.32,.61,.49)*pow(max(dot(r,dir),0.),15.)*exp(.077*cameraHeight);
    color*=1.-.7*night;
+   // The last light travels farther straight down the open shaft.
+   // Preserve the silhouette of the swimmer within arm's reach.
+   float abyss=smoothstep(23.,75.,-eye.y)*lantern;
+   color*=1.-abyss*mix(.58,.974,smoothstep(1.,8.,d));
+   // The glass lamp follows the eye. Use the actual engraved marble
+   // behind the water, with raking light on the planes facing the flame.
+   // A faint blue afterglow gives a dark-adapted swimmer a way out.
+   if(lantern>.5&&eye.y< -10.){
+      float edge=length((uv-.5)*vec2(1.24,1.));
+      float spot=1.-smoothstep(.08,.62,edge);
+      // The lens is behind the lamp. A submerged swimmer is lit
+      // mostly from the sides, not by the forward cone.
+      float coat=1.-step(.001,abs(plate.a-7./255.));
+      float shine=lamp*spot*exp(-.052*d)*(1.-.94*coat);
+      float facing=abs(dot(r,plane*inversesqrt(max(1.e-20,dot(plane,plane)))));
+      float glow=.14+.06*sin(p.y*.65+time*.75+.19*p.z);
+      vec3 pearl=mix(vec3(.07,.32,.38),vec3(.12,.57,.62),glow);
+      vec3 surfaceLight=pearl*exp(-.061*d)*abyss*(1.-.54*coat);
+      // Three broad pools of scattered light travel with the school.
+      // Near the bones their filigree remains visible with the lamp out.
+      vec3 local=p-vec3(-864.,-276.,-288.);
+      if(dot(local,local)<840.){
+         float gleam=0.;
+         for(int j=0;j<3;j++){
+            vec3 q=local-swarm(.224*time+.79+float(j)*1.58);
+            gleam+=1./(1.+.068*dot(q,q));
+         }
+         surfaceLight+=vec3(.047,.44,.49)*gleam*exp(-.056*d)*(1.-.7*coat);
+      }
+      // A fleck of moving blue light climbs each angel. Only the
+      // nearest swimmer and its two neighbours contribute here.
+      vec3 arc=p-vec3(-2208.,-408.,-288.);
+      if(dot(arc,arc)<1260.){
+         float slot=floor((atan(arc.x,arc.z+.000001)-.184*time)/.8975979+.5);
+         vec3 glitter=vec3(0.);
+         for(int j=-1;j<=1;j++){
+            float id=mod(slot+float(j),7.);
+            vec3 q=arc-rayCourse(.184*time+id*.8975979,id);
+            vec3 hue=mix(vec3(.06,.76,1.),vec3(1.,.57,.18),step(5.5,id));
+            glitter+=hue/(1.+.047*dot(q,q));
+         }
+         surfaceLight+=glitter*.44*exp(-.041*d)*(1.-.69*coat);
+      }
+      surfaceLight+=vec3(1.,.86,.57)*shine*(.33+.86*facing);
+      if(plate.a>.018&&exitDist>=distToScene)
+         color+=surfaceLight*(.17+1.28*bent);
+      color+=shine*vec3(.054,.108,.103);
+   }
+   ${lucent}
    if(engraved>1.5&&plate.a>.018){
       float gloom=clamp(luma(color),0.,1.);
       color=mix(vec3(.069,.062,.058),vec3(.958,.935,.86),gloom);
@@ -594,7 +718,7 @@ void main(){
       if(abs(refined-reach)<.125||dist>24.)break;
       reach=refined;
    }
-   vec3 submerged=textureLod(viewTex,glass,0.).rgb;
+   vec3 submerged=throughWater(glass,sea,r,n,reach*allowed,.19);
    float column=clamp(length(bed-sea),0.,20.);
    // At a crest the unrefracted ray may end in air. Never transmit
    // the pale sky or a dry statue through the front of the breaker.
@@ -706,21 +830,31 @@ void main(){
  }
  float grain=hash(gl_FragCoord.xy);
  if(waterInk){
-   gl_FragColor=vec4(airTo(color,r,airDistance,grain),1.);return;
+   gl_FragColor=vec4(airTo(color,r,airDistance,grain),.11);return;
  }
+ if(lamp>.0&&localHeight>=0.&&plate.a>.018){
+    float falloff=lamp*exp(-.22*distToScene)*(1.-smoothstep(.14,.56,length(uv-.5)));
+    color+=vec3(.317,.347,.389)*falloff*(.5+color);
+ }
+ float ink=0.;
+ vec3 printed=vec3(0.);
  if(engraved>.5&&plate.a>.018&&localHeight>=0.&&first<0.&&!(r.y<-.0001&&wet>0.&&level>-8.)){
-   color=printPlate(uv,color,plate.a,sceneZ,distToScene,grain);
-   color=airTo(color,r,airDistance,grain);
-   gl_FragColor=vec4(color,1.);return;
+   ink=1.-sunlightAtHeight(p);
+   printed=printPlate(uv,color,plate.a,sceneZ,distToScene,grain);
+   if(ink>=1.){
+     gl_FragColor=vec4(airTo(printed,r,airDistance,grain),1.);return;
+   }
  }
  vec3 gleam=diffusion(uv);
- color+=gleam*(1.-color*.84)*vec3(.161,.147,.116)*smoothstep(-.07,.32,cameraHeight);
- color=(color-.42)*1.114+.43;
- color+=vec3(.027,.014,-.008)*max(0.,color.r-.45);
+ color+=gleam*(1.-color*.84)*.124*smoothstep(-.07,.32,cameraHeight);
+ float deep=lantern*smoothstep(23.,75.,-eye.y);
+ color=mix((color-.42)*1.114+.43,color+vec3(.004,.012,.02),deep);
  color*=1.-.29*pow(length(uv-.5)*1.39,2.8);
+ color=mix(color,printed,ink);
  // Fog keeps the same colour against sky, water and cut stone.
  if(localHeight>=0.)color=airTo(color,r,airDistance,grain);
- gl_FragColor=vec4(color+(grain-.5)*.018,1.);
+ bool liquid=localHeight<0.||first>0.||(r.y<-.0001&&wet>0.&&level>-8.);
+ gl_FragColor=vec4(color+(grain-.5)*.012,liquid?.12:1.-.53*rain);
 }
 `
 // Avoid redrawing the House upside down when the view is fully above
@@ -728,6 +862,10 @@ void main(){
 export function needsReflection(cam,tide,h,field){
  const local=tide.height+(field?.sample(cam.position.x,cam.position.z).rise||0)
  if(cam.position.y<=local||tide.height<=-8)return false
+ // Even the most steeply tilted far corner must reach the water.
+ // At great heights the mirror can be retired entirely.
+ const slope=Math.tan(cam.fov*Math.PI/360)/cam.zoom
+ if(cam.position.y-tide.height>cam.far*Math.sqrt(1+slope*slope*(1+cam.aspect**2))+4)return false
  if(cam.rotation.order==='YXZ'&&cam.rotation.x>cam.fov*Math.PI/360+.02)return false
  if(h&&sheltered(h.kind)&&cam.position.y>=.47&&cam.position.y<3.1&&tide.height<-.82){
    const r=Math.max(Math.abs(cam.position.x-span*h.x),Math.abs(cam.position.z-span*h.z))
@@ -740,7 +878,7 @@ export function needsReflection(cam,tide,h,field){
 // groups in the mirror. This leaves the normal and shadow passes intact.
 const box=new T.Box3()
 export function outsidePass(m,frustum,mirrorLevel=null){
- if(m.material===materials.fish)return mirrorLevel!==null
+ if(mirrorLevel!==null&&(m.material===materials.fish||m.material===materials.medusa||m.material===materials.ray||m.material===materials.lanternfish||m.material===materials.rain))return true
  // A wing joint can be off-screen while the attached primaries are visible.
  if(!m.frustumCulled||!m.isMesh||m.children.length)return false
  const source=m.isInstancedMesh?m:m.geometry
@@ -753,7 +891,8 @@ export function outsidePass(m,frustum,mirrorLevel=null){
 }
 const plantMotion=new T.Vector3(1.82,.91,1.82)
 export function sea(renderer,scene,cam,space){
- const wallSpray=space&&breakwater(scene)
+ cam.layers.enable(1)
+ const wallSpray=space&&breakwater(scene),falls=space&&cascade(scene),river=space&&aqueduct(scene)
  function texture(){
     const map=new T.DataTexture(new Uint16Array(size*size*4),size,size,T.RGBAFormat,T.HalfFloatType)
     map.magFilter=map.minFilter=T.LinearFilter
@@ -778,12 +917,19 @@ export function sea(renderer,scene,cam,space){
  view.depthTexture=new T.DepthTexture(10,10,T.UnsignedIntType)
  const mirror=new T.WebGLRenderTarget(10,10)
  const reflection=cam.clone(),inv=new T.Matrix4()
- const uniforms={...U,farBasin:{value:neighbor},archLink:{value:arch},basinMap:{value:surface},basinBounds:{value:bounds},viewTex:{value:view.texture},depthTex:{value:view.depthTexture},reflected:{value:mirror.texture},
+ const uniforms={...U,highPools:{value:river?[...river.pools,falls.pool]:Array.from({length:4},()=>new T.Vector4(0,0,-1,0))},farBasin:{value:neighbor},archLink:{value:arch},basinMap:{value:surface},basinBounds:{value:bounds},viewTex:{value:view.texture},depthTex:{value:view.depthTexture},reflected:{value:mirror.texture},
     inverseView:{value:inv},eye:{value:cam.position},surge:{value:0}}
  const screen=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
    vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:frag})))
- function resize(w,h){view.setSize(w,h);mirror.setSize(Math.ceil(w*.56),Math.ceil(h*.56))}
+ const history=space&&temporal(renderer,view.depthTexture,camera)
+ let accumulate=false
+ function resize(w,h,still=false){
+    view.setSize(w,h);mirror.setSize(Math.ceil(w*.56),Math.ceil(h*.56))
+    accumulate=!!history&&!still
+    if(accumulate)history.resize(w,h)
+    else history?.reset()
+ }
  const mirrored=[],original=[],hidden=[],frustum=new T.Frustum(),clip=new T.Matrix4()
  function pass(target,camera,waterline=null){
    camera.updateMatrixWorld()
@@ -807,6 +953,10 @@ export function sea(renderer,scene,cam,space){
  }
  function draw(tide,h){
    const phase=U.phase.value,field=space?.flood(phase)
+   falls?.update(h,phase,U.time.value,field)
+   river?.update(h,phase,U.time.value,field)
+   const pool=h&&waterAt(phase,h,cam.position)
+   U.poolDepth.value=pool?.sea?Math.max(0,pool.height-cam.position.y):0
    if(field!==lastField||field?.revision!==lastRevision){
       if(field){
          upload(surface,field.pixels())
@@ -819,13 +969,21 @@ export function sea(renderer,scene,cam,space){
    }
    wallSpray?.update(field,tide.height)
    U.level.value=tide.height;uniforms.surge.value=tide.surge
+   const reflect=needsReflection(cam,tide,h,field)
+   const centre=h?new T.Vector3(h.x*span,8+h.storey*rise,h.z*span):cam.position
+   inView(scene,centre,cam,U,bounds,()=>{
+     if(accumulate)history.expose(cam,U,target=>expose(tide,reflect,target))
+     else expose(tide,reflect,null)
+   })
+ }
+ function expose(tide,reflect,target){
    const auto=scene.matrixWorldAutoUpdate
    scene.updateMatrixWorld()
    // Both passes share the same transforms, even when the eye is
    // reflected. Three would otherwise rebuild the graph twice more.
    scene.matrixWorldAutoUpdate=false
    try{
-     if(needsReflection(cam,tide,h,field)){
+     if(reflect){
        reflection.copy(cam)
        reflection.position.y=2*tide.height-cam.position.y
        reflection.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
@@ -835,12 +993,14 @@ export function sea(renderer,scene,cam,space){
      }
      pass(view,cam)
      inv.copy(cam.matrixWorld).setPosition(0,0,0).multiply(cam.projectionMatrixInverse)
-     renderer.setRenderTarget(null);renderer.render(screen,camera)
+     renderer.setRenderTarget(target);renderer.render(screen,camera)
    }finally{
       U.mirror.value=0
       scene.matrixWorldAutoUpdate=auto
       if(wallSpray)wallSpray.root.visible=false
+      if(falls)falls.root.visible=false
+      if(river)river.root.visible=false
    }
  }
- return {resize,draw}
+ return {resize,draw,reset:()=>history?.reset()}
 }

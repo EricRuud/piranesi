@@ -5,7 +5,10 @@ import * as T from '../vendor/three.module.min.js'
 import {atlas,at,hall,span,tide,cycle,sheltered,localTide} from '../src/atlas.js'
 import {loadStone,replacements,models} from '../src/load.js'
 import {world} from '../src/house.js'
-import {setupLight,uniforms} from '../src/light.js'
+import {order} from '../src/galleries.js'
+import {well} from '../src/wells.js'
+import {setupLight,uniforms,materials} from '../src/light.js'
+import {slopes} from '../src/prism.js'
 import {life} from '../src/life.js'
 import {sea} from '../src/sea.js'
 import {expedition,visitor} from '../src/expedition.js'
@@ -859,6 +862,62 @@ test('bridge rails support a traverse, a pull-up and a transfer down the nearest
    const rail=end(1.57,{action:'press'})
    assert.equal(rail.near,'traverse')
    assert.ok(rail.z<deck.z-1.5)
+ }
+})
+
+test('low antechambers keep four open approaches and leave the atlas halls at full scale',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ assert.ok(atlas.every(h=>order(h)!=='antechamber'))
+ const east=hall(1,0),north=hall(0,-4)
+ for(const h of [east,north]){
+    assert.equal(order(h),'antechamber')
+    space.enter(h)
+    const d=space.decks().find(deck=>deck.arch)
+    const roofs=space.decks().filter(deck=>!deck.arch)
+    assert.equal(roofs.length,2)
+    for(const roof of roofs){
+       assert.ok(roof.bottom>3&&roof.bottom<5)
+       assert.equal(h===east?roof.z:roof.x,0)
+       const eye=new T.Vector3(h.x*span+roof.x,1.7,h.z*span+roof.z)
+       assert.ok(space.clip(eye,new T.Vector3(0,4,0))<.7)
+    }
+    assert.ok(d.top<8&&d.arch.base+d.arch.radius<7)
+    assert.ok(deckGap(d,0,2,d.arch.chord)>0)
+    assert.ok(deckGap(d,0,d.arch.base+d.arch.radius+.16,d.arch.chord)<0)
+    assert.ok(deckGap(d,0,d.bottom+.1,0)>0)
+    const pit=well(h)
+    if(pit){
+       for(const b of space.blocks())if(b.min<=0&&b.max>0)
+          assert.ok(Math.hypot(b.x,b.z)-b.r>pit.r+1.25)
+    }
+    for(let i=0;i<4;i++){
+       const a=i*Math.PI/2,x=Math.sin(a),z=Math.cos(a)
+       const run=walkFrom(space,walker,h,21*x,21*z,a,14,1/30)
+       let p
+       for(let j=0;j<80;j++){
+          p=run(.05,{forward:1,sprint:true})
+          if(p.x*x+p.z*z<5.6)break
+       }
+       assert.ok(p.x*x+p.z*z<5.6)
+       assert.equal(p.y,0)
+    }
+ }
+ const west=walkFrom(space,walker,east,12,0,Math.PI/2,14,1/30)
+ west(9,{forward:1,sprint:true})
+ assert.equal(at(walker.foot.x,walker.foot.z).kind,'bulls')
+})
+
+test('a rising tide carries the swimmer clear of the antechamber and its low portico',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=hall(1,0)
+ for(const x of [5.5,16]){
+    const run=walkFrom(space,walker,h,x,0,0,93,1/30)
+    for(let i=1;i<=27*30;i++){
+       const p=run(1/30,{phase:93+i/30})
+       for(const d of space.decks())for(let j=.1;j<1.75;j+=.19)
+          assert.ok(deckGap(d,p.x,p.y+j,p.z)>0,`contact at ${p.x}, ${p.y+j}, ${p.z}`)
+    }
+    assert.ok(walker.swim&&walker.foot.y>14)
  }
 })
 
@@ -2137,5 +2196,494 @@ test('gallery overhangs support a planted palm around the return on all four wal
     }
     assert.ok(samples>42)
     assert.equal(walker.foot.y,24)
+ }
+})
+
+test('walk both ways through the sleeping hall door and across the seventh gallery between the stairs',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [bay,n,z] of [[0,0,0],[-1,7,-3]]){
+    const run=walkFrom(space,walker,hall(bay,-3,n),-21,z,Math.PI/2,14,1/30,12*n)
+    const west=run(2.3,{forward:1})
+    assert.ok(west.x>15&&west.x<23,JSON.stringify(west))
+    assert.equal(west.y,12*n)
+    const east=run(2.3,{forward:-1})
+    assert.ok(east.x< -15&&east.x> -23.9,JSON.stringify(east))
+    assert.equal(east.y,12*n)
+ }
+})
+
+test('the Lantern Stair climbs through two landings and descends into a swimmable basin',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const [x,y,z,,yaw]=passages.LanternStair.from
+ const run=walkFrom(space,walker,hall(-1,-3),x,z,yaw,14,1/24,y)
+ assert.equal(run(0).near,'stairs')
+ const seen=[]
+ const change=h=>{space.enter(h);seen.push(h.storey)}
+ const climb=run(15.8,{action:'press',forward:1,sprint:true,change})
+ assert.ok(climb.y>24&&climb.y<27)
+ assert.deepEqual(seen,[1,2])
+ const down=run(19,{forward:-1,sprint:true,change})
+ assert.deepEqual(seen,[1,2,1,0,-1])
+ assert.ok(!walker.stairs&&walker.swim&&down.y< -2.6)
+ assert.ok(nearStair(down))
+ function nearStair(p){return Math.abs(Math.hypot(p.x-10,p.z-14)-5.2)<.5}
+})
+
+test('the high bridge drops into open water, with a dive, return and pull onto the middle walk',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const [x,y,z,,yaw]=passages.Seven.from
+ const run=walkFrom(space,walker,hall(-1,-3,7),x,z,yaw,14,1/30,y)
+ assert.equal(run(0).y,84)
+ run(1.32,{forward:1})
+ const pool=run(4.3)
+ assert.ok(walker.swim&&pool.y< -2.6,JSON.stringify(pool))
+ const deep=run(11,{sprint:true,dive:true})
+ assert.ok(deep.y< -58,JSON.stringify(deep))
+ const above=run(18)
+ assert.ok(Math.abs(above.y-pool.y)<.1)
+ const ledge=walkFrom(space,walker,hall(-1,-3,-1),6,-3.72,Math.PI,14,1/30,-3)
+ assert.equal(ledge(0).near,'rim')
+ assert.equal(ledge(2,{action:'press'}).y,0)
+ assert.ok(!walker.swim&&!walker.jump)
+})
+
+test('the banded pier takes the hands and the plain newel does not',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=hall(-1,-3)
+ const climb=walkFrom(space,walker,h,-16.34,12,Math.PI/2)
+ const top=climb(8,{grapple:true,sprint:true})
+ assert.equal(top.y,12)
+ assert.ok(!walker.grip&&!walker.jump&&!walker.swim)
+ const lower=climb(8,{action:'press',forward:-1,sprint:true})
+ assert.equal(lower.y,0)
+ const plain=walkFrom(space,walker,h,10,15.69,0)
+ plain(.24,{grapple:true})
+ assert.equal(walker.grip,null)
+})
+
+test('distant layers retire and a return keeps the same stones at the same heights',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ const sample=n=>{
+    space.enter(hall(-1,-3,n))
+    assert.equal(scene.children.length,2)
+    let count=0
+    scene.traverse(m=>{if(m.isInstancedMesh)count+=m.count})
+    const top=space.surfaces().cast(10,n*12+1.3,19.2,0,-1,0,2)
+    assert.ok(top&&Math.abs(top.y-n*12)<.012)
+    return count
+ }
+ const start=sample(7)
+ for(let n=8;n<50;n++)assert.ok(sample(n)<15000)
+ sample(-150)
+ assert.equal(sample(7),start)
+})
+
+test('the outer gate and both ends of the high processional way are on one continuous crossing',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,hall(-3,-5,7),12,0,Math.PI/2,14,1/30,84)
+ let low=84
+ for(let i=0;i<96;i++){
+    const p=run(.4,{forward:1,sprint:true})
+    low=Math.min(low,p.y)
+    if(walker.foot.x< -7*48)break
+ }
+ assert.ok(walker.foot.x< -7*48,JSON.stringify(walker.foot))
+ assert.equal(low,84)
+})
+test('ascend the cuff, traverse the arm, climb the shoulder and descend the clasp',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,hall(-5,-5,10),18.8,-1.46,0,14,1/30,120)
+ const a=run(8,{grapple:true,sprint:true})
+ assert.equal(a.y,132,JSON.stringify(a))
+ run(.5)
+ const b=run(4.96,{right:-1,forward:.14})
+ assert.ok(Math.abs(b.x-5.46)<1&&b.y===132,JSON.stringify(b))
+ run(.39)
+ const c=run(8,{grapple:true,sprint:true})
+ assert.equal(c.y,144,JSON.stringify(c))
+ const back=run(8,{action:'press',forward:-1,sprint:true})
+ assert.equal(back.y,132,JSON.stringify(back))
+})
+test('a swim among the drowned choir begins in the deep and returns through a gap',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,hall(-5,-5,-8),6,7,0,14,1/24,-94)
+ assert.equal(run(.36).y,-94)
+ assert.ok(walker.swim)
+ run(.1,{dive:true})
+ const rise=run(36)
+ assert.ok(rise.y>-4,JSON.stringify(rise))
+})
+
+test('walk down the lake steps, swim across the hanging water and return above the actual sea',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const route of [passages.River,passages.SpringLake]){
+    const [x,y,z]=route.from
+    const run=walkFrom(space,walker,hall(...route.address),x,z,Math.PI/2,route.phase,1/30,y)
+    const inside=run(3.3,{forward:1})
+    assert.ok(walker.swim&&inside.x< -9&&inside.y>y-4,JSON.stringify(inside))
+    const outside=run(4.4,{forward:-1})
+    assert.ok(!walker.swim&&outside.x> -4,JSON.stringify(outside))
+ }
+})
+test('a tied line arrests a drop and lifts the walker onto the original high bridge',async()=>{
+ const {provisions}=await import('../src/provisions.js')
+ const pack=provisions({}),w=tide(14),cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space,pack)
+ const [x,y,z,,yaw]=passages.Seven.from,h=hall(-1,-3,7)
+ const run=walkFrom(space,walker,h,x,z,yaw,14,1/30,y)
+ pack.act('mode',h,walker,w);pack.act('belay',h,walker,w)
+ assert.ok(pack.anchor)
+ let caught=false
+ for(let i=0;i<158;i++){
+    run(1/30,{forward:i<42?1:0})
+    pack.tick(1/30,h,walker,w)
+    walker.pose(i/30,cam,yaw,0,space.clip,14)
+    const line=scene.getObjectByName('Line')
+    assert.equal(line.visible,!!(pack.anchor||walker.mantle?.line))
+    if(walker.mantle?.line){
+       assert.ok(line.count>=32&&line.instanceMatrix.array.every(Number.isFinite))
+       caught=true
+    }
+ }
+ assert.ok(caught&&!pack.anchor)
+ assert.equal(pack.stock.line,2)
+ assert.equal(walker.foot.y,84)
+ assert.ok(Math.abs(walker.foot.x-h.x*48-x)<.07)
+})
+
+test('the float follows the tide and disappears when fishing ends',async()=>{
+ const {provisions}=await import('../src/provisions.js')
+ const pack=provisions({}),cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space,pack)
+ const h=hall(-7,-3,0),phase=91,w=tide(phase)
+ space.enter(h);walker.start(h,.2,3,0,w.height-1.214,phase)
+ pack.act('mode',h,walker,w);pack.act('cast',h,walker,w)
+ assert.ok(pack.fishing)
+ const samples=new Set()
+ for(let j=0;j<26;j++){
+    walker.pose(j/5,cam,0,-.35,space.clip,phase)
+    const mesh=scene.getObjectByName('Line')
+    assert.equal(mesh.visible,pack.fishing)
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+    samples.add(mesh.instanceMatrix.array[13])
+    pack.tick(.201,h,walker,w)
+ }
+ assert.ok(samples.size>20)
+ assert.equal(pack.stock.food,3)
+})
+test('a long journey through the nave keeps a bounded mesh count and the same returning palm',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ function sample(n){
+    space.enter(hall(-5,-5,n))
+    let count=0,groups=0
+    scene.traverse(m=>{if(m.isInstancedMesh){count+=m.count;groups++}})
+    assert.ok(groups<2100&&count<60000,[groups,count])
+    return [count,groups,scene.children.length]
+ }
+ const first=sample(11)
+ for(let n=-190;n<=190;n+=13)sample(n)
+ assert.deepEqual(sample(11),first)
+ const hit=space.surfaces().cast(18.8,134,-4,0,-1,0,4)
+ assert.ok(hit&&Math.abs(hit.y-132)<.08)
+})
+test('five suspended flights take the boots to the crown and back at either end',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const sign of [1,-1])for(let n=7;n<12;n++){
+    const dir=sign*(n%2?1:-1),z=sign*(n%2?8:13)
+    const run=walkFrom(space,walker,hall(-5+sign,-5+sign,n),-16*dir,z,-dir*Math.PI/2,14,1/24,n*12)
+    assert.equal(run(0).near,'stairs')
+    const top=run(8.2,{action:'press',forward:1,sprint:true})
+    assert.ok(!walker.stairs&&Math.abs(top.x-dir*16.38)<.06&&Math.abs(top.y-12*(n+1))<.001,JSON.stringify(top))
+    const back=run(8.2,{action:'press',forward:-1,sprint:true})
+    assert.ok(!walker.stairs&&Math.abs(back.x+dir*16.38)<.06&&Math.abs(back.y-12*n)<.001,JSON.stringify(back))
+ }
+})
+test('change flights at four landings without a fresh start or a held movement key',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,hall(-4,-4,7),-16,8,-Math.PI/2,14,1/30,84)
+ for(let n=7;n<12;n++){
+    const start=run(.35,{action:'press'})
+    assert.ok(walker.stairs,JSON.stringify(start))
+    const top=run(8.3,{forward:1,sprint:true})
+    assert.ok(!walker.stairs&&Math.abs(top.y-12*(n+1))<.002,JSON.stringify(top))
+    if(n===11)break
+    run(1.76,{right:1})
+    const next=run(.34)
+    assert.ok(Math.abs(next.z-(n%2?13:8))<1.5&&next.near==='stairs',JSON.stringify(next))
+ }
+})
+test('the south walk links the paired stairs to the western district and back at three heights',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const n of [0,7,19]){
+    const run=walkFrom(space,walker,hall(-1,-3,n),10,21.87,Math.PI/2,14,1/24,n*12)
+    const crossed=[]
+    const travel=direction=>{
+       for(let i=0;i<34;i++){
+          const p=run(.45,{forward:direction,sprint:true})
+          assert.ok(Math.abs(p.y-n*12)<.03,JSON.stringify(p))
+          const bay=Math.round(walker.foot.x/48)
+          if(crossed.at(-1)!==bay)crossed.push(bay)
+       }
+    }
+    travel(1);travel(-1)
+    assert.deepEqual(crossed,[-1,-2,-3,-2,-1])
+ }
+})
+test('cross the orrery, orchard and silk galleries on foot from the hanging lakes',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const run=walkFrom(space,walker,hall(-7,-6,7),17,0,Math.PI/2,14,1/18,84)
+ const visited=new Set()
+ for(let i=0;i<420&&walker.foot.x> -26*48;i++){
+    const p=run(.45,{forward:1,sprint:true})
+    visited.add(Math.round(walker.foot.x/48))
+    assert.ok(!walker.swim&&Math.abs(p.y-84)<.015,JSON.stringify(walker.foot))
+ }
+ assert.equal(visited.size,20,JSON.stringify(walker.foot))
+})
+test('the four orbits preserve their angles after distant geometry retires',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ function sample(n,t){
+    space.enter(hall(-11,-6,n))
+    space.adjust(new T.Vector3(-528,n*12+1,-288),undefined,t)
+    const rotations=[]
+    scene.traverse(o=>{if(o.userData.wind)for(const p of o.children)rotations.push(p.quaternion.toArray())})
+    return rotations
+ }
+ const first=sample(7,11)
+ assert.equal(first.length,4)
+ assert.notDeepEqual(first,sample(7,37))
+ assert.deepEqual([],sample(481,53))
+ assert.deepEqual(first,sample(7,11))
+})
+
+test('the direction needle leads over real western stone to the foot of a spiral',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const nav=directions(),path=traversal(walker),dt=1/30,goal={dest:atlas[5],title:'Home'}
+ for(const [x,z,a,b] of [[-11,-6,0,2],[-17,-5,6,3],[-25,-5,1,12]]){
+    let h=hall(x,z,7),yaw=.31,pitch=0
+    path.reset()
+    space.enter(h);walker.start(h,a,b,yaw,84,14)
+    let near
+    for(let i=0;i<80/dt;i++){
+       near=walker.near(yaw)
+       const step=nav.guide(h,walker,space,goal,near)
+       if(near==='stairs')break
+       assert.ok(!step.stop,JSON.stringify([h.name,walker.foot,step.hint]))
+       const delta=Math.atan2(-step.dx,-step.dz)-yaw
+       const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+       const turn=Math.max(-2.6*dt,Math.min(2.6*dt,angle))
+       const move=path.move(dt,{time:i*dt,phase:14,yaw:yaw+turn,pitch,forward:+(Math.abs(angle)<.39),right:0,
+          sprint:Math.abs(angle)<.16&&Math.hypot(step.dx,step.dz)>4,look:!!turn,
+          collision:space.collide,change(next){space.enter(next);h=next}})
+       yaw=move.yaw;pitch=move.pitch
+       assert.ok(Math.abs(walker.foot.y-84)<.03,JSON.stringify([h.name,walker.foot]))
+    }
+    assert.equal(near,'stairs',JSON.stringify([x,z,h.name,walker.foot]))
+ }
+})
+
+test('the walker turns to see the next tread after reversing on a spiral or hanging stair',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [h,x,z,level] of [[hall(-1,-3,2),10,19.2,24],[hall(-4,-4,7),-16,8,84]]){
+    const run=walkFrom(space,walker,h,x,z,-Math.PI/2,14,1/30,level)
+    run(6.2,{action:'press',forward:1})
+    const before=run(3.3,{forward:-1})
+    const after=run(.11,{forward:-1})
+    const dx=after.x-before.x,dz=after.z-before.z,d=Math.hypot(dx,dz)
+    assert.ok(d>.2&&after.y<before.y)
+    assert.ok((Math.sin(walker.heading)*dx+Math.cos(walker.heading)*dz)/d>.97)
+    assert.ok((-Math.sin(after.yaw)*dx-Math.cos(after.yaw)*dz)/d>.87)
+    assert.ok(after.pitch<-.36)
+    run(1.5)
+    assert.equal(walker.near(after.yaw),'downFlight')
+ }
+})
+
+test('swim through the rib vault from the jaw to the end of the spine',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const {address,from}=passages.RibVault,h=hall(...address)
+ const run=walkFrom(space,walker,h,from[0],from[2],0,14,1/30,from[1])
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ let progress=0
+ for(let i=0;i<180&&progress<40;i++){
+    const step=run(.18,{forward:1,sprint:true})
+    walker.pose(i*.18,cam,step.yaw,step.pitch,space.clip,14)
+    assert.ok(walker.swim&&Math.abs(step.y-from[1])<1.5,JSON.stringify(step))
+    assert.ok(cam.position.distanceTo(walker.foot)>1.15)
+    progress=from[2]-walker.foot.z+h.z*48
+ }
+ assert.ok(progress>=40,String(progress))
+})
+
+test('the rose faces the sun and transmits onto the centre without occluding the shadow map',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ const camera=new T.PerspectiveCamera(52,16/9,.065,245),light=new T.OrthographicCamera()
+ sea({setRenderTarget(){},render(){}},scene,camera)
+ for(const n of [7,9,12,7]){
+    space.enter(hall(-32,-6,n))
+    scene.updateMatrixWorld()
+    const panes=[]
+    scene.traverseVisible(m=>{if(m.geometry?.type==='CircleGeometry'&&m.geometry.parameters.radius===26)panes.push(m)})
+    assert.equal(panes.length,1)
+    const [pane]=panes
+    assert.equal(pane.count,1)
+    assert.ok(pane.layers.test(camera.layers)&&!pane.layers.test(light.layers))
+    const mat=new T.Matrix4()
+    pane.getMatrixAt(0,mat)
+    mat.premultiply(pane.matrixWorld)
+    assert.ok(new T.Vector3(0,0,1).transformDirection(mat).dot(uniforms.sun.value)>.99999)
+    const p=new T.Vector3().setFromMatrixPosition(mat)
+    p.addScaledVector(uniforms.sun.value,(84-p.y)/uniforms.sun.value.y)
+    assert.ok(p.distanceTo(new T.Vector3(-1536,84,-288))<.00001)
+ }
+})
+
+test('clear wheels focus over all four walks without casting an opaque disk',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ assert.ok(slopes[0]<slopes[1]&&slopes[1]<slopes[2])
+ const sun=uniforms.sun.value
+ for(const [x,z,n] of [[-11,-5,7],[-10,-6,7],[-11,-7,7],[-12,-6,7],[-25,-5,18]]){
+   space.enter(hall(x,z,n));scene.updateMatrixWorld()
+   const foot=new T.Vector3(x*48,n*12,z*48)
+   let found=0
+   scene.traverseVisible(m=>{
+      if(!m.isMesh||m.material!==materials.prism)return
+      assert.equal(m.layers.mask,2)
+      const mat=new T.Matrix4()
+      for(let i=0;i<m.count;i++){
+         m.getMatrixAt(i,mat);mat.premultiply(m.matrixWorld)
+         const centre=new T.Vector3().setFromMatrixPosition(mat)
+         if(centre.distanceTo(foot)>25)continue
+         assert.ok(new T.Vector3(0,0,1).transformDirection(mat).dot(sun)>.99999)
+         const d=(centre.y-foot.y)/sun.y
+         assert.ok(centre.addScaledVector(sun,-d).distanceTo(foot)<.0001)
+         for(const slope of slopes)assert.ok(d*slope-3.12>2&&d*slope-3.12<4)
+         found++
+      }
+   })
+   assert.equal(found,1)
+ }
+})
+
+test('holding the starting bearings reaches the whale, rose, plunge and pools',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ for(const name of ['Leviathan','RoseWindow','Seven','SpringLake','River']){
+    const route=passages[name],[x,y,z,pitch,yaw]=route.from
+    const run=walkFrom(space,walker,hall(...route.address),x,z,yaw,route.phase??14,1/30,y)
+    if(name==='Leviathan'){
+       for(let j=0;j<350&&walker.foot.x> -864+20.8;j++){
+          const p=run(.12,{forward:1,sprint:j%5!==0})
+          assert.ok(Math.abs(p.y-240)<.01,JSON.stringify(p))
+       }
+       assert.ok(walker.foot.x< -843.2)
+    }else if(name==='RoseWindow'){
+       for(let j=0;j<175&&walker.foot.z> -288;j++){
+          const p=run(.14,{forward:1,sprint:true})
+          assert.ok(Math.abs(p.y-84)<.01,JSON.stringify(p))
+       }
+       assert.ok(Math.abs(walker.foot.z+288)<1)
+    }else if(name==='Seven'){
+       const p=run(4.5,{forward:1})
+       assert.ok(walker.swim&&p.y< -2,JSON.stringify(p))
+    }else{
+       for(let j=0;j<122;j++){
+          const pos=run(.1,{forward:1})
+          walker.pose(j*.1,cam,yaw,pitch,space.clip,route.phase)
+          if(j>30)assert.ok(Math.hypot(cam.position.x-walker.foot.x,cam.position.z-walker.foot.z)>.6,name+' '+JSON.stringify(pos))
+       }
+    }
+ }
+})
+
+test('ascend all six turns past the pendulum, step off at the pin, descend to the dial',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=hall(-39,-6,7),cam=new T.PerspectiveCamera(52,16/9,.065,245)
+ const run=walkFrom(space,walker,h,0,19,-1.51,14,1/24,84)
+ assert.equal(walker.near(-1.51),'stairs')
+ let last=84,levels=new Set(),t=0
+ for(const dir of [1,-1]){
+    const target=dir>0?348:84
+    run(.48,{action:'press'})
+    assert.ok(walker.stairs?.grand)
+    for(let i=0;i<850;i++){
+       const step=run(.2,{sprint:true,forward:dir})
+       walker.pose(t+=.2,cam,step.yaw,step.pitch,space.clip,14)
+       levels.add(Math.round(step.y/12))
+       const distance=cam.position.distanceTo(walker.foot)
+       assert.ok(distance>1.15&&distance<6,JSON.stringify({step,distance}))
+       assert.ok((step.y-last)*dir>=-.001&&Math.abs(step.y-last)<.56)
+       last=step.y
+       if(Math.abs(step.y-target)<.0001)break
+    }
+    const end=run(1.66,{sprint:true,forward:dir})
+    assert.ok(Math.abs(end.y-target)<.001,JSON.stringify(end))
+    assert.ok(Math.abs(end.x)<.001&&Math.abs(end.z-19)<.001,JSON.stringify(end))
+    run(.4,{action:'press'})
+    assert.ok(!walker.stairs)
+    assert.equal(walker.near(end.yaw),'stairs')
+ }
+ assert.equal(levels.size,23)
+})
+
+import {dial} from '../src/grand.js'
+test('back away from the Ring of Hours to take the south stair down',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const {address,from}=passages.RingOfHours
+ const run=walkFrom(space,walker,hall(...address),from[0],from[2],from[4],14,1/30,from[1])
+ let step
+ for(let i=0;i<60;i++){
+    step=run(.1,{forward:-1})
+    assert.ok(Math.abs(step.y-216)<.001,JSON.stringify(step))
+    if(step.near==='stairs')break
+ }
+ assert.equal(step.near,'stairs')
+ run(1.3,{action:'press'})
+ assert.equal(dial(walker.stairs),'Ring of Hours')
+ run(4,{forward:-1})
+ assert.equal(dial(walker.stairs),undefined)
+ assert.ok(walker.foot.y<215)
+})
+
+test('a western neighbour changes detail in place without discarding the entire tower',()=>{
+ const scene=new T.Scene(),space=world(scene)
+ function inspect(x,n){
+    space.enter(hall(x,-6,n))
+    const tower=scene.children.find(g=>g.position.x===-11*48&&g.position.z===-6*48)
+    assert.ok(tower)
+    const meshes=[],layers=tower.children.slice()
+    tower.traverse(m=>{
+       if(m.isInstancedMesh)meshes.push([m.geometry.id,m.count,m.instanceMatrix.array[13]].join('/'))
+    })
+    return {tower,layers,meshes:meshes.sort()}
+ }
+ const far=inspect(-9,7),near=inspect(-10,7)
+ assert.ok(far.tower===near.tower)
+ assert.ok(near.layers.filter(l=>far.layers.includes(l)).length>=3)
+ assert.notDeepEqual(near.meshes,far.meshes)
+ assert.deepEqual(inspect(-9,7).meshes,far.meshes)
+ for(let n=8;n<=29;n++)inspect(-9,n)
+ const final=inspect(-10,29)
+ space.enter(atlas[5])
+ assert.deepEqual(inspect(-10,29).meshes,final.meshes)
+})
+
+test('the moon, winged clock and glass eye can be approached along their sightlines',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ for(const [name,seconds] of [['MoonCage',13.2],['WingClock',11.7],['WhaleEye',7]]){
+    const {address,from:[x,y,z,,yaw]}=passages[name]
+    const run=walkFrom(space,walker,hall(...address),x,z,yaw,14,1/24,y)
+    let step
+    for(let i=0;i<seconds*10;i++){
+       step=run(.1,{forward:1})
+       assert.ok(Math.abs(step.y-y)<.021,name+JSON.stringify(step))
+    }
+    if(name==='WhaleEye'){
+       assert.ok(step.x< -14.6&&step.x> -15.1,JSON.stringify(step))
+       assert.ok(run(1,{forward:-1}).x< -16.2)
+    }else if(name==='WingClock'){
+       // The body stops at the stone feet. Turn away to use the side walk.
+       assert.ok(Math.hypot(step.x+9,step.z+10)<4.4,JSON.stringify(step))
+    }else assert.ok(walker.foot.x< -5*48-30,JSON.stringify(step))
  }
 })

@@ -68,7 +68,10 @@ export function shoal(parent,rand){
      const f=.84+.15*sin(j*7.31)
      g.setColorAt(j,new T.Color(f,f+.057,f+.097))
    }
-   g.frustumCulled=false
+   // Swimming deforms the tail on the GPU. Bound all positions in the
+   // six streams analytically, including the tail and the moving tide.
+   g.boundingBox=new T.Box3()
+   g.boundingSphere=new T.Sphere()
    parent.add(g)
    return g
  })
@@ -89,6 +92,12 @@ export function shoal(parent,rand){
      obj.scale.setScalar(scale);obj.updateMatrix()
      meshes[i%2].setMatrixAt(Math.floor(i/2),obj.matrix)
    })
-   for(const g of meshes)g.instanceMatrix.needsUpdate=true
+   for(const g of meshes){
+      const y=lake?.2:Math.min(w.height-.54,-2.9)-.46
+      g.boundingBox.min.set(-18,y-1.24,-8.4)
+      g.boundingBox.max.set(18,y+1.24,.4)
+      g.boundingBox.getBoundingSphere(g.boundingSphere)
+      g.instanceMatrix.needsUpdate=true
+   }
  }
 }

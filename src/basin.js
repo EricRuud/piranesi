@@ -2,7 +2,8 @@
 // side lets an incoming bore hit the back of the wall and enter through
 // the arch. Store pressure head at cell centres, flux at the faces.
 import {shallow} from './shallow.js'
-import {tide,span,sheltered} from './atlas.js'
+import {tide,localTide,span,sheltered} from './atlas.js'
+import {western} from './reaches.js'
 const {min,max,abs,floor}=Math
 export const width=56,size=128
 const radius=width/2,dx=width/size,dt=1/32,n=size*size
@@ -122,7 +123,8 @@ export function boundaries(size=128,width=56){
  return {box,carving,build,mark}
 }
 
-// Only ordinary halls use this solver. They share the same tide curve.
+// Seven distinct western gauges, independent of the number of halls.
+const gauges=new Map()
 let levels
 const apron=Float32Array.from({length:n},(_,i)=>
   ease(min(i%size,size-1-i%size,floor(i/size),size-1-floor(i/size))/7))
@@ -152,8 +154,14 @@ function spawn(){
 const quiet=()=>({rise:0,x:0,z:0,air:0})
 export function basin(h,intervals,plan){
  const ox=h.x*span,oz=h.z*span
- levels??=Float32Array.from({length:139/dt+2},(_,i)=>tide(i*dt,h.kind).height)
- const params={size,width,dt,intervals,levels,eastOnly:h.kind==='moon'}
+ levels??=Float32Array.from({length:157/dt+2},(_,i)=>tide(i*dt,h.kind).height)
+ let head=levels
+ if(western(h.x,h.z)){
+    const p={x:ox,z:oz}
+    if(!gauges.has(h.z))gauges.set(h.z,levels.map((_,i)=>localTide(i*dt,h,p).height))
+    head=gauges.get(h.z)
+ }
+ const params={size,width,dt,intervals,levels:head,eastOnly:h.kind==='moon'}
  const packed=new Float32Array(4*n),envelope=[ox,oz,0,0]
  let advance=shallow(params),state=advance(0,0),last=-1,alpha=0,fade=1
  let pending=null,asyncSeek=typeof Worker!=='undefined',ready=true,revision=0
@@ -342,7 +350,7 @@ export function basin(h,intervals,plan){
 }
 export function active(h,t){
  return h&&!sheltered(h.kind)&&!['lake','nest','coral','court'].includes(h.kind)&&
-   ((t>=52&&t<75)||(t>=82&&t<139))
+   ((t>=52&&t<75)||(t>=82&&t<(h.kind==='lantern'?157:139)))
 }
 
 // Two independently clocked basins share an 8 m apron. Cross-fade the

@@ -41,7 +41,18 @@ ${cuts}
 // perspective changes, keeping their origins fixed to the carving.
 float cutLine(float x,float dx,float width,float offset){
  float j=.051*sin(x*1.724)+offset+.046*cos(x*.623);
- return incision(x+j,dx,width*(.94+.26*cos(2.249*x)));
+ // The soft nib and the pixel footprint contribute independent
+ // variances. Keep the nib fixed in the final print, even when a
+ // proof uses several smaller samples inside a single output pixel.
+ float f=dx*PLATE_SCALE;
+ float a=sqrt(.0016+.56*f*f+.214*dx*dx);
+ float d=abs(fract(x+j+.5)-.5);
+ float w=width*(.94+.26*cos(2.249*x));
+ float r=w*.5;
+ // A smooth cumulative kernel has no abrupt change at the edge of
+ // a stroke. Remove its mean before fading beyond the sampling limit.
+ float area=smoothstep(-a,a,r-d)-smoothstep(-a,a,-r-d);
+ return (area-w)*(1.-smoothstep(.322,.508,f));
 }
 float ruling(float t,float width,float pitch,float irregular){
  float fp=max(.000001,length(vec2(dFdx(t),dFdy(t))));

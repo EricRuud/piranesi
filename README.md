@@ -245,6 +245,8 @@ python3 tools/survey/shimmer.py "$work/motion"
 
 The two groups of columns show the spatial pass first and the temporal pass second. The first three values describe frame-to-frame error in 8-bit luma levels, its 99th percentile and the percentage of pixels with a change in error above 24 levels. The last two give absolute image error and the ratio of fine detail to the reference. Inspect a crop as well. A lower change score accompanied by a loss of fine detail may just mean a softer picture.
 
+When comparing changes to the drawing itself, pass `--reference "$work/motion"` to `shimmer.py` along with the folders to compare. This holds the original supersampled pictures fixed across all versions. Keep the camera path, timing and output dimensions identical.
+
 The illustrated index uses a single sheet of 49 shoulder views. After changing the routes or their order in `src/excursions.js`, run `node tools/survey/album.mjs "$work/album"` with FFmpeg installed. Inspect `paths.jpg` in that folder before replacing `assets/paths.jpg` and rebuilding.
 
 The motion checks below drive the walker's controls and render the shoulder view in both orientations. The full stair takes several hundred frames. Set `SURVEY_PATH_ONLY=1` for a quicker stair test without rendering. `endurance.mjs` accepts an ISO deadline in UTC, an optional integer seed and `--distant`. It measures scene construction and movement on the CPU with placeholder textures. Its timings exclude GPU work.

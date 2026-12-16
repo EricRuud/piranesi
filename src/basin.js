@@ -154,14 +154,17 @@ function spawn(){
 const quiet=()=>({rise:0,x:0,z:0,air:0})
 export function basin(h,intervals,plan){
  const ox=h.x*span,oz=h.z*span
- levels??=Float32Array.from({length:157/dt+2},(_,i)=>tide(i*dt,h.kind).height)
+ levels??=Float32Array.from({length:157/dt+2},(_,i)=>tide(i*dt).height)
  let head=levels
- if(western(h.x,h.z)){
+ const highSill=h.kind==='meeting'||h.kind==='bed'
+ if(highSill)head=levels.map((_,i)=>tide(i*dt,h.kind).height)
+ else if(western(h.x,h.z)){
     const p={x:ox,z:oz}
     if(!gauges.has(h.z))gauges.set(h.z,levels.map((_,i)=>localTide(i*dt,h,p).height))
     head=gauges.get(h.z)
  }
- const params={size,width,dt,intervals,levels:head,eastOnly:h.kind==='moon'}
+ const params={size,width,dt,intervals,levels:head,eastOnly:h.kind==='moon',
+    confluence:h.kind==='meeting',highSill}
  const packed=new Float32Array(4*n),envelope=[ox,oz,0,0]
  let advance=shallow(params),state=advance(0,0),last=-1,alpha=0,fade=1
  let pending=null,asyncSeek=typeof Worker!=='undefined',ready=true,revision=0
@@ -199,7 +202,7 @@ export function basin(h,intervals,plan){
    if(abs(last-phase)<1e-8)return api
    const jump=phase-last
    last=phase
-   const start=(phase<76?52:82)/dt,end=floor(phase/dt)+1
+   const start=(highSill?104:phase<76?52:82)/dt,end=floor(phase/dt)+1
    // Discard obsolete jobs if the thumb changes direction or jumps
    // to another wave. Small forward deltas are caught up on arrival.
    if(pending){
@@ -349,6 +352,7 @@ export function basin(h,intervals,plan){
  return api
 }
 export function active(h,t){
+ if(h?.kind==='bed'||h?.kind==='meeting')return t>=104&&t<139
  return h&&!sheltered(h.kind)&&!['lake','nest','coral','court'].includes(h.kind)&&
    ((t>=52&&t<75)||(t>=82&&t<(h.kind==='lantern'?157:139)))
 }

@@ -29,7 +29,11 @@ Each cell spans 48 metres in this interpretation. The journal counts doorways, n
 
 ## III. Tides and traces
 
-The opening flood has a quiet eastern wash, a stronger western bore, then a northern crest up the middle stair. The reference height peaks at 16.88 metres. The three minutes of simulated time compress a much longer sequence. The sea plane, moving wave field and threshold blends approximate the experience of the flood. No water volume is transferred between rooms.
+The opening scene has a quiet eastern wash, a stronger western bore, then a northern crest up the middle stair. The reference height peaks at 16.88 metres. The Table of Tides appears on PDF pages 32 and 54–55. The warning on pages 174 and 178–179 concerns a later, exceptional conjunction of four tides. The estimates cover a region and allow for uncertainty in the volume of the waters.
+
+The game combines these episodes on a 24-minute clock. The visitor's hall receives a crossing wave from the south as the northern front enters. On pages 218–227 the threat builds through sound in nearby rooms. Knee-deep water drags at the Other before the largest wave takes him. A hold on a great figure offers shelter. The simulated visitor follows a repeatable path through the flood and returns after the ebb so the meeting can be revisited. His route, the estimated levels in the sleeping and meeting halls and the travel times are inventions. The sea plane, moving wave field and threshold blends approximate the flood. The simulation does not conserve water across the whole House.
+
+Several preparations remain outside play. On pages 214–215 Piranesi moves the dead, protects the journals and stores his equipment above the flood. Pages 227–236 describe the aftermath, including an alternate sleeping place and objects carried into other halls. Belongings and memorials in this version stay where they are.
 
 The paired albatrosses and the wind-exposed lower pavement are associated with the Forty-Third Vestibule and the hall below the Thirty-Seventh South-Western Hall. That relationship is compressed into one scene. The middle pavement there receives only a shallow wash.
 
@@ -39,7 +43,7 @@ Daylight, broken roofs, winter, passing mist and the moonlit western hall are lo
 
 ## IV. Broken floors
 
-The great wave at the northern doors (PDF page 226) inspired the strongest front. The three fronts share the compressed tide clock. Their speed, cross-section and timing within each hall are inventions.
+The great wave at the northern doors (PDF page 226) inspired the strongest front. Its speed, cross-section and timing within each hall are inventions.
 
 The circular wells and winding steps are architectural variations on the openings between levels. Their locations, depths and figures are imagined. A dry well runs beneath the open court in the Eighteenth South-Eastern Hall and another in the Coral Halls. Smaller tidal openings occur in the First North-Western, First Southern, First South-Eastern, First South-Western, Thirty-Seventh South-Western and Eighth Northern Halls and in some connecting galleries. The original sea stairs remain in the Vestibules.
 

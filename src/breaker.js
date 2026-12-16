@@ -5,6 +5,46 @@ import {boreHeight} from './motion.js'
 const {min,max,hypot,sin,cos,exp,abs,round}=Math
 const ramp=x=>{x=min(1,max(0,x));return x*x*(3-2*x)}
 const quiet=[0,0,0,0]
+// The moving lip in the shallow-water grid lasts only a fraction of a
+// second. The water behind it keeps moving through the open doors.
+// Velocities here are metres per second, added before stone collision.
+// The middle stream outruns a crawl. Beside the piers it can be escaped.
+export function floodPull(room,t,p,depth){
+ if(depth<=.15||t<86||t>=139||room.kind==='nest'||room.kind==='lake'||room.kind==='coral'||
+    (sheltered(room.kind)&&room.kind!=='meeting'&&room.kind!=='bed'))return null
+ const x=p.x-room.x*48,z=p.z-room.z*48
+ const load=ramp((depth-.15)/.87)
+ const channel=d=>1-ramp((abs(d)-4)/11)
+ const pulse=(a,b,c,d)=>ramp((t-a)/(b-a))*ramp((d-t)/(d-c))
+ // Wind-driven cross current. It can take a wader off course before
+ // there is enough water to swim. The foreground crest is still local.
+ const west=pulse(86.2,91,93,98)*1.63
+ const clash=room.kind==='meeting'?pulse(105,109,110,114):0
+ const arrival=108.5+(24+z)/8.65
+ const rush=ramp((t-arrival+.25)/1.45)*ramp((120-t)/2.8)
+ const back=pulse(122,124.4,132,139)
+ if(!(west||rush||back||clash))return null
+ const strength=room.kind==='bed'?.46:1
+ const along=5.7*rush-4.9*back
+ const draw=abs(along)
+ const sideways=west*channel(z)-clash*2.8
+ if(room.kind==='moon')return {x:load*(-along-sideways)*channel(z),z:0}
+ const scale=load*strength
+ return {x:scale*(sideways-clampSide(x)*draw*channel(x)*.41),
+    z:scale*(along*channel(x)+clash*.71*sin(x*.4+t))}
+}
+function clampSide(x){return Math.sign(x)*ramp((abs(x)-1)/6)}
+
+// A repeatable encounter even when entering the hall mid-flood or
+// scrubbing the chart. He leaves the plinth, is swept south, then
+// vanishes through the northern door as the current reverses.
+export function visitorFlood(t){
+ if(!(t>=106.5&&t<144))return null
+ const cross=ramp((t-106.5)/5.5),rush=ramp((t-111)/6.7)
+ const ebb=ramp((t-122)/12)
+ return {x:-6.4*cross+1.46*sin(6*rush),z:19.3*rush-47*ebb,
+   turn:cross*1.4-3.1*ebb,hidden:t>=132}
+}
 export function arrivalFront(h,t){
  if(!h||sheltered(h.kind)||['coral','lake','nest'].includes(h.kind))return quiet
  const packet=(x,z,start,speed,end,power)=>[h.kind==='moon'?-1:x,h.kind==='moon'?0:z,(t-start)*speed,power*ramp((t-start+1)/1.6)*ramp((end-t)/2.4)]

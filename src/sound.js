@@ -9,6 +9,7 @@ import {contactSample,contactVoice} from './contacts.js'
 import {cycleOfCalls,billTaps} from './seabirds.js'
 import {perchedAt} from './sparrows.js'
 import {span,sheltered} from './atlas.js'
+import {secondsAt} from './almanac.js'
 // Integrate the short-lived impact field rather than starting a new
 // audio voice for every bead. A hard rebound off the nearest pier can
 // dominate a distant, wider wall. The echo follows the whole hall.
@@ -189,7 +190,8 @@ export function ambience(){
    // the cornices only the wind and the lowest notes carry.
    const height=Math.max(0,y-surface-1.5)
    const distance=1/(1+.123*height)
-   const power=still?.14:sheltered(kind)?.26:kind==='nest'?.47:.81
+   const exposed=!sheltered(kind)||kind==='bed'||kind==='meeting'
+   const power=still?.14:sheltered(kind)&&w.height<0?.26:kind==='nest'?.47:.81
    const hush=below?.18:1-.71*cloud
    const pulse=.51+.27*Math.sin(1.4*t)+.16*Math.cos(1.95*t+.26)
    const front=arrivalFront(h,phase)
@@ -218,8 +220,16 @@ export function ambience(){
    const impact=local?local.air:frontAt(front,eye.x,eye.z,w.height).foam
    const side=local?(local.z*Math.sin(yaw)-local.x*Math.cos(yaw))/Math.max(.35,Math.hypot(local.x,local.z)):
        front[1]*Math.sin(yaw)-front[0]*Math.cos(yaw)
-   const warning=kind==='lantern'&&phase>=98&&phase<114?Math.sin(Math.PI*(phase-98)/16):0
-   boom(below?68:122+75*w.surge,(below?.53:1)*power*(.46+.54*distance)*(.245+.29*warning+.28*w.surge+.052*Math.cos(t)+.32*impact),-.16+.45*side*impact)
+   // A low, intermittent blow through the northern doors becomes a
+   // sustained roar. The pressure breaks, then returns on the ebb.
+   const before=secondsAt(108)-secondsAt(phase)
+   const warning=exposed&&kind!=='nest'&&kind!=='coral'&&kind!=='lake'?
+      Math.max(0,Math.min(1,1-before/75,(before+14)/9)):0
+   const thud=.22+.78*Math.pow(.5+.5*Math.cos(1.8*t),7)
+   const retreat=exposed&&!still&&w.height>.25&&phase>122&&phase<139?Math.sin(Math.PI*(phase-122)/17):0
+   const roar=.245+.78*warning*(thud+.54*warning)+.28*w.surge+.052*Math.cos(t)+.32*impact+.34*retreat
+   boom(below?68:122+75*w.surge,(below?.53:1)*power*(.46+.54*distance)*roar,
+      Math.max(-1,Math.min(1,-.16+.45*side*impact+.62*warning*Math.sin(yaw))))
    surf(370+550*pulse+1810*w.surge,power*(.18+.82*distance)*(.052+pulse*.108+.125*w.surge+.21*impact)*hush,.37+.46*side*impact)
    const gust=kind==='nest'?Math.min(1,Math.max(0,(-w.height-5)/3))*Math.min(1,Math.max(0,-y/6)):0
    // The rising westerly is audible just before the view opens.

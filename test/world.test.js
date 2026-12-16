@@ -193,7 +193,7 @@ test('the eight Minotaurs keep their places through the first and second doorway
 test('a threshold has one waterline right up to each jamb, even by the lake and coral',()=>{
   const rooms=[...atlas,hall(16,0),hall(23,0)]
   for(const h of rooms)for(let i=0;i<=cycle;i+=2){
-    if(sheltered(h.kind))assert.ok(tide(i,h.kind).height<-.4,h.name)
+    if(sheltered(h.kind)&&(!['bed','meeting'].includes(h.kind)||i<104||i>=143))assert.ok(tide(i,h.kind).height<-.4,h.name)
     for(const [a,b] of [[0,1],[0,-1],[1,0],[-1,0]]){
       const next=hall(h.x+a,h.z+b)
       for(const edge of [-6.52,0,6.52]){
@@ -213,7 +213,11 @@ test('water does not bleed diagonally through the masonry or drain the hive ledg
  }
  for(const [id,x,z] of [[9,5.47,-19.83],[13,7,0],[5,-10.04,17.66]]){
    const h=atlas[id]
-   assert.ok(localTide(121,h,{x:h.x*span+x,z:h.z*span+z}).height<0)
+   const point={x:h.x*span+x,z:h.z*span+z}
+   assert.ok(localTide(98,h,point).height<0)
+   const peak=localTide(121,h,point).height
+   if(id===9)assert.ok(peak<0)
+   else assert.ok(Math.abs(peak-(id===13?16.25:3.65))<1e-6)
  }
 })
 
@@ -1530,12 +1534,25 @@ test('a rising wave carries a resting swimmer without turning the drift into a c
    }
    assert.ok(swept>.9&&walker.knock.stagger===0)
    const drift=run(dt,{phase:115}).z+.6
-   assert.ok(drift>.4&&drift<1.3,'current carried swimmer '+drift)
-   if(previous)assert.ok(Math.abs(previous-drift)<.035)
+   assert.ok(drift>10&&drift<23,'current carried swimmer '+drift)
+   if(previous)assert.ok(Math.abs(previous-drift)<.15)
    previous=drift
  }
 })
 
+test('the flood current carries an idle swimmer through a door and the ebb takes them back',async()=>{
+ const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
+ const h=atlas[0],dt=1/30
+ const run=walkFrom(space,walker,h,.2,-.6,0,109,dt)
+ const offset=()=>walker.foot.z-h.z*span
+ for(let i=1;i<=11*30;i++)run(dt,{phase:109+i*dt})
+ assert.ok(offset()>24,'failed to cross the southern door at '+offset())
+ assert.ok(walker.swim&&walker.treading)
+ const before=offset()
+ for(let i=1;i<=15*30;i++)run(dt,{phase:122+i*dt})
+ assert.ok(offset()<0&&before-offset()>30,'failed to return on the ebb at '+offset())
+ assert.ok(walker.treading)
+})
 test('the swimmer only changes to freestyle with Shift and a movement input',async()=>{
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  for(const fps of [20,60,120]){

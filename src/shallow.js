@@ -1,7 +1,7 @@
 // Numerical core shared by live playback and the seek worker. Keep
 // this function self-contained so the offline file needs no imports
 // inside the worker, which cannot see the document's import map.
-export function shallow({width,size,dt,intervals,levels,eastOnly},checkpoint){
+export function shallow({width,size,dt,intervals,levels,eastOnly,confluence,highSill},checkpoint){
  const {sin,cos,exp,min,max,abs,floor}=Math
  const radius=width/2,dx=width/size,n=size*size
  const coord=i=>(i+.5)*dx-radius
@@ -16,14 +16,17 @@ export function shallow({width,size,dt,intervals,levels,eastOnly},checkpoint){
  }
  function inlet(t,side,lateral){
   const q=lateral,west=side===0,east=side===1,north=side===2
-  const power=west?1.19:east?.46:north?2.27:0
-  const start=west?84:east?54:108.5
-  const speed=west?5.84:east?4.54:8.65
+  // In the meeting hall the swell from the south-west runs into the
+  // northern wave. Water comes back across the sill after the crest.
+  const power=west?1.19:east?.46:north?2.27:1.35
+  const start=west?84:east?54:north?108.5:107.5
+  const speed=west?5.84:east?4.54:north?8.65:6.45
   const d=(t-start)*speed+(radius-24)-dx*.5
   const shape=d+.33*sin(q*.82+.17*d)+.17*cos(q*1.58-.23*d)
   const teeth=1+.09*sin(1.43*q+.31*d)+.064*cos(3.17*q-.12*d)
   const train=west?ease((t-85)/5)*ease((112-t)/7):north?ease((t-109)/3)*ease((132-t)/9):0
   let head=power*pulse(shape)*teeth
+  if(side===3)head+=1.82*pulse(shape-15*speed)
   if(east)head+=.225*ease(d/2)*ease((65-t)/6)
   if(train){
      const wave=(t-start)*speed
@@ -209,7 +212,8 @@ export function shallow({width,size,dt,intervals,levels,eastOnly},checkpoint){
     for(let j=0;j<count;j++)if(pool[banks[j]]>max(.004,sill[banks[j]]/18))solid[banks[j]]=0
     // Prescribe incoming characteristics outside each doorway, absorbing
     // outgoing waves in the apron so they never wrap at an atlas seam.
-    for(let s=0;s<3;s++){
+    for(let s=0;s<(confluence?4:3);s++){
+       if(highSill&&s<2)continue
        if(t<76?s!==1:s===1)continue
        if(s===2&&t<107)continue
        // The moonlit hall has only one open door. It receives the

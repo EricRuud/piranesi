@@ -12,7 +12,7 @@ import {
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
-import {arrivalFront,frontAt,swell,current,pressure,waveImpact} from './breaker.js'
+import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,visitorFlood} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving,seaStairs} from './lower.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
@@ -239,8 +239,8 @@ export function expedition(scene,heads,space,pack){
     if(e.approach)return 'approaching'
     if(e.mantle)return 'vault'
     if(room.kind==='journals'&&hypot(l.x-19.8,l.z+19.84)<4.6&&foot.y<6.2)return 'books'
-    if(room.kind==='bed'&&hypot(l.x+9,l.z-16)<2.34&&foot.y<1)return 'home'
-    if(room.kind==='meeting'&&hypot(l.x-visitor.x,l.z)<2.65&&foot.y<1)return 'talk'
+    if(room.kind==='bed'&&!e.swim&&hypot(l.x+9,l.z-16)<2.34&&foot.y<1)return 'home'
+    if(room.kind==='meeting'&&!visitorFlood(previousPhase)&&hypot(l.x-visitor.x,l.z)<2.65&&foot.y<1)return 'talk'
     if(room.kind==='rooks'&&hypot(l.x-rooks.x,l.z-rooks.z)<3.2&&foot.y<1)return 'chalk'
     if(room.kind==='beach'&&hypot(l.x-beach.x,l.z-beach.z)<4.91&&foot.y<2)return 'pebbles'
     if(room.kind==='meeting'&&abs(l.x-9)<2.73&&abs(l.z)<2.73&&foot.y<1.1)return 'step'
@@ -612,14 +612,14 @@ export function expedition(scene,heads,space,pack){
        else if(back<=end)Object.assign(l,point(r,max(-rear,min(u,d-step)),v))
        else Object.assign(l,point(r,u,Math.sign(s||1)*min(edge,max(abs(v),abs(s)+step))))
     }
-    if(room.kind==='meeting'&&foot.y<1.1){
+    if(room.kind==='meeting'&&!visitorFlood(previousPhase)&&foot.y<1.1){
        const d=hypot(l.x-visitor.x,l.z)
        if(d<.79){l.x=visitor.x+.79*(l.x-visitor.x)/(d||1);l.z*=.79/(d||1)}
     }
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,dive=false,surface=false,time=0}){
     const ringsBefore=waterStep
-    const advancing=phase>previousPhase&&phase-previousPhase<.25
+    const advancing=phase>previousPhase&&phase-previousPhase<=dt+.001
     previousPhase=phase
     treadFloor=null
     const startY=foot.y
@@ -1014,9 +1014,11 @@ export function expedition(scene,heads,space,pack){
        const incoming=e.swim&&arrivalFront(room,phase)
        const flow=e.swim&&space?.flood?.(phase)
        const drift=incoming&&(flow||incoming[3])?current(incoming,foot,w.height,flow):null
-       const washX=(drift?.x||0)+knock.sweep*knock.x
+       const pull=advancing&&!e.jump&&!w.sea&&floodPull(room,phase,foot,
+          w.height+(water?.sample(foot.x,foot.z).rise||0)-foot.y)
+       const washX=(drift?.x||0)+knock.sweep*knock.x+(pull?.x||0)
        const channel=e.swim&&w.currentZ?w.currentZ*ease((foot.y+13)/5):0
-       const washZ=(drift?.z||0)+knock.sweep*knock.z+channel
+       const washZ=(drift?.z||0)+knock.sweep*knock.z+channel+(pull?.z||0)
        const ux=vx+washX,uz=vz+washZ
        foot.x+=ux*dt;foot.z+=uz*dt
        if(decks.length){
@@ -1436,15 +1438,22 @@ export function expedition(scene,heads,space,pack){
     }
     boom+=.91*study
     offset-=1.11*study
+    const swept=room.kind==='meeting'?visitorFlood(phase):null
+    guide.root.visible=visible&&e.active&&room.kind==='meeting'&&!swept?.hidden
     if(guide.root.visible){
        const g=guide.root.position
+       g.set(room.x*span+visitor.x+(swept?.x||0),0,room.z*span+(swept?.z||0))
+       const level=swept?localTide(phase,room,g).height+.68*(space?.flood?.(phase)?.sample(g.x,g.z).rise||0):0
+       g.y=max(0,level-draft)
        const dir=atan2(foot.x-g.x,foot.z-g.z)
        const intensity=e.topic?1:clamp((8-hypot(foot.x-g.x,foot.z-g.z))/6,0,1)
-       guide.root.rotation.y=-PI/2
+       guide.root.rotation.y=-PI/2+(swept?.turn||0)
        const glance=target(-PI/2,dir,intensity)+PI/2
        const reply=e.topic&&e.reply?.(t)
        uniforms.expression.value.set(reply?.jaw||0,reply?.brow||0)
-       guide.pose({time:t,reading:1-ease(intensity),speak:reply?.weight||0,turn:clamp(glance,-1.13,1.13)})
+       guide.pose({time:t,reading:swept?0:1-ease(intensity),speak:reply?.weight||0,
+          turn:swept?0:clamp(glance,-1.13,1.13),stride:t*3.71,speed:swept?1.36:0,
+          wade:ease(level/draft),swim:ease((level-.7)/.55),swimPace:.72})
        if(e.topic){
          // Frame the reply at eye level. Stay on the walker's side
          // of the plinth even if the approach was along its edge.

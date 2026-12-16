@@ -1,5 +1,6 @@
 import {bindAlbum} from './excursions.js'
 import {cadence,frameMeter,fullPixels} from './pacing.js'
+import {advanceTide,forecast,remaining} from './almanac.js'
 import {dial} from './grand.js'
 import {westFrame,westDuration,cuts} from './westward.js'
 import {provisions,refuge} from './provisions.js'
@@ -25,7 +26,7 @@ import {folio} from './folio.js'
 import {walk,chapter,focus,length as walkDuration} from './walk.js'
 import {ambience} from './sound.js'
 import * as T from '../vendor/three.module.min.js'
-import {at,hall,atlas,cycle,span,tide,localTide,sideStair,throughArch} from './atlas.js'
+import {at,hall,atlas,span,tide,localTide,sideStair,throughArch} from './atlas.js'
 import {world} from './house.js'
 import {life} from './life.js'
 import {lightField,setupLight,uniforms as U} from './light.js'
@@ -195,11 +196,12 @@ function sceneLink(){
  if(name==='Westward'){if(!h)home();toggleTour(true);return}
  if(openPlate(name))return
  if(Object.hasOwn(passages,name))return beginPassage(name)
- const index={EastWash:0,Breaker:0,Blast:0,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,GreatFlood:13,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
-   if(['EastWash','Breaker','Blast'].includes(name)&&paused)$('pause').onclick()
+   if(['EastWash','Breaker','Blast','GreatFlood'].includes(name)&&paused)$('pause').onclick()
+   if(name==='GreatFlood'){phase=102.2;yaw=-.82;onFoot(.2,6.4);pitch=-.124}
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
@@ -492,11 +494,33 @@ function tideChart(){
  $('chartRoom').textContent=h.name
  $('plot').setAttribute('d',local)
  $('reference').setAttribute('d',same?'':reference)
- $('referenceNote').textContent=same?'One cycle takes three minutes.':
-   'The dashed line and tide buttons follow the three-minute cycle in the Ninth Vestibule.'
+ $('referenceNote').textContent=(same?'':'The dashed line follows the Ninth Vestibule. ')+
+   'One Great Flood every 24 minutes. The chart stretches the brief rush of each wave. Heights are estimates above the pavement. Allow more for spray.'
  refresh(chartTide(phase))
 }
+function tideWatch(){
+ const panel=$('tideWatch')
+ const table=book.open&&!$('table').hidden
+ if(!table&&(tour||!walker.active||walker.topic||book.open)){panel.hidden=true;return}
+ const reading=forecast(phase,h,walker.active?walker.foot:p)
+ panel.hidden=table||!reading.visible
+ if(!panel.hidden){
+    panel.dataset.risk=String(reading.danger)
+    $('danger').textContent=reading.title+(paused?' · paused':'')
+    $('countdown').textContent=reading.label
+    $('escapeTide').textContent=reading.advice
+ }
+ if(table){
+    $('timeHeld').textContent=paused?' · paused':''
+    const html=reading.next?reading.list.filter(e=>e.crest>-.01).sort((a,b)=>a.seconds-b.seconds).map(e=>
+       '<div class="'+(e.rank===3?'severe':'')+'"><span>'+e.name+'</span><em>'+
+       e.crest.toFixed(1)+' m</em><b>'+(e.active?'Now':remaining(e.seconds))+'</b></div>').join(''):
+       'No incoming tide reaches this pavement.'
+    if($('tideList').innerHTML!==html)$('tideList').innerHTML=html
+ }
+}
 function refresh(w){
+ tideWatch()
  const dirs=['N','NW','W','SW','S','SE','E','NE']
  $('bearing').textContent=dirs[(Math.round(yaw*4/Math.PI)%8+8)%8]
  const name=plateNames[bookmark]
@@ -833,7 +857,7 @@ async function init(){
    // A cold chart seek can take longer than a breaker to pass. Allow
    // movement and looking around, but start the tide when the wave is ready.
    if(!tour&&!walker.topic&&!paused&&(!book.open||!$('table').hidden)&&
-       space.flood(phase)?.ready!==false)phase=(phase+dt)%cycle
+       space.flood(phase)?.ready!==false)phase=advanceTide(phase,dt)
    space.waterway(walker.active?walker.foot:p,phase)
    const w=tour?visit(dt):update(dt)
    U.lamp.value=+(tour?!!tour.lamp:pack.lit)

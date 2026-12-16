@@ -89,16 +89,33 @@ export function tide(t,kind){
   const rise=(a,b)=>{let u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)}
   const first=rise(32,72),second=rise(83,101),third=rise(108,120)
   const swell=second*(1-rise(104,115))+.94*third*(1-rise(121,136))
-  const h=-1.85+2.08*first+2.65*second+14*third-16.1*rise(122,144)-2.63*rise(144,180)
+  // Water withdraws between the eastern and western arrivals. A gentle
+  // tide follows the long ebb before the next day's eastern wash.
+  const ebb=1.92*(rise(75,79)-rise(79,83))
+  const minor=.805*(rise(155,162)-rise(162,171))-1.68*(rise(149,154)-rise(154,161))
+  const wind=-1.85+2.08*first+2.65*second+14*third-16.1*rise(122,144)-2.63*rise(144,180)
+  const h=wind-ebb+minor
   if(kind==='nest'){
     // The wind exposes the lower pavement before the albatross arrives.
     // Keep the receding and returning halves joined across midnight.
     const retreat=1.-rise(22,56)+rise(146,180)
-    const level=.048-.11*Math.log1p(Math.exp((.048-h)/.11))-6.48*retreat
-    return {height:level,name:level<=-8?'Lowest tide':h>0?'Shallow wash':t<32?'Low tide':t<72?'Eastern tide':'Ebb tide',surge:0}
+    const level=.048-.11*Math.log1p(Math.exp((.048-wind)/.11))-6.48*retreat
+    return {height:level,name:level<=-8?'Lowest tide':wind>0?'Shallow wash':t<32?'Low tide':t<72?'Eastern tide':'Ebb tide',surge:0}
   }
-  if(sheltered(kind))return {height:-2.35+2.61*Math.tanh((h+1.85)/28),name:'Dry hall',surge:0}
-  return {height:h,name:t<32?'Low tide':t<83?'Eastern tide':t<108?'Western tide':t<120?'Northern tide':t<130?'Joined tides':'Ebb tide',surge:swell}
+  if(sheltered(kind)){
+    const dry=-2.35+2.61*Math.tanh((h+1.85)/28)
+    // Ordinary washes cannot reach the bedding or the empty plinth.
+    // The confluence overtops both sills. The northern hall lies higher.
+    if(kind==='bed'||kind==='meeting'){
+       const north=kind==='bed'
+       const fill=north?rise(109,120):rise(104,108)*.16+rise(108,120)*.84
+       const depth=fill*(1-rise(122,143))
+       if(depth>0)return {height:dry+((north?3.65:16.25)-dry)*depth,
+          name:t>=122?'Ebb':t>=120?'Joined tides':'Rising flood',surge:swell*(north?.27:1)}
+    }
+    return {height:dry,name:'Dry hall',surge:0}
+  }
+  return {height:h,name:t<32?'Low tide':t<76?'Eastern tide':t<83?'Ebb tide':t<108?'Western tide':t<120?'Northern tide':t<122?'Joined tides':t>=155&&t<165?'Shallow tide':'Ebb tide',surge:swell}
 }
 
 // There is a single reflecting plane. Only blend its height in the

@@ -12,7 +12,7 @@ import {
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
-import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,visitorFlood} from './breaker.js'
+import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,floodExposure,visitorFlood} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving,seaStairs} from './lower.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
@@ -129,7 +129,7 @@ export function expedition(scene,heads,space,pack){
  const trail=[]
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
- const e={foot,knock,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
+ const e={foot,knock,peril:floodExposure(),steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let restHeight=null,pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
@@ -172,7 +172,7 @@ export function expedition(scene,heads,space,pack){
     treadFloor=null;watchSteps=0
     e.waitingDive=false
     e.active=true;visible=bodyShown=true;enter(h)
-    splash.reset();knock.reset();soaked.reset();player.settle()
+    splash.reset();knock.reset();soaked.reset();player.settle();e.peril.reset()
     transition.reset();contacts.reset()
     previousPhase=phase
     cameraArm.reset();preview.reset();lastLook=null;waveTilt=0;e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
@@ -1275,6 +1275,7 @@ export function expedition(scene,heads,space,pack){
           w=localTide(phase,room,foot)
        }
     }
+    e.peril.update(room,phase,w,e,dt,advancing)
     // Keep the boom independent of the reach of the hands. The acceleration
     // into a jump should not make the lens pump in and out.
     if(!stepped)wetPose=+e.swim

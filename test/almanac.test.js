@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {atlas,cycle,tide,span} from '../src/atlas.js'
 import {period,secondsAt,phaseAt,advanceTide,forecast,remaining} from '../src/almanac.js'
-import {floodPull,visitorFlood} from '../src/breaker.js'
+import {floodPull,visitorFlood,floodExposure,floodLimit} from '../src/breaker.js'
 import {active} from '../src/basin.js'
 
 const here=(room,y=0)=>({x:room.x*span,z:room.z*span,y})
@@ -63,6 +63,33 @@ test('water tugs at the knees, runs hardest in the open, and reverses on the ebb
  assert.ok(floodPull(room,128,p,1.2).z< -4)
  assert.equal(floodPull(room,115,{...p,x:p.x+17},1.2).z,0)
  assert.equal(floodPull(atlas[17],115,here(atlas[17]),1.2),null)
+})
+test('only swimming in a running Great Flood spends strength, including across doors',()=>{
+ const bed=atlas[5],hall=atlas[0],water={height:3.5},swimmer={swim:true}
+ for(const fps of [15,30,60,120]){
+   const p=floodExposure()
+   const swim=(room,phase,seconds,body=swimmer,running=true)=>{
+      for(let i=0;i<seconds*fps;i++)p.update(room,phase,water,body,1/fps,running)
+   }
+   swim(hall,98,16)
+   swim(hall,119,14,swimmer,false)
+   for(const room of [...atlas.filter(h=>['court','coral','nest','lake'].includes(h.kind)),{kind:'lantern'}])
+      swim(room,119,15)
+   assert.equal(p.origin,null)
+   swim(bed,117,5)
+   swim(hall,119,1,{swim:true,grip:{}})
+   assert.ok(Math.abs(p.remaining-(floodLimit-1))<1e-6)
+   swim(hall,120,10)
+   assert.equal(p.origin,bed)
+   assert.ok(p.remaining>0)
+   swim(hall,121,1)
+   assert.equal(p.remaining,0)
+   p.reset()
+   swim(hall,124,4)
+   swim(hall,125,2,{swim:false})
+   assert.equal(p.remaining,floodLimit)
+   assert.equal(p.origin,null)
+ }
 })
 test('the visitor leaves the plinth during the conjunction and returns after the flood',()=>{
  const hall=atlas[13]

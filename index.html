@@ -9,7 +9,6 @@
 </head>
 <body>
 <canvas id="world" aria-label="Explore the House. Drag to look around, walk with WASD, hold E to grapple and climb, Q to centre the view, and F to interact."></canvas>
-<div id="undertow" hidden aria-hidden="true"></div>
 <div id="hud">
 <header>
   <div class="insignia">
@@ -29,11 +28,8 @@
   <span class="caps" id="danger"></span>
   <strong id="countdown"></strong>
   <span id="birdSign" aria-live="polite"></span>
-  <div id="strength" hidden>
-    <span id="strengthTime"></span>
-    <div><i id="reserve"></i></div>
-  </div>
   <span id="escapeTide"></span>
+  <button id="traceBack" hidden>Show the way back</button>
 </div>
 <button id="objective" hidden title="Open this page in the atlas">
   <svg id="arrow" viewBox="-20 -20 40 40" aria-hidden="true">
@@ -72,16 +68,6 @@
   </button>
   <button id="grapple" aria-label="Hold to grapple and climb">Climb</button><button id="sprint" aria-label="Hold to run or swim freestyle">⇧</button><button id="surface" aria-label="Swim up">↑</button><button id="down" aria-label="Descend">↓</button><button id="up">↑</button><div id="stick"><i></i></div></div>
 </div>
-<dialog id="lost" aria-labelledby="lostTitle" aria-describedby="lastEntry">
-  <div class="caps">The Great Flood</div>
-  <h2 id="lostTitle">The Tide took me</h2>
-  <p id="lastEntry"></p>
-  <p class="small">Climb before the water reaches you. If you fall in, swim to a column and hold the climb control.</p>
-  <div class="row">
-    <button class="action" id="retryFlood" autofocus>Retry from the warning</button>
-    <button class="action" id="wakeAfter">Wake at the bed after the ebb</button>
-  </div>
-</dialog>
 <dialog id="book">
   <button class="close" aria-label="Close">×</button>
   <section id="papers" hidden aria-label="Notebooks">
@@ -193,7 +179,7 @@
     <p class="small">Field notes from this walk and earlier visits on this browser. The stairs and these entries are imagined additions to the House.</p>
     <div id="journey"></div></details>
     <details><summary>Swimming with the tides</summary>
-    <p>You have twelve seconds of strength in the Great Flood. The current can carry you through an arch. Swim across it to a column and hold E or Climb. A firm hold restores strength. If the Tide takes you, retry the warning or wake at the bed after the ebb. Your discoveries remain.</p>
+    <p>The Great Flood can carry you through a succession of doors. The ebb runs farther than the first wave. Swim across the current and hold E or Climb to catch a column. When the water subsides, choose Show the way back for directions to the hall you left.</p>
     <p>Watch the birds. A few skimming low announce a wash. A swift flight up through the arches warns of the western breaker. Whole flocks spiralling to the galleries mean the Great Flood is coming. Their movements are described beside the countdown.</p>
     <p>Check the Table of Tides with T. The time beside a tide counts down to its arrival. The height is an estimate above the pavement. A wash covers your feet. A western breaker can knock you down. The Great Flood reaches the sleeping place and the empty plinth.</p>
     <p>Climb a banded column before the northern wave. Aim for the upper gallery. A handhold keeps you in place even when a wave passes overhead. If swept away, swim sideways toward the piers. Hold Shift or ⇧ to swim faster. The water pulls back through the doors on the ebb.</p>

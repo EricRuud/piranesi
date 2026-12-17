@@ -420,3 +420,16 @@ test('a falling shoulder clears the capital before returning under the arch',()=
     assert.ok(Math.abs(old.x)>10.44)
  }
 })
+
+test('the ebb frames the next arch only while drifting with an untouched camera',async()=>{
+ const {traversal}=await import('../src/traversal.js')
+ const walker={sweptFrom:{},swim:1,foot:{z:0},tick(dt){this.foot.z-=8*dt}}
+ const path=traversal(walker)
+ const input={forward:0,right:0,phase:126,yaw:-.82,pitch:-.38}
+ const row=path.move(.05,{...input,forward:1})
+ assert.equal(row.yaw,input.yaw)
+ const drift=path.move(.05,input)
+ assert.ok(drift.yaw>input.yaw&&drift.pitch>input.pitch)
+ path.cancelLook()
+ assert.equal(path.move(.05,input).yaw,input.yaw)
+})

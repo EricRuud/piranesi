@@ -116,9 +116,7 @@ Open [the empty plinth before the flood](http://127.0.0.1:3000/#GreatFlood) for 
 
 Starting at the bed, expect the first Great Flood after about four minutes of play. It returns every 13 minutes and 30 seconds. Watch for low flights before a wash, birds racing up through the arches before a breaker, and flocks spiralling to the galleries before a Great Flood. The countdown describes what the birds are doing in case you miss them. Ordinary washes and the western breaker give way to a much stronger northern wave. Listen for the low blows through the walls. The countdown changes as you climb. The upper galleries stay above the flood. Even the sleeping hall and the empty plinth take water at the conjunction.
 
-The current can take your feet out from under you and carry you through a doorway. Once you are swimming in the Great Flood you have **12 seconds of strength**. Swim across the stream toward the piers, where it weakens. Hold **E** or **Climb** at a banded column or a carving. A grip or firm footing restores strength. Beware the pull in the opposite direction as the water drains.
-
-If the Tide takes you, retry from the warning in the hall where you first lost strength, or wake at the bed after the ebb. You keep your discoveries. Ordinary swimming and dives in the lower courts have no time limit.
+The flood can carry you through several halls. The first wave rushes south. The ebb pulls you much farther north. Swim across the stream toward the piers, where it weakens. Hold **E** or **Climb** to catch a banded column or a carving. If you let the water take you, you can explore the place where it leaves you. **Show the way back** sets the compass for the hall you left. The notebook keeps track of the doors you crossed.
 
 ## A first visit
 

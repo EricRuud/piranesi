@@ -271,7 +271,8 @@ test('follow the needle on foot from the bed to the last clue through a full tid
  const scene=new T.Scene(),space=world(scene),walker=expedition(scene,await faces(),space)
  const path=traversal(walker),nav=directions(),seen=walker.visited
  const dt=1/24
- let [x,y,z,pitch,yaw]=bedside,h=atlas[5],doors=0
+ let [x,y,z,pitch,yaw]=bedside,h=atlas[5]
+ const doors=[]
  space.enter(h)
  walker.start(h,x,z,yaw,y,73)
  const stops=['talk','chalk','pebbles','talk']
@@ -296,12 +297,15 @@ test('follow the needle on foot from the bed to the last clue through a full tid
     const forward=+(!climb&&!step.stop&&Math.abs(delta)<.78)
     const time=(i+1)*dt
     const f=path.move(dt,{time,phase:(73+time)%cycle,yaw:yaw+turn,pitch,forward,right:0,sprint:true,
-       look:!!turn,grapple:climb,collision:space.collide,change(next){doors++;space.enter(next);h=next}})
+       look:!!turn,grapple:climb,collision:space.collide,change(next){doors.push(next);space.enter(next);h=next}})
     yaw=f.yaw;pitch=f.pitch
  }
  assert.deepEqual(stops,[])
  assert.ok(seen.has('hive'))
- assert.equal(doors,25)
+ // The ebb now pulls this swimmer past the hive and through the
+ // northern door. The needle must turn back for the final climb.
+ assert.equal(doors.length,27)
+ assert.deepEqual(doors.slice(-3).map(h=>h.name),['Ninth Vestibule','The Stair of Shells','Ninth Vestibule'])
 })
 
 test('running through the north door of the Twentieth Hall leads into a climbable heap',async()=>{

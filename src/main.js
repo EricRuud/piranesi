@@ -1,7 +1,6 @@
 import {bindAlbum} from './excursions.js'
 import {cadence,frameMeter,fullPixels} from './pacing.js'
 import {advanceTide,forecast,period,remaining} from './almanac.js'
-import {floodLimit} from './breaker.js'
 import {dial} from './grand.js'
 import {westFrame,westDuration,cuts} from './westward.js'
 import {provisions,refuge} from './provisions.js'
@@ -34,7 +33,7 @@ import {lightField,setupLight,uniforms as U} from './light.js'
 import {loadStone,replacements} from './load.js'
 import {sea} from './sea.js'
 
-const $=id=>document.getElementById(id),canvas=$('world'),book=$('book'),lost=$('lost')
+const $=id=>document.getElementById(id),canvas=$('world'),book=$('book')
 const reader=manuscripts(),notes=notebook(),pack=provisions()
 const key=controlsState(),cam=new T.PerspectiveCamera(67,1,.065,245),scene=new T.Scene()
 const p=cam.position,previous=new T.Vector3(),stick=key.stick
@@ -192,10 +191,6 @@ function beginPassage(name){
  $('passage').value=name
  $('passageNote').textContent=passages[name].note
 }
-function floodLanding(){
- phase=102.2
- yaw=-.82;onFoot(.2,6.4);pitch=-.124
-}
 function sceneLink(){
  const name=window.location?.hash.slice(1)
  if(name==='Westward'){if(!h)home();toggleTour(true);return}
@@ -206,7 +201,7 @@ function sceneLink(){
    walking=true;phase=14
    travel(atlas[index[name]])
    if(['EastWash','Breaker','Blast','GreatFlood'].includes(name)&&paused)$('pause').onclick()
-   if(name==='GreatFlood')floodLanding()
+   if(name==='GreatFlood'){phase=102.2;yaw=-.82;onFoot(.2,6.4);pitch=-.124}
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
@@ -503,58 +498,31 @@ function tideChart(){
    'One Great Flood every '+Math.floor(period/60)+' min '+period%60+' sec. The chart stretches the brief rush of each wave. Heights are estimates above the pavement. Allow more for spray.'
  refresh(chartTide(phase))
 }
-function takenByTide(){
- const from=walker.peril.origin
- const name=room=>room.name.split(' · ')[0]
- key.clear()
- $('lastEntry').textContent=from===h?
-    'In the '+name(h)+' I swam until my strength failed. The water closed over my head.':
-    'The current swept me from the '+name(from)+' into the '+name(h)+'. I could no longer keep my head above water.'
- lost.showModal()
- audio?.enable(false)
-}
-function closeLoss(){
- lost.close()
- key.clear()
- $('undertow').hidden=true
- if($('sound').getAttribute('aria-pressed')==='true')audio?.enable(true)
-}
-function recover(retry){
- const origin=walker.peril.origin
- closeLoss()
- phase=retry?102.2:144
- if(!retry||origin.kind==='bed')home()
- else{
-    travel(origin)
-    if(origin.kind==='meeting')floodLanding()
- }
- refresh(chartTide(phase))
-}
 function tideWatch(reading){
  const panel=$('tideWatch')
- const peril=walker.peril
- const struggling=walker.active&&!tour&&!!peril.origin&&walker.swim
- $('undertow').hidden=!struggling||book.open||!!walker.topic||$('hud').hidden
- if(struggling){
-    const left=peril.remaining/floodLimit
-    $('undertow').style.opacity=String(.2+.8*(1-left)**2)
-    $('strengthTime').textContent='Strength · '+remaining(peril.remaining)
-    $('reserve').style.transform='scaleX('+left+')'
- }
- $('strength').hidden=!struggling
  const table=book.open&&!$('table').hidden
  if(!table&&(tour||!walker.active||walker.topic||book.open)){panel.hidden=true;return}
  reading??=forecast(phase,h,walker.active?walker.foot:p)
- panel.hidden=table||!reading.visible
- if(!panel.hidden){
+ const from=walker.sweptFrom
+ const distance=from&&crossings(h,from)
+ const ashore=distance>0&&phase>=144&&phase<154
+ panel.hidden=table||!(reading.visible||ashore)
+ $('traceBack').hidden=!ashore
+ $('escapeTide').hidden=ashore
+ if(!panel.hidden&&ashore){
+    panel.dataset.risk='0'
+    $('danger').textContent='After the flood'
+    $('countdown').textContent=distance+(distance===1?' hall away':' halls away')
+    const entry='The Tide carried me here from the '+from.name.split(' · ')[0]+'.'
+    if($('birdSign').textContent!==entry)$('birdSign').textContent=entry
+ }else if(!panel.hidden){
     panel.dataset.risk=String(reading.danger)
     $('danger').textContent=reading.title+(paused?' · paused':'')
     $('countdown').textContent=reading.label
     const caption=reading.sign.caption
     if($('birdSign').textContent!==caption)$('birdSign').textContent=caption
-    const touch=innerWidth<=820||window.matchMedia?.('(pointer:coarse)').matches
-    const escape=(reading.retreat?'Backwash · ':'')+'Swim to stone · Hold '+(touch?'Climb':'E')
-    $('escapeTide').textContent=struggling?escape:reading.advice
+    $('escapeTide').textContent=distance&&walker.swim?
+       (reading.retreat?'Backwash':'Swept away')+' · '+distance+(distance===1?' hall':' halls')+' from where I started. Swim across the current.':reading.advice
  }
  if(table){
     $('timeHeld').textContent=paused?' · paused':''
@@ -700,7 +668,6 @@ function controls(){
     key.button($(id),code,endTour)
  }
  window.onkeydown=e=>{
-   if(lost.open)return
    if(e.ctrlKey||e.metaKey||e.altKey)return
    if(book.open&&!$('papers').hidden){
      if(e.code==='Escape'||(e.code==='KeyJ'&&e.target!==$('findLeaf')&&!e.repeat)){
@@ -842,9 +809,15 @@ function controls(){
  $('winter').onclick=()=>setWinter(!winter)
  $('evening').onclick=()=>setEvening(U.sun.value.y>.5)
  $('sound').onclick=toggleSound
- $('retryFlood').onclick=()=>recover(true)
- $('wakeAfter').onclick=()=>recover(false)
- lost.oncancel=e=>e.preventDefault()
+ $('traceBack').onclick=()=>{
+    const dest=walker.sweptFrom
+    if(!dest)return
+    mark={dest,title:dest.name}
+    tracking=true
+    walker.sweptFrom=null
+    $('tideWatch').hidden=true
+    route()
+ }
 }
 let audio
 function toggleSound(){
@@ -865,7 +838,6 @@ async function init(){
  window.onresize=resize;resize();controls()
  sceneLink()
  window.onhashchange=()=>{
-   if(lost.open)closeLoss()
    releaseView()
    hideSpeech()
    if(book.open)book.close()
@@ -896,7 +868,6 @@ async function init(){
    // The first RAF timestamp can predate startup when the loader finishes
    // mid-frame. Never integrate the camera or the walker backwards.
    const elapsed=now-last,dt=clamp(elapsed*.001,0,.08);last=Math.max(last,now)
-   if(lost.open){requestAnimationFrame(render);return}
    if(still){
      if(still.dirty){water.draw(lastWater,h);still.dirty=false}
      requestAnimationFrame(render)
@@ -944,7 +915,6 @@ async function init(){
       space.prepare(next,parallel?prime:null)
    }
    if(frame++%5===0)refresh(w,reading)
-   if(walker.active&&!tour&&!book.open&&walker.peril.remaining===0)takenByTide()
    meter?.end(elapsed)
    requestAnimationFrame(render)
  }

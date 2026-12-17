@@ -5,8 +5,10 @@ import {cycle,localTide} from './atlas.js'
 // crosses the room. Use the same mapping in both directions for forecasts.
 // A new walk starts at division 73, four minutes before the first flood.
 // Keep the warning walk (102.2) and the duration of the crest intact.
+// Give the draining halls ten more seconds of outflow, borrowed from
+// the calm before the shallow tide. The next flood still arrives on time.
 const marks=[[0,0],[53,158],[73,178],[75,188],[83,298],[101,316],
- [103,413],[120,430],[122,440],[144,462],[154,480],[158,612],
+ [103,413],[120,430],[122,440],[127,445],[138,466],[144,472],[154,490],[158,612],
  [162,650],[165,666],[cycle,810]]
 export const period=marks.at(-1)[1]
 function convert(value,i){

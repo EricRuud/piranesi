@@ -89,23 +89,13 @@ p,dl{line-height:1.45;margin:13px 0}
 #tideWatch strong{display:block;font:italic 21px/1.35 var(--french);font-variant-numeric:tabular-nums}
 #birdSign{display:block;max-width:15em;line-height:1.24;margin:3px 0 5px;font-style:italic}
 #escapeTide{display:block;padding-top:4px;border-top:1px solid #8e7b6266}
+#traceBack{display:block;width:100%;border-top:1px solid var(--line);padding:8px 0 4px;color:var(--red);text-align:left}
+#traceBack::after{content:' →'}
 #tideWatch[data-risk="3"] #escapeTide{border-color:#ffe0ac70}
 #tideWatch[data-risk="2"]{border-left:5px solid var(--red)}
 #tideWatch[data-risk="3"]{background:#6a251a;color:var(--paper);border-color:#f4d5a1}
 #tideWatch[data-risk="3"] .caps{color:#ffe0ac}
 #tideWatch[data-risk="0"] .caps{color:#244d46}
-#undertow{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 49%,transparent 14%,#08222c99 54%,#061521 91%)}
-#strength{font-variant-numeric:tabular-nums;font-weight:bold}
-#strength div{height:5px;margin:5px 0 8px;background:#270f0a8c}
-#reserve{display:block;height:100%;background:#ffe0ac;transform-origin:left}
-#lost{width:min(94vw,510px)}
-#lost::backdrop{background:#021623d9}
-body:has(#lost[open]) #hud{visibility:hidden}
-#lost h2{font-style:italic}
-#lost .row{flex-wrap:wrap;gap:8px}
-#lost button{width:100%}
-#retryFlood{background:var(--black);color:var(--paper)}
-#retryFlood:is(:hover,:focus-visible){background:var(--red);outline-color:var(--paper)}
 @media(max-width:680px),(max-height:520px){
  #tideWatch{top:calc(4vh + 57px);font-size:13px;padding:6px 8px;max-width:calc(47vw - var(--pad))}
  #tideWatch strong{font-size:16px}

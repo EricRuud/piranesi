@@ -76,7 +76,17 @@ export function traversal(walker){
    // A short leap from a backward glance can end before the view
    // has finished turning. The first stride still follows the arch.
    const along=landing?.arch&&forward>0&&abs(input.right)<.1
+   const drifting=walker.sweptFrom&&walker.swim&&!manual&&!landing&&!grapple&&!catching&&
+      input.phase>=122&&input.phase<139&&abs(forward)+abs(input.right)<.05
+   const beforeZ=drifting&&walker.foot.z
    const water=walker.tick(dt,{...input,forward,yaw:along?landing.yaw+landing.delta:yaw})
+   // Let a stationary swimmer see the doors coming on the ebb. Keep a
+   // manual orbit and never turn a player who is swimming across it.
+   if(drifting&&walker.swim&&beforeZ-walker.foot.z>dt*2&&abs(turn(yaw))<1.4){
+      const k=1-Math.exp(-1.32*dt)
+      yaw+=k*turn(-yaw)
+      pitch+=k*(-.075-pitch)
+   }
    if(walker.arc&&!look)yaw+=walker.arc
    if(falling&&walker.velocity>0&&walker.jump)buffer=.52
    if(approach?.cancelled||mantle?.r?.rail?.arch&&grapple&&!walker.mantle)cancelled=true

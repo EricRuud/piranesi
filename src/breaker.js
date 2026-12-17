@@ -1,43 +1,26 @@
 // Three arrivals in the same clock as the journal's tide chart. The last
 // two have a short, steep lip and a long back, like a bore in shallow water.
-import {sheltered} from './atlas.js'
+import {sheltered,span} from './atlas.js'
+import {secondsAt} from './almanac.js'
 import {boreHeight} from './motion.js'
 const {min,max,hypot,sin,cos,exp,abs,round}=Math
 const ramp=x=>{x=min(1,max(0,x));return x*x*(3-2*x)}
 const quiet=[0,0,0,0]
+const ebbSpeed=8.45
 const carriesFlood=kind=>kind==='bed'||kind==='meeting'||
    !sheltered(kind)&&!['nest','lake','coral','lantern'].includes(kind)
 
-// Buoyancy keeps the swimmer at the surface in ordinary water. Only the
-// conjunction can exhaust him. Carry that debt through a doorway, and
-// let a real purchase on stone restore it faster than it was spent.
-export const floodLimit=12
-export function floodExposure(){
- const state={remaining:floodLimit,origin:null,reset,update}
- function reset(){state.remaining=floodLimit;state.origin=null}
- function update(room,phase,water,walker,dt,advancing){
-    if(state.remaining===0)return
-    if(phase<106.5||phase>=144||water.sea||!carriesFlood(room.kind))return reset()
-    if(!advancing||!dt)return
-    if(walker.swim&&water.height>.8&&!walker.grip&&!walker.stairs&&!walker.mantle){
-       if(phase<108&&room.kind!=='meeting')return
-       state.origin??=room
-       state.remaining=max(0,state.remaining-dt)
-       if(state.remaining<1e-6)state.remaining=0
-    }else if(state.origin){
-       state.remaining+=dt*4
-       if(state.remaining>=floodLimit)reset()
-    }
- }
- return state
-}
 // The moving lip in the shallow-water grid lasts only a fraction of a
 // second. The water behind it keeps moving through the open doors.
 // Velocities here are metres per second, added before stone collision.
 // The middle stream outruns a crawl. Beside the piers it can be escaped.
 export function floodPull(room,t,p,depth){
- if(depth<=.15||t<86||t>=139||!carriesFlood(room.kind))return null
- const x=p.x-room.x*48,z=p.z-room.z*48
+ if(depth<=.15||t<86||t>=139)return null
+ const x=p.x-room.x*span,z=p.z-room.z*span
+ // The central stair at the end of the channel breaks the stream.
+ // Carry a swimmer clear of the sill, then leave the lower courts calm.
+ const shell=room.kind==='lantern'&&room.x===-2&&room.z===-3&&room.storey===0&&t>=122&&z>12
+ if(!shell&&!carriesFlood(room.kind))return null
  const load=ramp((depth-.15)/.87)
  const channel=d=>1-ramp((abs(d)-4)/11)
  const pulse=(a,b,c,d)=>ramp((t-a)/(b-a))*ramp((d-t)/(d-c))
@@ -49,28 +32,37 @@ export function floodPull(room,t,p,depth){
  // The high mark lasts ten seconds. Keep water moving through the doors
  // until the head of the flood falls and the flow reverses.
  const rush=ramp((t-arrival+.25)/1.45)*(.58*ramp((120-t)/2.8)+.42*ramp((122-t)/.65))
- const back=pulse(122,124.4,132,139)
+ const back=pulse(122,124.4,136,139)
  if(!(west||rush||back||clash))return null
- const strength=room.kind==='bed'?.76:1
- const along=5.7*rush-4.9*back
+ // The sleeping hall fills more slowly, but its water pours back out
+ // through the same narrows. Let a cross-stroke beat the lateral pull.
+ const along=(room.kind==='bed'?4.33:5.7)*rush-ebbSpeed*back
  const draw=abs(along)
  const sideways=west*channel(z)-clash*2.8
  if(room.kind==='moon')return {x:load*(-along-sideways)*channel(z),z:0}
- const scale=load*strength
- return {x:scale*(sideways-clampSide(x)*draw*channel(x)*.41),
+ const scale=load*(shell?ramp((z-12)/12):1)
+ return {x:scale*(sideways-clampSide(x)*draw*channel(x)*(back?.19:.41)),
     z:scale*(along*channel(x)+clash*.71*sin(x*.4+t))}
 }
 function clampSide(x){return Math.sign(x)*ramp((abs(x)-1)/6)}
 
-// A repeatable encounter even when entering the hall mid-flood or
-// scrubbing the chart. He leaves the plinth, is swept south, then
-// vanishes through the northern door as the current reverses.
+// Follow the visitor along the same northward channel through the
+// Second Western and Second North-Western Halls to the central sea
+// stair in the Ninth Vestibule. Solve in seconds so entering a different
+// hall or turning the tide chart never starts a new copy of the journey.
 export function visitorFlood(t){
- if(!(t>=106.5&&t<144))return null
+ if(!(t>=106.5&&t<154))return null
  const cross=ramp((t-106.5)/5.5),rush=ramp((t-111)/6.7)
- const ebb=ramp((t-122)/12)
- return {x:-6.4*cross+1.46*sin(6*rush),z:19.3*rush-47*ebb,
-   turn:cross*1.4-3.1*ebb,hidden:t>=132}
+ const elapsed=max(0,secondsAt(t)-secondsAt(122))
+ // Accelerate for two seconds, run at the speed of the ebb, ease
+ // under the surface at the stair. The plinth stays empty at low water.
+ const travel=3*span+19.3,duration=travel/ebbSpeed+2
+ const left=max(0,duration-elapsed)
+ const distance=elapsed<2?ebbSpeed*elapsed**2/4:
+    left<2?travel-ebbSpeed*left**2/4:ebbSpeed*(elapsed-1)
+ const sink=ramp((elapsed-duration+1)/3)
+ return {x:-6.4*cross+1.46*sin(6*rush)+.55*sin(elapsed*.84),z:19.3*rush-distance,
+   turn:cross*1.4-3.1*ramp(elapsed/2),sink,hidden:sink===1}
 }
 export function arrivalFront(h,t){
  if(!h||sheltered(h.kind)||['coral','lake','nest'].includes(h.kind))return quiet

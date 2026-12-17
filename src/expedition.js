@@ -12,13 +12,13 @@ import {
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
-import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,floodExposure,visitorFlood} from './breaker.js'
+import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,visitorFlood} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving,seaStairs} from './lower.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
 // forwards against a column, or move to a conversation without moving it.
 import * as T from '../vendor/three.module.min.js'
-import {span,at} from './atlas.js'
+import {span,at,atlas} from './atlas.js'
 import {waterAt as localTide} from './river.js'
 import {traveller} from './travellers.js'
 import {batch} from './house.js'
@@ -45,6 +45,7 @@ function buoyancy(y,line,dt){
  return dt?clamp(line,y-6.5*dt,y+8.4*dt):line
 }
 export const visitor={x:7.055,z:0}
+const meeting=atlas.find(h=>h.kind==='meeting')
 export const ledges=h=>vertical(h)?[]:['lake','ruin','moon','rooks','beach'].includes(h.kind)?[]:h.kind==='tides'?[north,niche]:[north]
 function gap(p,r){return (r.x-p.x)*r.dx+(r.z-p.z)*r.dz}
 function side(p,r){return (r.x-p.x)*r.dz-(r.z-p.z)*r.dx}
@@ -129,7 +130,7 @@ export function expedition(scene,heads,space,pack){
  const trail=[]
  const walls=new Map([north,niche].map(r=>[r,rail(scene,r)]))
  const foot=new T.Vector3(),last=new T.Vector3(),lens=new T.Vector3(),aim=new T.Vector3()
- const e={foot,knock,peril:floodExposure(),steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
+ const e={foot,knock,steady:0,heading:PI,stride:0,velocity:0,speed:0,grip:null,mantle:null,stairs:null,swim:0,active:false,topic:'',visited:new Set(),jump:false}
  let blocks=[],decks=[],terrain=null,floor=0,room,fall=0,visible=true,vx=0,vz=0,cooldown=0,previousStep=0,waterStep=0
  let restHeight=null,pendingJump=0,leading=-1,absorb=0,broken,showLanding=0
  let bodyShown=true,onFlight=0,airPose=0,framing=0,pace=0,climbing=0,shimmy=0,catchFrom=null,entering=0,stepped=false,wetPose=0,reachPose=0,lastHand=0
@@ -169,10 +170,11 @@ export function expedition(scene,heads,space,pack){
    display(visible)
  }
  function start(h,x,z,yaw,level=0,phase){
+    e.sweptFrom=null
     treadFloor=null;watchSteps=0
     e.waitingDive=false
     e.active=true;visible=bodyShown=true;enter(h)
-    splash.reset();knock.reset();soaked.reset();player.settle();e.peril.reset()
+    splash.reset();knock.reset();soaked.reset();player.settle()
     transition.reset();contacts.reset()
     previousPhase=phase
     cameraArm.reset();preview.reset();lastLook=null;waveTilt=0;e.steady=0;resetMotion();cooldown=previousStep=e.turn=e.compression=0;e.impact=null
@@ -618,6 +620,7 @@ export function expedition(scene,heads,space,pack){
     }
  }
  function tick(dt,{yaw,forward,right,sprint,phase,collision,change,dive=false,surface=false,time=0}){
+    if(phase<106.5||phase>=154)e.sweptFrom=null
     const ringsBefore=waterStep
     const advancing=phase>previousPhase&&phase-previousPhase<=dt+.001
     previousPhase=phase
@@ -1050,6 +1053,10 @@ export function expedition(scene,heads,space,pack){
        }
        const nx=Math.round(foot.x/span),nz=Math.round(foot.z/span)
        if(nx!==room.x||nz!==room.z){
+          // Remember the actual first crossing. A walk, chart seek or
+          // visit to an atlas view must never create a return bearing.
+          if(phase>=106.5&&pull&&e.swim&&(foot.x-last.x)*pull.x+(foot.z-last.z)*pull.z>0)
+             e.sweptFrom??=room
           const next=at(foot.x,foot.z,court(nx,nz)?(vertical(room)?room.storey:Math.floor((foot.y+.15)/storeyHeight)):0)
           change(next);enter(next)
        }
@@ -1275,7 +1282,6 @@ export function expedition(scene,heads,space,pack){
           w=localTide(phase,room,foot)
        }
     }
-    e.peril.update(room,phase,w,e,dt,advancing)
     // Keep the boom independent of the reach of the hands. The acceleration
     // into a jump should not make the lens pump in and out.
     if(!stepped)wetPose=+e.swim
@@ -1439,13 +1445,17 @@ export function expedition(scene,heads,space,pack){
     }
     boom+=.91*study
     offset-=1.11*study
-    const swept=room.kind==='meeting'?visitorFlood(phase):null
-    guide.root.visible=visible&&e.active&&room.kind==='meeting'&&!swept?.hidden
+    const swept=visitorFlood(phase)
+    const gz=meeting.z*span+visitor.z+(swept?.z||0)
+    const downstream=swept&&!swept.hidden&&room.x===meeting.x&&!vertical(room)&&abs(room.z*span-gz)<span*1.5
+    guide.root.visible=visible&&e.active&&(swept?downstream:room.kind==='meeting')
     if(guide.root.visible){
        const g=guide.root.position
-       g.set(room.x*span+visitor.x+(swept?.x||0),0,room.z*span+(swept?.z||0))
-       const level=swept?localTide(phase,room,g).height+.68*(space?.flood?.(phase)?.sample(g.x,g.z).rise||0):0
-       g.y=max(0,level-draft)
+       g.set(meeting.x*span+visitor.x+(swept?.x||0),0,gz)
+       const bay=swept?at(g.x,g.z):meeting
+       const rise=bay.z===room.z&&swept?space?.flood?.(phase)?.sample(g.x,g.z).rise||0:0
+       const level=swept?localTide(phase,bay,g).height+.68*rise:0
+       g.y=max(0,level-draft)-3*(swept?.sink||0)
        const dir=atan2(foot.x-g.x,foot.z-g.z)
        const intensity=e.topic?1:clamp((8-hypot(foot.x-g.x,foot.z-g.z))/6,0,1)
        guide.root.rotation.y=-PI/2+(swept?.turn||0)

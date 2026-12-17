@@ -9,7 +9,7 @@ import {egg} from './nest.js'
 import {flurry} from './winter.js'
 import {ribbon,wrack} from './wrack.js'
 import {shoal} from './shoal.js'
-import {flight} from './flight.js'
+import {flight,warningFlight} from './flight.js'
 import {sparrows} from './sparrows.js'
 import * as T from '../vendor/three.module.min.js'
 import {batch,random} from './house.js'
@@ -120,6 +120,9 @@ export function life(scene){
     b.rotation.z+=.031*sin(t*2.36+i)
  }
  const flock=flight(group,M.bird,random(15908))
+ const warning=warningFlight(group,M.bird,random(672))
+ const listener=new T.Vector3(),perch=new T.Vector3()
+ let call
  const smallBirds=sparrows(group,M.bird,random(295))
  const chick=fledgling(random(5443)),shell=new T.Mesh(egg(),M.bird)
  chick.position.set(-6,0,13)
@@ -166,7 +169,7 @@ export function life(scene){
    shell.visible=kind==='nest'&&!hatched
    chick.visible=kind==='nest'&&hatched
  }
- function update(t,w,cold=0,phase=73,weather={}){
+ function update(t,w,cold=0,phase=73,weather={},reading,eye){
    rain(weather.rain||0)
    if(dew.visible){
      let visible=0
@@ -215,6 +218,8 @@ export function life(scene){
    }
    motes.position.y=balcony+4+Math.sin(t*.16);motes.rotation.y=t*.009
    if(chick.visible)chick.update(t)
+   const evacuating=(kind==='bed'||kind==='flock')&&reading?.sign?.rank===3&&phase<143
+   let ledgesChanged=false
    birds.forEach((b,i)=>{
      if(court){
         b.visible=i<9
@@ -252,7 +257,7 @@ export function life(scene){
      }
      const home=kind==='bed'&&i>=8
      if(home)b.visible=true
-     const ledge=kind==='flock'||feeding||home
+     let ledge=kind==='flock'||feeding||home
      if(ledge){
        const side=i%2?-1:1,j=Math.floor(i/2)
        if(feeding){
@@ -269,6 +274,23 @@ export function life(scene){
          b.position.set(side*10.471,base+.119+b.scale.x*.301,z+.713)
          b.rotation.set(0,-side*1.39+.117*j,0)
        }
+       // The birds nearest the bed leave first. Let the same birds
+       // settle back onto their own ledges as the room drains.
+       if(evacuating){
+          const delay=(20-i)*.16
+          const up=T.MathUtils.smoothstep(156-reading.event.seconds-delay,0,4)
+          const down=T.MathUtils.smoothstep(phase+delay,134,143)
+          const flight=up*(1-down)
+          if(flight>0){
+             perch.copy(b.position)
+             soar(b,i,t,w,false,false)
+             b.position.y+=11+reading.sign.lift*5
+             b.position.lerp(perch,1-flight)
+             ledge=false
+          }
+       }
+       // Remove the entire roost from the cached shadows in one pass.
+       if(!!b.resting!==(ledge&&!evacuating))ledgesChanged=true
      }
      if(kind==='swirl'){
        const angle=a*2,dy=.5+.5*sin(i*3.61+t*.117),floor=Math.max(2,w.height+1.28)
@@ -283,16 +305,17 @@ export function life(scene){
        b.position.set(-6.65+i*1.36,Math.max(.307,w.height+.102),13.22+.21*i)
        b.rotation.set(.04*Math.sin(.86*t+i)*(1.-turn),yaw*(1.-turn)+turn*(1.418-i*pi),0,'YXZ')
      }
-     b.resting=ledge||perched&&w.height<.2
+     b.resting=ledge&&!evacuating||perched&&w.height<.2
      b.pose(t,i,perched||ledge,greeting,feeding)
    })
    swim(t,w,kind)
    flock(t,w,kind,court)
+   call=warning(t,w,reading,eye&&listener.copy(eye).sub(group.position),kind)
    smallBirds(kind,t,phase,cold)
    const turn=kind==='nest'?greetingAt(t,0).turn:0
    const changed=kind==='nest'&&(Math.abs(priorLift-birds[0].lift)>.103||Math.abs(turn-priorTurn)>.18||wasResting!==birds[0].resting)
    if(changed){priorLift=birds[0].lift;priorTurn=turn;wasResting=birds[0].resting}
-   return changed
+   return changed||ledgesChanged
  }
  // A resting bird casts a real shadow on its nest. Moving geometry is
  // excluded from the cached shadow map so no bird leaves a ghost behind.
@@ -307,5 +330,5 @@ export function life(scene){
      hidden.push(obj)
    }
  }
- return {enter,update,visible}
+ return {enter,update,visible,get call(){return call}}
 }

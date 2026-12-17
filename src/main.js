@@ -1,6 +1,6 @@
 import {bindAlbum} from './excursions.js'
 import {cadence,frameMeter,fullPixels} from './pacing.js'
-import {advanceTide,forecast,remaining} from './almanac.js'
+import {advanceTide,forecast,period,remaining} from './almanac.js'
 import {dial} from './grand.js'
 import {westFrame,westDuration,cuts} from './westward.js'
 import {provisions,refuge} from './provisions.js'
@@ -495,19 +495,21 @@ function tideChart(){
  $('plot').setAttribute('d',local)
  $('reference').setAttribute('d',same?'':reference)
  $('referenceNote').textContent=(same?'':'The dashed line follows the Ninth Vestibule. ')+
-   'One Great Flood every 24 minutes. The chart stretches the brief rush of each wave. Heights are estimates above the pavement. Allow more for spray.'
+   'One Great Flood every '+Math.floor(period/60)+' min '+period%60+' sec. The chart stretches the brief rush of each wave. Heights are estimates above the pavement. Allow more for spray.'
  refresh(chartTide(phase))
 }
-function tideWatch(){
+function tideWatch(reading){
  const panel=$('tideWatch')
  const table=book.open&&!$('table').hidden
  if(!table&&(tour||!walker.active||walker.topic||book.open)){panel.hidden=true;return}
- const reading=forecast(phase,h,walker.active?walker.foot:p)
+ reading??=forecast(phase,h,walker.active?walker.foot:p)
  panel.hidden=table||!reading.visible
  if(!panel.hidden){
     panel.dataset.risk=String(reading.danger)
     $('danger').textContent=reading.title+(paused?' · paused':'')
     $('countdown').textContent=reading.label
+    const caption=reading.sign.caption
+    if($('birdSign').textContent!==caption)$('birdSign').textContent=caption
     $('escapeTide').textContent=reading.advice
  }
  if(table){
@@ -519,8 +521,8 @@ function tideWatch(){
     if($('tideList').innerHTML!==html)$('tideList').innerHTML=html
  }
 }
-function refresh(w){
- tideWatch()
+function refresh(w,reading){
+ tideWatch(reading)
  const dirs=['N','NW','W','SW','S','SE','E','NE']
  $('bearing').textContent=dirs[(Math.round(yaw*4/Math.PI)%8+8)%8]
  const name=plateNames[bookmark]
@@ -871,7 +873,8 @@ async function init(){
    U.bank.value=air.bank;U.low.value=air.low;U.overcast.value=air.overcast
    U.time.value=time;U.phase.value=phase
    space.adjust(p,tour?.mid,time,phase)
-   if(animals.update(time,w,air.cold,phase,air))shadowDirty=true
+   const reading=!tour&&walker.active?forecast(phase,h,walker.foot):null
+   if(animals.update(time,w,air.cold,phase,air,reading,p))shadowDirty=true
    if(shadowDirty){
      const shown=walker.active
      if(shown)walker.display(false)
@@ -880,7 +883,7 @@ async function init(){
      shadowDirty=false
    }
    if(audio&&walker.active&&walker.impact)audio.step(walker.impact,walker.heading-yaw)
-   audio?.update(w,p,h,time,yaw,phase,air,space.flood(phase))
+   audio?.update(w,p,h,time,yaw,phase,air,space.flood(phase),animals.call)
    lastWater=w
    water.draw(w,h)
    // Allow the current view to settle first. On foot, prepare only
@@ -890,7 +893,7 @@ async function init(){
           throughArch(h,walker.foot,()=>7)?.next:null
       space.prepare(next,parallel?prime:null)
    }
-   if(frame++%5===0)refresh(w)
+   if(frame++%5===0)refresh(w,reading)
    meter?.end(elapsed)
    requestAnimationFrame(render)
  }

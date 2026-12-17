@@ -100,12 +100,12 @@ export function ambience(){
    pos.connect(echo);tone.start(t);tone.stop(t+(tap?.055:.931))
  }
  // Short uneven trills from the actual perch. Leave long gaps for the sea.
- let nextBird=0
- function chirp(t,perch,h,eye,yaw,i){
+ let nextBird=0,nextFlight=0
+ function chirp(t,perch,h,eye,yaw,i,alarm=false){
     const x=h.x*span+perch.x-eye.x,z=h.z*span+perch.z-eye.z
     const distance=Math.hypot(x,perch.y-eye.y,z)
-    if(distance>15)return
-    const level=.012/(1.+.37*distance)
+    if(distance>(alarm?28:15))return
+    const level=(alarm?.029:.012)/(1.+.37*distance)
     const side=(x*Math.cos(yaw)-z*Math.sin(yaw))/(.28+distance)
     const pan=ctx.createStereoPanner()
     pan.pan.value=side
@@ -140,7 +140,7 @@ export function ambience(){
    rustleTime=t+4+15*Math.random()
  }
  let previous=null
- function update(w,eye,h,clock,yaw,phase,weather={},flow){
+ function update(w,eye,h,clock,yaw,phase,weather={},flow,call){
    const kind=h.kind,y=eye.y
    const t=ctx.currentTime
    if(ctx.state!=='running'){previous=null;return}
@@ -171,6 +171,10 @@ export function ambience(){
    const local=flow?.sample(eye.x,eye.z)
    const surface=waterAt(phase,h,eye).height+(local?.rise||0)
    const below=w.height>-8&&y<surface,still=['moon','lake','coral'].includes(kind)
+   if(call&&!below&&t>=nextFlight){
+      for(let i=0;i<call.rank;i++)chirp(t+i*.165,call,h,eye,yaw,i,true)
+      nextFlight=t+7-call.rank+Math.random()*2
+   }
    const cloud=Math.max((weather.bank??0)*Math.max(0,Math.min(1,(y-20)/9)),weather.low??0)
    if((kind==='tides'||kind==='trumpet')&&!below&&t>=nextBird&&cloud<.61){
       const i=Math.floor(Math.random()*8),perch=perchedAt(phase,i,kind)

@@ -1,4 +1,4 @@
-import {flightLine} from './thermal.js'
+import {flightLine,turnBird} from './thermal.js'
 // The column of birds in the Seventeenth Vestibule. A few continuous streams
 // share an updraft. Each bird follows its own moving line through that stream.
 // One instanced draw includes both wing joints, with the strokes on the GPU.
@@ -40,13 +40,86 @@ export function starling(){
  }
  return g.geometry()
 }
-export function flight(parent,material,rand){
- const count=692
- const mesh=new T.InstancedMesh(starling(),material,count)
+let wings
+function stream(parent,material,count){
+ const mesh=new T.InstancedMesh(wings??=starling(),material,count)
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
  mesh.boundingBox=new T.Box3()
  mesh.boundingSphere=new T.Sphere()
  parent.add(mesh)
+ return mesh
+}
+// The direction of the flight matters even at a distance. The smallest
+// flight stays level, the next cuts diagonally across the arch, and only
+// the Great Flood sends birds up in a corkscrew. Sample the routes once
+// by distance so the birds keep their speed through each bank.
+export function warningFlight(parent,material,rand){
+ const mesh=stream(parent,material,54)
+ mesh.visible=false
+ const spiral=[[3,2.5,6],[4,3,1],[2,4,-4],[-4,6,-3],
+    [-4,8,3],[2,10,5],[5,12,0],[2,14,-5],[-5,16,-3],[-4,18,4],
+    [2,20,5],[5,22,0],[2,25,-5],[-4,27,-3],[-4,28,4],[0,29,13],[0,30,36]]
+ const routes=[
+   [[35,2,0],[14,2,0],[1,1.6,2],[-12,2,0],[-35,2.5,0]],
+   [[-35,2,0],[-12,2,0],[-2,3,1],[10,9,0],[35,12,0]],
+   [[0,2,36],[0,2,13],...spiral],
+   // From the pillow the galleries are out of sight. Sweep between the
+   // nets and the boy's plinth before joining the main updraft.
+   [[-36,2,0],[-19,2,0],[-15,1.6,5],[-14,1.3,12],[-11,1,14.65],
+    [-8,1.1,14.65],[-4,1.8,12],...spiral]
+ ].map(points=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))).getSpacedPoints(240))
+ const birds=Array.from({length:54},(_,i)=>{
+    const tone=.56+.63*rand()
+    mesh.setColorAt(i,new T.Color(tone,tone,tone*1.08))
+    return {x:rand()*3-1.5,y:rand()*.95,z:rand()*2.6-1.3,lag:rand(),size:1.32+.5*rand()}
+ })
+ const bird=new T.Object3D(),ahead=new T.Vector3(),later=new T.Vector3()
+ const call=new T.Vector3(),circle=new T.Vector3()
+ return function update(t,w,reading,eye,kind){
+    const sign=reading?.sign
+    mesh.visible=!!sign
+    if(!sign)return
+    const {rank,lift,ebb}=sign
+    mesh.count=rank===1?10:rank===2?24:54
+    const bedside=kind==='bed'&&rank===3
+    const route=routes[bedside?3:rank-1],duration=rank===3?16:9
+    let nearest=Infinity
+    mesh.boundingBox.makeEmpty()
+    function at(p,time,i,b){
+       const u=(time/duration+i%3/3+b.lag*.14)%1
+       const f=u*240,k=Math.floor(f)
+       p.copy(route[k]).lerp(route[k+1],f-k)
+       if(lift){
+          const a=i*2.4-time*(1.13+b.y*.2),r=5.6+b.x
+          circle.set(r*cos(a),26+2*sin(a*.6+i)-ebb*18,r*sin(a))
+          p.lerp(circle,lift)
+       }
+       p.x+=b.x+.31*sin(time*2+i)
+       p.z+=(bedside?.58:1)*b.z+.34*cos(time*1.7+i)
+       p.y=Math.max(p.y,w.height+1.35)+b.y+.24*sin(time*3+i)
+    }
+    for(let i=0;i<mesh.count;i++){
+       const b=birds[i]
+       at(bird.position,t,i,b)
+       at(ahead,t+.06,i,b)
+       at(later,t+.17,i,b)
+       turnBird(bird,ahead,later)
+       bird.scale.setScalar(b.size)
+       bird.updateMatrix()
+       mesh.setMatrixAt(i,bird.matrix)
+       mesh.boundingBox.expandByPoint(bird.position)
+       const d=eye?bird.position.distanceToSquared(eye):bird.position.lengthSq()
+       if(d<nearest){nearest=d;call.copy(bird.position)}
+    }
+    mesh.boundingBox.expandByScalar(1).getBoundingSphere(mesh.boundingSphere)
+    mesh.instanceMatrix.needsUpdate=true
+    call.rank=rank
+    return call
+ }
+}
+export function flight(parent,material,rand){
+ const count=692
+ const mesh=stream(parent,material,count)
  const bird=new T.Object3D()
  const birds=Array.from({length:count},(_,i)=>{
    const tone=.43+rand()**2*.97

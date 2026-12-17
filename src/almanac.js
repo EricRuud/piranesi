@@ -3,8 +3,11 @@ import {cycle,localTide} from './atlas.js'
 // The 180 divisions are shared with the water solver, sketches and walk
 // links. Stretch the calms, never the few seconds in which a breaker
 // crosses the room. Use the same mapping in both directions for forecasts.
-const marks=[[0,0],[53,300],[73,320],[75,330],[83,660],[101,678],
- [103,775],[120,792],[122,802],[144,824],[154,842],[162,1140],[cycle,1440]]
+// A new walk starts at division 73, four minutes before the first flood.
+// Keep the warning walk (102.2) and the duration of the crest intact.
+const marks=[[0,0],[53,158],[73,178],[75,188],[83,298],[101,316],
+ [103,413],[120,430],[122,440],[144,462],[154,480],[158,612],
+ [162,650],[165,666],[cycle,810]]
 export const period=marks.at(-1)[1]
 function convert(value,i){
  for(let j=1;j<marks.length;j++){
@@ -45,7 +48,9 @@ export function forecast(phase,h,pos){
  if(!next)return {list,flood}
  // During the first clash of waters, keep the greater danger in view.
  const event=flood.seconds<=110?flood:next
- const {name,seconds,active,crest,rank}=event
+ const {name,seconds,active,crest}=event
+ // Only a film of water can reach the albatross nest.
+ const rank=h.kind==='nest'?1:event.rank
  const retreat=active&&rank===3&&phase>=122
  const high=pos.y>=crest+(rank===3?2:rank===2?1.25:.5)
  const danger=high?0:rank
@@ -54,7 +59,22 @@ export function forecast(phase,h,pos){
  if(!high&&active&&rank>=2){
     advice=retreat?'Backwash · swim across the pull':pos.y<crest-1?'Seize a hold or climb higher':'Keep climbing'
  }
- return {list,flood,next,event,danger,high,title,advice,retreat,
+ const untilNotice=seconds-event.notice-1e-7
+ const sign=untilNotice<=6?birdSign(rank,seconds,active,retreat,phase):null
+ return {list,flood,next,event,danger,high,title,advice,retreat,sign,
     label:name+(active?retreat?' · ebb':' · now':' in '+remaining(seconds)),
-    visible:seconds<=event.notice}
+    visible:untilNotice<=0}
+}
+
+// The first flight precedes the written warning. Use the same signal
+// for the flock, the calls, and the description on the tide card.
+function birdSign(rank,seconds,active,retreat,phase){
+ if(rank===1)return {rank,caption:'Birds skim low over the stone.'}
+ if(rank===2)return {rank,caption:'The birds race up through the arches.'}
+ const lift=Math.max(0,1-seconds/15)
+ const ebb=retreat?(phase-122)/22:0
+ const caption=retreat?'The birds circle lower as the sea drains.':
+    active?'The flock wheels high above the flood.':
+    seconds<=15?'The last birds are fleeing upwards.':'Flocks of birds spiral up to the galleries.'
+ return {rank,lift,ebb,caption}
 }

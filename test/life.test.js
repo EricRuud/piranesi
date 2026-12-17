@@ -6,7 +6,8 @@ import {arrival,viewpoints} from '../src/arrival.js'
 import {atlas} from '../src/atlas.js'
 import {outsidePass} from '../src/sea.js'
 import {perchedAt,sparrows} from '../src/sparrows.js'
-import {flight} from '../src/flight.js'
+import {flight,warningFlight} from '../src/flight.js'
+import {forecast} from '../src/almanac.js'
 import {tide} from '../src/atlas.js'
 
 test('the sparrows settle on the Gardener and then above the hive, in order',()=>{
@@ -32,6 +33,51 @@ test('the sparrows settle on the Gardener and then above the hive, in order',()=
   assert.ok(group.children.slice(0,8).every(m=>m.visible))
   update('bulls',8,74,false)
   assert.ok(!group.visible)
+})
+
+test('warning flights skim, climb and spiral, then stay above the flood',()=>{
+  const room=new T.Group(),matrix=new T.Matrix4(),eye=new T.Vector3(0,2,6)
+  let seed=51
+  const update=warningFlight(room,new T.MeshBasicMaterial(),()=>((seed=seed*16807%2147483647)/2147483647))
+  const mesh=room.children[0]
+  const flightAt=phase=>{
+    const water=tide(phase),reading=forecast(phase,atlas[0],eye)
+    const call=update(3,water,reading,eye)
+    assert.equal(call.rank,reading.sign.rank)
+    const heights=[]
+    let nearest=Infinity
+    for(let i=0;i<mesh.count;i++){
+       mesh.getMatrixAt(i,matrix)
+       assert.ok(matrix.elements.every(Number.isFinite))
+       assert.ok(matrix.elements[13]>water.height)
+       heights.push(matrix.elements[13])
+       nearest=Math.min(nearest,new T.Vector3().setFromMatrixPosition(matrix).distanceTo(eye))
+    }
+    assert.ok(Math.abs(nearest-call.distanceTo(eye))<1e-5)
+    const before=mesh.instanceMatrix.array.slice()
+    update(3.5,water,reading,eye)
+    assert.notDeepEqual(mesh.instanceMatrix.array,before)
+    return heights
+  }
+  const low=flightAt(51),rising=flightAt(82),spiral=flightAt(102.2)
+  assert.ok(low.length<rising.length&&rising.length<spiral.length)
+  assert.ok(Math.max(...low)<4&&Math.max(...rising)>9&&Math.max(...spiral)>20)
+  assert.ok(Math.min(...flightAt(120))>22&&Math.max(...flightAt(142))<14)
+  assert.equal(update(4,tide(14),null),undefined)
+  assert.equal(mesh.visible,false)
+})
+
+test('the sleeping hall has a low pass between the nets and plinth before the caption',()=>{
+  const room=new T.Group(),bed=atlas[5],eye=new T.Vector3(-10,2,17.66)
+  const update=warningFlight(room,new T.MeshBasicMaterial(),()=>.5)
+  const reading=forecast(80.5,bed,{x:-10,y:0,z:bed.z*48+17.66})
+  assert.ok(reading.sign&&!reading.visible)
+  let lowPass=false
+  for(let t=0;t<6;t+=.1){
+    const p=update(t,tide(80.5,'bed'),reading,eye,'bed')
+    if(p.x>-12&&p.x< -8&&p.z>13.5&&p.z<15.5&&p.y<2)lowPass=true
+  }
+  assert.ok(lowPass)
 })
 
 test('the spiral stays above the changing tide and continues through the doorway',()=>{

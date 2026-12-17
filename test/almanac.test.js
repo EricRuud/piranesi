@@ -6,8 +6,9 @@ import {floodPull,visitorFlood} from '../src/breaker.js'
 import {active} from '../src/basin.js'
 
 const here=(room,y=0)=>({x:room.x*span,z:room.z*span,y})
-test('the flood repeats in 24 minutes with uncompressed breaking fronts',()=>{
- assert.equal(period,24*60)
+test('the flood repeats in thirteen and a half minutes with uncompressed breaking fronts',()=>{
+ assert.equal(period,13*60+30)
+ assert.equal(secondsAt(108)-secondsAt(73),240)
  assert.equal(secondsAt(cycle),period)
  for(let t=0;t<=period;t+=.25)assert.ok(Math.abs(secondsAt(phaseAt(t))-t)<1e-8)
  for(const t of [54,84,109,113,126])assert.ok(Math.abs(advanceTide(t,.04)-t-.04)<1e-8)
@@ -33,11 +34,26 @@ test('forecasts use local sills, climb height, clock wrap and severity',()=>{
  assert.equal(remaining(forecast(advanceTide(102.2,8),hall,here(hall)).flood.seconds),'0:36')
  assert.ok(forecast(122,hall,here(hall)).retreat)
  assert.equal(forecast(110,hall,here(hall,24)).danger,0)
- assert.ok(forecast(170,hall,here(hall)).flood.seconds>780)
+ assert.equal(forecast(170,hall,here(hall)).flood.seconds,period-secondsAt(170)+secondsAt(108))
  assert.equal(forecast(90,bed,here(bed)).next.rank,3)
  assert.ok(forecast(90,meeting,here(meeting)).next.crest>15)
  for(const room of atlas.filter(h=>['lake','coral','court'].includes(h.kind)))
     assert.ok(!forecast(110,room,here(room)).visible)
+})
+test('birds lead the caption by six seconds and signal local danger',()=>{
+ const bed=atlas[5],nest=atlas.find(h=>h.kind==='nest')
+ const before=seconds=>forecast(phaseAt(secondsAt(108)-seconds),bed,here(bed))
+ assert.equal(before(157).sign,null)
+ assert.equal(before(153).sign.rank,3)
+ assert.equal(before(153).visible,false)
+ assert.equal(before(150).visible,true)
+ assert.match(before(150).sign.caption,/birds spiral/)
+ assert.ok(before(8).sign.lift>0)
+ assert.match(before(0).sign.caption,/high/)
+ assert.match(forecast(126,bed,here(bed)).sign.caption,/lower/)
+ assert.equal(forecast(120,nest,here(nest)).sign.rank,1)
+ for(const h of atlas.filter(h=>['lake','coral','court','tin'].includes(h.kind)))
+    assert.ok(!forecast(120,h,here(h)).sign)
 })
 test('water tugs at the knees, runs hardest in the open, and reverses on the ebb',()=>{
  const room=atlas[0],p=here(room)

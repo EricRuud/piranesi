@@ -118,7 +118,7 @@ Starting at the bed, expect the first Great Flood after about four minutes of pl
 
 The flood can carry you through several halls. The first wave rushes south. The ebb pulls you much farther north. Swim across the stream toward the piers, where it weakens. Hold **E** or **Climb** to catch a banded column or a carving. If you reach stone in another hall, **Show the way back** sets the compass for the hall you left.
 
-Stay in the strongest part of the ebb and it can take you [beyond the House](http://127.0.0.1:3000/#Beyond). There is only a milky blackness. Drag to look around or drift with WASD. Double tap, press **Escape** or press **R** to return to the bed after the ebb.
+Stay in the strongest part of the ebb and it can take you [beyond the House](http://127.0.0.1:3000/#Beyond). Open [the undertow](http://127.0.0.1:3000/#Undertow) to start in the channel about ten seconds before the plunge. Watch the last light through the surface. In the milky blackness, drag to look around or drift with WASD. Double tap, press **Escape** or press **R** to return to the bed after the ebb.
 
 ## A first visit
 

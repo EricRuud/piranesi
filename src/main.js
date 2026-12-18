@@ -48,17 +48,18 @@ let outside=null,drawBeyond
 const worldLabel=canvas.getAttribute('aria-label')
 function leaveHouse(immediate=false){
  key.clear()
- outside=drift(immediate)
+ outside=immediate?drift():drift(cam,walker.foot)
  outside.hidden=$('hud').hidden
  $('hud').hidden=true
  canvas.setAttribute('aria-label','Beyond the House. Drag to look. Double tap, Escape or R to return to bed.')
- audio?.distant(true)
+ if(immediate)audio?.distant(true)
 }
 function returnToHouse(atBed=true){
  if(!outside)return
  key.clear()
  $('hud').hidden=outside.hidden
  canvas.setAttribute('aria-label',worldLabel)
+ outside.release()
  outside=null
  walker.outside=false
  audio?.distant(false)
@@ -220,12 +221,13 @@ function sceneLink(){
  if(name==='Westward'){if(!h)home();toggleTour(true);return}
  if(openPlate(name))return
  if(Object.hasOwn(passages,name))return beginPassage(name)
- const index={EastWash:0,Breaker:0,Blast:0,GreatFlood:13,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
+ const index={EastWash:0,Breaker:0,Blast:0,GreatFlood:13,Undertow:13,Notebooks:4,Visitor:13,Chalk:9,Stones:10,Niche:0}
  if(Object.hasOwn(index,name)){
    walking=true;phase=14
    travel(atlas[index[name]])
-   if(['EastWash','Breaker','Blast','GreatFlood'].includes(name)&&paused)$('pause').onclick()
+   if(['EastWash','Breaker','Blast','GreatFlood','Undertow'].includes(name)&&paused)$('pause').onclick()
    if(name==='GreatFlood'){phase=102.2;yaw=-.82;onFoot(.2,6.4);pitch=-.124}
+   if(name==='Undertow'){phase=130.7;yaw=0;onFoot(.2,6.4);pitch=-.124}
    if(name==='EastWash'){phase=56;yaw=0;onFoot(-.35,14.5);pitch=-.279}
    if(name==='Breaker'){phase=85;yaw=.883;onFoot(6.75,13.36);pitch=-.164}
    if(name==='Blast'){phase=108;yaw=0;onFoot(-.35,14.5);pitch=-.033}
@@ -909,17 +911,37 @@ async function init(){
  const sample=cadence()
  const meter=new URLSearchParams(window.location?.search).get('perf')==='1'?frameMeter(renderer,canvas):null
  let last=performance.now(),frame=0
+ function descend(dt){
+   const view=outside
+   view.advance(dt,key)
+   if(view.target){
+      time+=dt
+      U.time.value=time
+      view.plunge(lastWater.height)
+      walker.pose(time,cam,yaw,pitch,space.clip,phase,false,view.time)
+      view.clearance=p.y-lastWater.height-(space.flood(phase)?.sample(p.x,p.z).rise||0)
+      if(!view.submerged&&view.clearance<=0){
+         view.submerged=true
+         audio?.distant(true,true)
+      }
+      // Keep enough of the live hall outside the frame for refraction.
+      const lens=cam.fov
+      cam.fov=Math.atan(view.lens*view.overscan)*360/Math.PI
+      cam.updateProjectionMatrix()
+      view.target.setSize(canvas.width,canvas.height)
+      try{water.draw(lastWater,h,view.target)}
+      finally{cam.fov=lens;cam.updateProjectionMatrix()}
+   }
+   drawBeyond(view,cam)
+ }
  function render(now){
    // The first RAF timestamp can predate startup when the loader finishes
    // mid-frame. Never integrate the camera or the walker backwards.
    const elapsed=now-last,dt=clamp(elapsed*.001,0,.08);last=Math.max(last,now)
    if(outside){
-      outside.advance(dt,key)
-      if(outside.fade>=1){
-         drawBeyond(outside,cam.aspect)
-         requestAnimationFrame(render)
-         return
-      }
+      descend(dt)
+      requestAnimationFrame(render)
+      return
    }
    if(still){
      if(still.dirty){water.draw(lastWater,h);still.dirty=false}
@@ -961,7 +983,6 @@ async function init(){
    lastWater=w
    water.draw(w,h)
    if(!outside&&!tour&&walker.active&&walker.outside)leaveHouse()
-   if(outside)drawBeyond(outside,cam.aspect)
    // Allow the current view to settle first. On foot, prepare only
    // the next visible opening and abandon it when the walker turns.
    if(performance.now()-now<12){

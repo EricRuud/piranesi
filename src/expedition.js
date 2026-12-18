@@ -1356,7 +1356,7 @@ export function expedition(scene,heads,space,pack){
     inclination+=clamp(lean-inclination,-3.48*dt,3.48*dt)
     return w.sea||w
  }
- function pose(t,cam,yaw,pitch,clip,phase,portrait=false){
+ function pose(t,cam,yaw,pitch,clip,phase,portrait=false,undertow=0){
     const m=e.mantle,climb=!!e.grip||!!e.slide||!!m
     const p=player.root
     p.position.copy(foot)
@@ -1401,6 +1401,17 @@ export function expedition(scene,heads,space,pack){
     })
     transition.apply()
     uniforms.walker.value.set(foot.x,foot.y,foot.z,e.speed)
+    if(undertow){
+       // Roll about the chest as the current takes the legs out.
+       const twist=ease(undertow/1.78)
+       p.translateY(1.11)
+       p.rotation.x+=1.54*twist
+       p.rotation.z+=1.18*twist
+       p.translateY(-1.11)
+       splash.hide()
+       line?.hide()
+       return
+    }
     const compact=cam.aspect<1
     const wide=!stepped?grip:framing*(1-wet)
     // Let the trailing heel enter the picture as the stride opens.

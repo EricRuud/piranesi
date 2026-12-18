@@ -32,7 +32,11 @@ export function rebound(flow,eye,yaw){
 export function ambience(){
  const ctx=new AudioContext(),master=ctx.createGain(),echo=ctx.createConvolver()
  master.gain.value=.68
- master.connect(ctx.destination)
+ const pressure=ctx.createBiquadFilter()
+ pressure.type='lowpass'
+ pressure.frequency.value=21000
+ pressure.Q.value=-3
+ master.connect(pressure).connect(ctx.destination)
  const impulse=ctx.createBuffer(2,ctx.sampleRate*3.7,ctx.sampleRate)
  for(let ch=0;ch<2;ch++){
    const samples=impulse.getChannelData(ch)
@@ -277,8 +281,10 @@ export function ambience(){
    src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
    src.start(t)
  }
- function distant(away){
-    master.gain.setTargetAtTime(away?0:.68,ctx.currentTime,away?.42:.27)
+ function distant(away,plunge=false){
+    if(plunge)step({s:1,plunge:1,force:1},.34)
+    pressure.frequency.setTargetAtTime(away?260:21000,ctx.currentTime,away?.15:.24)
+    master.gain.setTargetAtTime(away?0:.68,ctx.currentTime,plunge?1.08:.27)
  }
  return {update,step,rustle,distant,enable:on=>on?ctx.resume():ctx.suspend()}
 }

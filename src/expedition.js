@@ -12,7 +12,7 @@ import {
   stairReach,stairVault,stairWash,upperBounds,upperFloor,clearOpening
 } from './upper.js'
 import {wallFace,archFace,archPassage,crest,galleryLip,masonry,traverseRail,columnFace,columnRoute,stoneFloor} from './grips.js'
-import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,visitorFlood} from './breaker.js'
+import {arrivalFront,frontAt,swell,current,pressure,waveImpact,floodPull,sweptOut,visitorFlood} from './breaker.js'
 import {well,wellFloor,wellExit,wellPassage,wellReach,winding,tread} from './wells.js'
 import {lowerBounds,lowerExit,lowerPaving,seaStairs} from './lower.js'
 // The walker owns a world-space foot position. The lens can orbit, pull
@@ -171,6 +171,7 @@ export function expedition(scene,heads,space,pack){
  }
  function start(h,x,z,yaw,level=0,phase){
     e.sweptFrom=null
+    e.outside=false
     treadFloor=null;watchSteps=0
     e.waitingDive=false
     e.active=true;visible=bodyShown=true;enter(h)
@@ -1052,6 +1053,7 @@ export function expedition(scene,heads,space,pack){
           collision(foot,last,e.swim||e.jump?dt:0)
        }
        const nx=Math.round(foot.x/span),nz=Math.round(foot.z/span)
+       if(e.swim&&e.sweptFrom&&sweptOut(room,phase,foot,last,pull))e.outside=true
        if(nx!==room.x||nz!==room.z){
           // Remember the actual first crossing. A walk, chart seek or
           // visit to an atlas view must never create a return bearing.

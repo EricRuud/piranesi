@@ -277,5 +277,8 @@ export function ambience(){
    src.connect(env).connect(pan).connect(master);pan.connect(send).connect(echo)
    src.start(t)
  }
- return {update,step,rustle,enable:on=>on?ctx.resume():ctx.suspend()}
+ function distant(away){
+    master.gain.setTargetAtTime(away?0:.68,ctx.currentTime,away?.42:.27)
+ }
+ return {update,step,rustle,distant,enable:on=>on?ctx.resume():ctx.suspend()}
 }

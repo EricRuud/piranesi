@@ -1,4 +1,5 @@
 import {bindAlbum} from './excursions.js'
+import {beyond,drift} from './beyond.js'
 import {cadence,frameMeter,fullPixels} from './pacing.js'
 import {advanceTide,forecast,period,remaining} from './almanac.js'
 import {dial} from './grand.js'
@@ -43,6 +44,28 @@ let afloat=true,deck=1.95,hatched=false
 let yaw=0,pitch=0,time=0,phase=73,paused=false,h,space,animals,water,renderer,shadow,shadowDirty=true,selected
 let budget=fullPixels,winter=false
 let still=null,lastWater,walker,walking=true,tracking=false,choices=[]
+let outside=null,drawBeyond
+const worldLabel=canvas.getAttribute('aria-label')
+function leaveHouse(immediate=false){
+ key.clear()
+ outside=drift(immediate)
+ outside.hidden=$('hud').hidden
+ $('hud').hidden=true
+ canvas.setAttribute('aria-label','Beyond the House. Drag to look. Double tap, Escape or R to return to bed.')
+ audio?.distant(true)
+}
+function returnToHouse(atBed=true){
+ if(!outside)return
+ key.clear()
+ $('hud').hidden=outside.hidden
+ canvas.setAttribute('aria-label',worldLabel)
+ outside=null
+ walker.outside=false
+ audio?.distant(false)
+ water.reset()
+ phase=144
+ if(atBed)home()
+}
 const plates={...views,...folio,...studies},plateNames=Object.keys(plates)
 const collections=[Object.keys(views),Object.keys(folio),Object.keys(studies)]
 let bookmark=0,captionUntil=0
@@ -193,6 +216,7 @@ function beginPassage(name){
 }
 function sceneLink(){
  const name=window.location?.hash.slice(1)
+ if(name==='Beyond'){home();leaveHouse(true);return}
  if(name==='Westward'){if(!h)home();toggleTour(true);return}
  if(openPlate(name))return
  if(Object.hasOwn(passages,name))return beginPassage(name)
@@ -521,8 +545,9 @@ function tideWatch(reading){
     $('countdown').textContent=reading.label
     const caption=reading.sign.caption
     if($('birdSign').textContent!==caption)$('birdSign').textContent=caption
-    $('escapeTide').textContent=distance&&walker.swim?
-       (reading.retreat?'Backwash':'Swept away')+' · '+distance+(distance===1?' hall':' halls')+' from where I started. Swim across the current.':reading.advice
+    $('escapeTide').textContent=from&&walker.swim&&reading.retreat?
+       'Backwash · Swim across the current or be carried out of the House.':
+       distance&&walker.swim?'Swept away · '+distance+(distance===1?' hall':' halls')+' from where I started. Swim across the current.':reading.advice
  }
  if(table){
     $('timeHeld').textContent=paused?' · paused':''
@@ -647,15 +672,28 @@ function controls(){
  $('mySurvey').onclick=$('myMap').onclick=()=>{book.close();show('sketchbook')}
  $('chalkMark').onclick=()=>{book.close();chalk()}
  key.look(canvas,()=>{
+    if(outside){outside.drag=0;return true}
     if(walker.topic||book.open)return false
     if(still){releaseView();return false}
     endTour()
     return true
  },(x,y)=>{
+    if(outside){
+       outside.drag+=Math.hypot(x,y)
+       outside.look(x*.003,y*.003)
+       return
+    }
     path.cancelLook()
     yaw-=x*.0043
     pitch=clamp(pitch-y*.0043,walker.active?-1.12:-1.48,walker.active?1.07:1.48)
  })
+ canvas.onclick=()=>{
+    if(!outside)return
+    if(outside.drag>8){outside.tap=null;return}
+    const now=performance.now()
+    if(outside.tap!=null&&now-outside.tap<440)returnToHouse()
+    else outside.tap=now
+ }
  key.pad($('stick'),endTour)
  const centre=()=>{if(walker.active&&!walker.topic&&!book.open&&!still)path.centre(yaw,pitch)}
  $('centre').onclick=centre
@@ -669,6 +707,11 @@ function controls(){
  }
  window.onkeydown=e=>{
    if(e.ctrlKey||e.metaKey||e.altKey)return
+   if(outside){
+      if(!e.repeat&&(e.code==='KeyR'||e.code==='Escape'))returnToHouse()
+      else if(!e.repeat)key.add(e.code)
+      return
+   }
    if(book.open&&!$('papers').hidden){
      if(e.code==='Escape'||(e.code==='KeyJ'&&e.target!==$('findLeaf')&&!e.repeat)){
        e.preventDefault?.();book.close()
@@ -829,6 +872,7 @@ function toggleSound(){
 }
 async function init(){
  renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
+ drawBeyond=beyond(renderer)
  renderer.debug.onShaderError=(gl,program,vs,fs)=>{throw Error(gl.getProgramInfoLog(program)+gl.getShaderInfoLog(vs)+gl.getShaderInfoLog(fs))}
  const [drawShadow,,heads]=await Promise.all([setupLight(scene),loadStone().then(replacements),faces()])
  shadow=drawShadow
@@ -838,6 +882,7 @@ async function init(){
  window.onresize=resize;resize();controls()
  sceneLink()
  window.onhashchange=()=>{
+   returnToHouse(false)
    releaseView()
    hideSpeech()
    if(book.open)book.close()
@@ -868,6 +913,14 @@ async function init(){
    // The first RAF timestamp can predate startup when the loader finishes
    // mid-frame. Never integrate the camera or the walker backwards.
    const elapsed=now-last,dt=clamp(elapsed*.001,0,.08);last=Math.max(last,now)
+   if(outside){
+      outside.advance(dt,key)
+      if(outside.fade>=1){
+         drawBeyond(outside,cam.aspect)
+         requestAnimationFrame(render)
+         return
+      }
+   }
    if(still){
      if(still.dirty){water.draw(lastWater,h);still.dirty=false}
      requestAnimationFrame(render)
@@ -907,6 +960,8 @@ async function init(){
    audio?.update(w,p,h,time,yaw,phase,air,space.flood(phase),animals.call)
    lastWater=w
    water.draw(w,h)
+   if(!outside&&!tour&&walker.active&&walker.outside)leaveHouse()
+   if(outside)drawBeyond(outside,cam.aspect)
    // Allow the current view to settle first. On foot, prepare only
    // the next visible opening and abandon it when the walker turns.
    if(performance.now()-now<12){

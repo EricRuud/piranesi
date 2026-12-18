@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {atlas,cycle,tide,span,at} from '../src/atlas.js'
 import {period,secondsAt,phaseAt,advanceTide,forecast,remaining} from '../src/almanac.js'
-import {floodPull,visitorFlood} from '../src/breaker.js'
+import {floodPull,visitorFlood,sweptOut} from '../src/breaker.js'
 import {active} from '../src/basin.js'
 
 const here=(room,y=0)=>({x:room.x*span,z:room.z*span,y})
@@ -63,6 +63,20 @@ test('water tugs at the knees, runs hardest in the open, and reverses on the ebb
  assert.ok(floodPull(room,128,p,1.2).z< -4)
  assert.equal(floodPull(room,115,{...p,x:p.x+17},1.2).z,0)
  assert.equal(floodPull(atlas[17],115,here(atlas[17]),1.2),null)
+})
+test('the last ebb takes a moving swimmer in the main stream, sparing the piers and a blocked swimmer',()=>{
+ const h=atlas[0],centre=here(h)
+ function caught(p,t,motion=.1){
+    return sweptOut(h,t,p,{z:p.z+motion},floodPull(h,t,p,1.2))
+ }
+ assert.ok(caught(centre,136))
+ assert.ok(caught({...centre,z:centre.z-22},131))
+ assert.ok(!caught(centre,130))
+ assert.ok(!caught(centre,136,0))
+ assert.ok(!caught(centre,136,-.1))
+ assert.ok(!caught({...centre,x:centre.x+5},136))
+ assert.ok(!caught(centre,140))
+ assert.ok(!caught(centre,118))
 })
 test('the visitor passes through the northern doors to the sea stair in the Ninth Vestibule',()=>{
  const hall=atlas[13]

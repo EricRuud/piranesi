@@ -46,6 +46,14 @@ export function floodPull(room,t,p,depth){
 }
 function clampSide(x){return Math.sign(x)*ramp((abs(x)-1)/6)}
 
+// Follow the visitor under as the last of the ebb draws the centre
+// channel out through the sea stairs. Near the piers the water slackens.
+// Only count motion resolved against stone, never a clock seek.
+export function sweptOut(room,t,p,previous,pull){
+ if(!pull||pull.z>=-4||p.z>=previous.z||abs(p.x-room.x*span)>4.2)return false
+ return t>=135.8||room.kind==='tides'&&t>=122&&p.z-room.z*span< -21
+}
+
 // Follow the visitor along the same northward channel through the
 // Second Western and Second North-Western Halls to the central sea
 // stair in the Ninth Vestibule. Solve in seconds so entering a different
